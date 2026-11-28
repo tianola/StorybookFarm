@@ -32,3 +32,4 @@ TestResults/
 # Secrets
 .env
 *.pfx
+/Art/KenneySource/

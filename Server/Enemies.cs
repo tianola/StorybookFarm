@@ -48,10 +48,29 @@ public static class EnemyAi
 
     public static long BiteCooldown(EnemyDef def) => def.Boss ? BossBiteCooldownMs : BiteCooldownMs;
 
+    // Courage: below this share of its health a beast stops hunting and runs from its prey. Prey
+    // animals break first, wolves hold longer, golems and bosses never break. A fleeing beast runs
+    // a little slower than a player walks, so a determined hunter can still run it down.
+    public const float FleeSpeed = 2.8f;
+    public const long FleeMs = 4_000;
+    public static float Courage(EnemyDef def) => def.Boss ? 0f : def.Kind switch
+    {
+        "boar" => .40f,
+        "wolf" => .25f,
+        "bandit" => .20f,
+        _ => 0f
+    };
+
+    // Pack hunters pick off the weakest: a wolf switches to a visible player with clearly less
+    // health than its current prey. The margin stops it dithering between two similar targets.
+    public const int WeakerPreyMargin = 20;
+    public static bool HuntsTheWeakest(EnemyDef def) => def.Kind == "wolf";
+
     public const string Idle = "idle";
     public const string Chasing = "chasing";
     public const string Searching = "searching";
     public const string Returning = "returning";
+    public const string Fleeing = "fleeing";
 
     public static float Perception(EnemyDef def) => def.Boss ? BossPerceptionRadius : PerceptionRadius;
 }
@@ -82,6 +101,7 @@ public sealed class EnemyBrain
     public float PreyZ { get; private set; }
     // The last bite, or the moment the hunt began: a beast never bites on the tick it notices you.
     public long LastBiteUnixMs { get; private set; }
+    public long FleeStartedUnixMs { get; private set; }
 
     public EnemyBrain(EnemyDef def)
     {
@@ -140,6 +160,17 @@ public sealed class EnemyBrain
         SearchStartedUnixMs = nowUnixMs;
     }
 
+    // Run from the prey: the hunt is over, but the beast keeps the prey's position to run away from.
+    public void Flee(PlayerSession prey, long nowUnixMs)
+    {
+        Phase = EnemyAi.Fleeing;
+        Target = string.Empty;
+        Visible = false;
+        PreyX = prey.X;
+        PreyZ = prey.Z;
+        FleeStartedUnixMs = nowUnixMs;
+    }
+
     public void GiveUp()
     {
         Phase = EnemyAi.Returning;
@@ -164,12 +195,24 @@ public sealed class EnemyBrain
         TargetSeenUnixMs = 0;
         SearchStartedUnixMs = 0;
         LastBiteUnixMs = 0;
+        FleeStartedUnixMs = 0;
         LastKnownX = LastKnownZ = 0;
         X = HomeX;
         Z = HomeZ;
     }
 
     public void Bit(long now) => LastBiteUnixMs = now;
+
+    public void StepAway(float fromX, float fromZ, float speed, float dt)
+    {
+        var dx = X - fromX;
+        var dz = Z - fromZ;
+        var distance = MathF.Sqrt(dx * dx + dz * dz);
+        // Cornered on the exact spot: bolt for home rather than freezing.
+        if (distance < .001f) { dx = HomeX - X; dz = HomeZ - Z; distance = MathF.Max(.001f, MathF.Sqrt(dx * dx + dz * dz)); }
+        X += dx / distance * speed * dt;
+        Z += dz / distance * speed * dt;
+    }
 
     public void StepToward(float goalX, float goalZ, float speed, float dt, float stopAt)
     {
@@ -238,9 +281,12 @@ public sealed class EnemySimulation : IEnemyPositions
                 brain.Reset();
                 continue;
             }
-            var prey = Perceive(brain, def, sessions);
-            if (prey is not null) brain.Notice(prey, nowUnixMs);
-            else brain.Forget();
+            // A fleeing beast is done with the fight until it has run its course.
+            if (brain.Phase == EnemyAi.Fleeing) continue;
+            var prey = Perceive(brain, def, world, sessions);
+            if (prey is null) { brain.Forget(); continue; }
+            if (Wounded(world, def)) brain.Flee(prey, nowUnixMs);
+            else brain.Notice(prey, nowUnixMs);
         }
 
         AlertPack(sessions, nowUnixMs);
@@ -264,12 +310,14 @@ public sealed class EnemySimulation : IEnemyPositions
 
     // An engaged beast keeps the prey it can still see instead of switching to whoever wandered
     // closest, and otherwise takes the nearest player it can actually perceive.
-    private static PlayerSession? Perceive(EnemyBrain brain, EnemyDef def, ICollection<PlayerSession> sessions)
+    private static PlayerSession? Perceive(EnemyBrain brain, EnemyDef def, FarmData world,
+        ICollection<PlayerSession> sessions)
     {
         if (!string.IsNullOrEmpty(brain.Target))
         {
             var current = Find(sessions, brain.Target);
-            if (current is not null && brain.Sees(current, def)) return current;
+            if (current is not null && brain.Sees(current, def))
+                return EnemyAi.HuntsTheWeakest(def) ? Weakest(brain, def, world, sessions, current) : current;
         }
         PlayerSession? nearest = null;
         var best = float.MaxValue;
@@ -287,6 +335,39 @@ public sealed class EnemySimulation : IEnemyPositions
             }
         }
         return nearest;
+    }
+
+    // The visible player with clearly less health than the current prey, or the current prey.
+    // Ties break by name, never by dictionary order.
+    private static PlayerSession Weakest(EnemyBrain brain, EnemyDef def, FarmData world,
+        ICollection<PlayerSession> sessions, PlayerSession current)
+    {
+        var best = current;
+        var bestHealth = Health(world, current.Name);
+        foreach (var session in sessions)
+        {
+            if (ReferenceEquals(session, current) || !brain.Sees(session, def)) continue;
+            var health = Health(world, session.Name);
+            if (health > Health(world, current.Name) - EnemyAi.WeakerPreyMargin) continue;
+            if (health < bestHealth || (health == bestHealth && string.CompareOrdinal(session.Name, best.Name) < 0))
+            {
+                best = session;
+                bestHealth = health;
+            }
+        }
+        return best;
+    }
+
+    private static int Health(FarmData world, string name) =>
+        world.Profiles.TryGetValue(name, out var profile) ? profile.Health : 100;
+
+    private static bool Wounded(FarmData world, EnemyDef def)
+    {
+        var courage = EnemyAi.Courage(def);
+        if (courage <= 0f) return false;
+        var saved = world.Enemies.FirstOrDefault(enemy => enemy.Id == def.Id);
+        if (saved is null || saved.Health <= 0) return false;
+        return saved.Health <= def.Health * courage;
     }
 
     // A pack shares the hunt: any beast that can see its prey wakes same-kind neighbours within
@@ -343,6 +424,14 @@ public sealed class EnemySimulation : IEnemyPositions
                 var goalZ = brain.Visible ? brain.PreyZ : brain.LastKnownZ;
                 brain.StepToward(goalX, goalZ, EnemyAi.ChaseSpeed, dt,
                     brain.Visible ? EnemyAi.StopRadius : EnemyAi.LastKnownRadius);
+                break;
+            case EnemyAi.Fleeing:
+                if (nowUnixMs - brain.FleeStartedUnixMs >= EnemyAi.FleeMs)
+                {
+                    brain.GiveUp();
+                    return;
+                }
+                brain.StepAway(brain.PreyX, brain.PreyZ, EnemyAi.FleeSpeed, dt);
                 break;
             case EnemyAi.Searching:
                 if (nowUnixMs - brain.SearchStartedUnixMs >= EnemyAi.SearchMs)
