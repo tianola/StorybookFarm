@@ -104,7 +104,7 @@ function Wait-Health {
 }
 
 function Start-ScenarioServer {
-    param([string]$Name)
+    param([string]$Name, [string[]]$Extra = @())
     $port = ([Uri]$Url).Port
     if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
         throw "Port $port is already in use; refusing to touch a listener this script did not start."
@@ -112,7 +112,7 @@ function Start-ScenarioServer {
     $dir = Join-Path $runDir $Name
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $arguments = @($dll, '--urls', $Url,
-        ('--Farm:SavePath=' + (Join-Path $dir 'farm.json')), '--Farm:GrowSeconds', '1')
+        ('--Farm:SavePath=' + (Join-Path $dir 'farm.json')), '--Farm:GrowSeconds', '1') + $Extra
     $script:server = Start-Process -FilePath 'dotnet' -ArgumentList $arguments -WorkingDirectory $root `
         -WindowStyle Hidden -PassThru `
         -RedirectStandardOutput (Join-Path $dir 'server.log') `
@@ -416,7 +416,13 @@ function Scenario-Hunt {
     # assertion below reads the watcher's snapshot, so the proof is the protocol rather than the
     # server's own bookkeeping. The wolf at (-45, 22) watches the village road to the east, so a
     # hunter who circles to its west stands inside its sight radius but outside its vision cone.
-    Start-ScenarioServer 'hunt' | Out-Null
+    # The hunt's choreography (chase, lose sight inside the leash, search the trail) depends on the
+    # wolf and the scripted player advancing together. With the 20 Hz world tick the wolf runs in
+    # real time while this script's player only moves when a request lands, so on a loaded machine
+    # the trail ends up past the 22 m leash and the search never happens. Run the hunt poll-driven
+    # (Farm:TickHz=0); the ticking world's chase and bites are covered by Tests/WorldTickTests.cs
+    # and Tests/EnemyCourageTests.cs, and soak/profile run with the tick on.
+    Start-ScenarioServer 'hunt' @('--Farm:TickHz', '0') | Out-Null
     $hunter = Join-Farmer 'Hunt Ada' 'scenario-hunt'
     $watcher = Join-Farmer 'Hunt Watch' 'scenario-hunt-watch'
     Check 'the two clients hold different sessions' ($hunter -ne $watcher)
