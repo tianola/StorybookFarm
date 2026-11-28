@@ -1,3 +1,11 @@
+# State — 2026-11-28
+
+- Overhaul in progress (owner asked for a professional-quality game, fundamental changes allowed).
+- Project is under local git now (`main`, no remote). Commit every change; art/HUD work happens in a parallel thread.
+- Real-time core landed: `WorldTicker` steps the world at 20 Hz; beasts bite on their own; `/api/stream` WebSocket pushes snapshots (client does not use it yet). Client enemy views now actually move.
+- Verified: 299/299 server tests; scenarios each pass (hunt and profile are timing-sensitive and failed once each under machine load, passed alone); client type-checks against Unity assemblies.
+- Next: smarter AI (flee/threat hierarchy, NPC needs), first-30-minutes loop, client stream + interpolation.
+
 # State — 2026-11-15
 
 - Active: life-sandbox debug/polish. Source of truth: `Docs/FULL_GAME_PLAN.md`, `Docs/DEBUG_AND_POLISH_PLAN.md`.

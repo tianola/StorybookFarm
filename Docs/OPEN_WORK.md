@@ -19,7 +19,16 @@ finishes an approach when memory expires within `ForgetGraceRadius = 2.4 m` of t
 trail, so there is nothing to quarter. If that feels wrong in play, the next step is to let a
 leashed hunt search around the point where the tether stopped it (keep it inside the leash).
 
-### B. Autonomous enemy damage (design decision required first)
+### B. Autonomous enemy damage — DONE (2026-11-28), option 3 variant
+Implemented as a server-owned tick (`WorldTicker`, 20 Hz) that saves only on ticks that land a
+bite, so persist-before-publish is unchanged and no periodic checkpoint was needed. Bites need the
+prey visible, outdoors, outside the village safe ring and within `StopRadius + BiteReach`; cadence
+`BiteCooldownMs` 1.6 s (bosses 1.2 s) after a wind-up of the same length. Health 0 knocks the player
+out: respawn at home with 60 health, and every beast hunting them gives up. Snapshots carry the
+additive `hurtAtUnixMs`/`hurtBy`/`hurtAmount`/`downedAtUnixMs`. Proven by `Tests/WorldTickTests.cs`.
+The original analysis is kept below for context.
+
+#### Original analysis
 **Current:** only `attack` damages a player (retaliation). A chasing beast is a threat that never
 bites.
 **Constraint:** damage on a poll would mean persisting from a GET path; batching it in session
@@ -41,6 +50,11 @@ home). Keep the `state` vocabulary backwards-compatible (add `fleeing` only as a
 that old clients can treat as a non-idle state).
 
 ### D. Enemy visibility in the UI (client, unverified here)
+**Partly done 2026-11-28:** enemy views used to stay frozen at their posts (`EnemyView.Tick` reset
+them to `home` every frame). They now ease toward the snapshot position, face their heading and
+bound faster while chasing; bites show a message and play `Sfx.Hit`. Type-checked against the Unity
+assemblies, not yet seen in a running player. Alert icon and hunting line are still open.
+
 `EnemySnapshot.state`/`target` are already on the wire and unused by the client. A health bar,
 "!" alert indicator, and a hunting line would make the AI legible. Requires Unity; cannot be
 verified in this checkout.

@@ -27,9 +27,14 @@ authoritative snapshot it gets back. Nothing in the client is trusted or persist
   no rule runs concurrently with another, and snapshots are consistent.
 - `ServerDiagnostics` and the save store have their own small locks; neither is ever taken while
   another component's lock is held in the reverse order.
-- There are **no background timers**. Simulation advances only when a client polls or acts, so an
-  empty valley costs nothing and the world is a pure function of the commands and clock it saw.
-  This is why enemy AI lives in `EnemySimulation.Step`, called at the top of `BuildSnapshot`.
+- **One background timer: the world tick** (since 2026-11-28). `WorldTicker` calls
+  `FarmService.Tick()` at `Farm:TickHz` (default 20 Hz). Under the world lock it prunes idle
+  sessions, steps `EnemySimulation` and applies the bites it returns as one persist-before-publish
+  transaction (one save per tick that landed a bite; a failed save drops the bite). With nobody
+  connected a tick returns immediately. Once the tick has run, `BuildSnapshot` no longer steps the
+  simulation; without it (`Farm:TickHz=0`, or unit tests that never call `Tick`) polls step it as
+  before, and poll steps never bite, so a GET still never writes the save. Determinism holds:
+  the tick reads `TimeProvider`, and `WorldTickTests` drives it with the fake clock.
 
 ## 3. Request lifecycle
 

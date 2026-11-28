@@ -131,7 +131,9 @@ LocalData/              save file, lock file, launcher and server logs
 3. **Immutable world copies.** Rules take `FarmData` and return a `with`-copy. Never mutate the
    published state, dictionaries or arrays in place.
 4. **Determinism.** Nothing in the rules may read wall-clock time directly; `now` /
-   `TimeProvider` is passed in and the enemy tick is driven by client polls (`BuildSnapshot`).
+   `TimeProvider` is passed in. The enemy simulation is stepped by `FarmService.Tick`, which
+   `WorldTicker` calls at `Farm:TickHz` (default 20); with `Farm:TickHz=0` (and in unit tests
+   that never call `Tick`) polls step it instead, and poll steps never bite.
 5. **Additive wire changes only.** New snapshot fields are fine; renaming/removing existing ones
    breaks Unity clients that cannot be rebuilt here.
 6. **Bounded work per request.** A poll must stay cheap: reuse static views, avoid per-request
@@ -143,8 +145,10 @@ LocalData/              save file, lock file, launcher and server logs
 
 ## 7. Known gaps (details in `Docs/OPEN_WORK.md`)
 
-- Enemies chase but never deal autonomous damage; damage only happens through retaliation on
-  `attack`. This is a deliberate save-cost trade-off, not an oversight.
+- Enemies bite on their own since 2026-11-28 (server tick, `Tests/WorldTickTests.cs`). Fleeing
+  wildlife and a threat hierarchy (`OPEN_WORK.md` §1.C) are still open.
+- The Unity client still polls through its 10 Hz `/api/move` heartbeat; it does not use the
+  `/api/stream` WebSocket yet.
 - A hunt cut short by the leash walks home without searching the trail (it never reached it).
 - Client visual/PlayMode verification and mobile layout are open. The server-side performance
   baseline exists (`Docs/PERFORMANCE.md`, `scenario profile`); the client-side frame rate does not.
