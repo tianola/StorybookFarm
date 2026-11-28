@@ -293,6 +293,13 @@ namespace StorybookFarm.Protocol
         public float pingX;
         public float pingZ;
         public long pingAtUnixMs;
+        // Additive: the last time a beast bit this player, who did it and for how much, and the
+        // last time they were knocked down and carried home. Zero/empty when it never happened.
+        // Clients use these for hit flashes, shake and the "you were knocked out" card.
+        public long hurtAtUnixMs;
+        public string hurtBy;
+        public int hurtAmount;
+        public long downedAtUnixMs;
     }
 
     [Serializable]

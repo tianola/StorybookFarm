@@ -39,6 +39,14 @@ public static class EnemyAi
     public const float SearchPointRadius = .3f;
     // A poll can be a second late; it must never turn into a teleport.
     public const double MaxStepSeconds = 1.0;
+    // A hunting beast that reaches its prey bites on its own. It needs the prey in sight and in
+    // reach, waits a wind-up after first noticing them, and then bites on a fixed cadence, so a
+    // player who keeps moving can always break away and one who stands still is not shredded.
+    public const float BiteReach = .6f;            // beyond StopRadius, so a beast at bay can bite
+    public const long BiteCooldownMs = 1_600;
+    public const long BossBiteCooldownMs = 1_200;
+
+    public static long BiteCooldown(EnemyDef def) => def.Boss ? BossBiteCooldownMs : BiteCooldownMs;
 
     public const string Idle = "idle";
     public const string Chasing = "chasing";
@@ -72,6 +80,8 @@ public sealed class EnemyBrain
     public bool Visible { get; private set; }
     public float PreyX { get; private set; }
     public float PreyZ { get; private set; }
+    // The last bite, or the moment the hunt began: a beast never bites on the tick it notices you.
+    public long LastBiteUnixMs { get; private set; }
 
     public EnemyBrain(EnemyDef def)
     {
@@ -101,6 +111,8 @@ public sealed class EnemyBrain
 
     public void Notice(PlayerSession prey, long now)
     {
+        if (Phase != EnemyAi.Chasing || !string.Equals(Target, prey.Name, StringComparison.Ordinal))
+            LastBiteUnixMs = now;
         Phase = EnemyAi.Chasing;
         Target = prey.Name;
         TargetSeenUnixMs = now;
@@ -151,10 +163,13 @@ public sealed class EnemyBrain
         Visible = false;
         TargetSeenUnixMs = 0;
         SearchStartedUnixMs = 0;
+        LastBiteUnixMs = 0;
         LastKnownX = LastKnownZ = 0;
         X = HomeX;
         Z = HomeZ;
     }
+
+    public void Bit(long now) => LastBiteUnixMs = now;
 
     public void StepToward(float goalX, float goalZ, float speed, float dt, float stopAt)
     {
@@ -168,6 +183,9 @@ public sealed class EnemyBrain
     }
 }
 
+// One autonomous bite decided by the simulation. FarmService applies it as a transaction.
+public readonly record struct EnemyBite(int EnemyId, string Prey);
+
 // Where the beasts actually are, for the combat rules that have to reach the one that moved.
 public interface IEnemyPositions
 {
@@ -179,6 +197,7 @@ public interface IEnemyPositions
 public sealed class EnemySimulation : IEnemyPositions
 {
     private readonly EnemyBrain[] brains = GameWorld.Enemies.Select(def => new EnemyBrain(def)).ToArray();
+    private readonly List<EnemyBite> bites = new();
     private long lastStepUnixMs;
 
     public EnemyBrain Brain(int enemyId) =>
@@ -189,16 +208,24 @@ public sealed class EnemySimulation : IEnemyPositions
     public (float X, float Z) Position(int enemyId) =>
         enemyId >= 0 && enemyId < brains.Length ? (brains[enemyId].X, brains[enemyId].Z) : (0f, 0f);
 
+    // A knocked-out player is carried home; every beast hunting them walks back to its post.
+    public void ForgetPrey(string name)
+    {
+        foreach (var brain in brains)
+            if (string.Equals(brain.Target, name, StringComparison.Ordinal)) brain.GiveUp();
+    }
+
     public void Alert(int enemyId, PlayerSession prey, long nowUnixMs)
     {
         if (enemyId < 0 || enemyId >= brains.Length) return;
         brains[enemyId].Notice(prey, nowUnixMs);
     }
 
-    // The tick is driven by clients polling the world: no background timer runs, so a quiet
-    // valley costs nothing. Every live session is a possible prey, in a fixed order.
-    public void Step(FarmData world, ICollection<PlayerSession> sessions, long nowUnixMs)
+    // Stepped by the server's world tick (or, without one, by client polls). Returns the bites
+    // that landed this step; the list is reused, so callers must consume it before stepping again.
+    public IReadOnlyList<EnemyBite> Step(FarmData world, ICollection<PlayerSession> sessions, long nowUnixMs)
     {
+        bites.Clear();
         var elapsed = lastStepUnixMs == 0 ? 0 : nowUnixMs - lastStepUnixMs;
         lastStepUnixMs = nowUnixMs;
         var dt = (float)Math.Clamp(elapsed / 1000.0, 0, EnemyAi.MaxStepSeconds);
@@ -219,6 +246,20 @@ public sealed class EnemySimulation : IEnemyPositions
         AlertPack(sessions, nowUnixMs);
 
         foreach (var brain in brains) Move(brain, nowUnixMs, dt);
+
+        foreach (var brain in brains)
+        {
+            if (brain.Phase != EnemyAi.Chasing || !brain.Visible) continue;
+            var def = GameWorld.Enemy(brain.Id);
+            if (nowUnixMs - brain.LastBiteUnixMs < EnemyAi.BiteCooldown(def)) continue;
+            var prey = Find(sessions, brain.Target);
+            // Never through a door, never inside the village's safe ring.
+            if (prey is null || prey.InteriorId is not null || GameWorld.InSafeZone(prey.X, prey.Z)) continue;
+            if (GameWorld.Distance(brain.X, brain.Z, prey.X, prey.Z) > EnemyAi.StopRadius + EnemyAi.BiteReach) continue;
+            brain.Bit(nowUnixMs);
+            bites.Add(new EnemyBite(brain.Id, prey.Name));
+        }
+        return bites;
     }
 
     // An engaged beast keeps the prey it can still see instead of switching to whoever wandered

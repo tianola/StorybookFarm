@@ -55,6 +55,10 @@ public static class AppHost
         builder.Services.AddSingleton(sp => new FarmService(clock, sp.GetRequiredService<IFarmStore>(), growSeconds,
             content.Hash, ReadProbeVehicles(builder.Configuration), sp.GetRequiredService<ServerDiagnostics>(),
             journal));
+        var tickHz = ReadTickHz(builder.Configuration);
+        if (tickHz > 0)
+            builder.Services.AddHostedService(sp => new WorldTicker(sp.GetRequiredService<FarmService>(),
+                sp.GetRequiredService<ServerDiagnostics>(), tickHz));
 
         var app = builder.Build();
         try
@@ -86,7 +90,9 @@ public static class AppHost
             var started = Stopwatch.GetTimestamp();
             // The probe does not measure itself: reading /diagnostics must not move the p95 it
             // reports, or a monitoring loop would make the server look faster than it is.
-            var measured = !context.Request.Path.StartsWithSegments("/diagnostics");
+            // A stream is one request that lives for the whole session, so it is not a latency.
+            var measured = !context.Request.Path.StartsWithSegments("/diagnostics") &&
+                           !context.Request.Path.StartsWithSegments("/api/stream");
             var token = HttpJson.BearerToken(context.Request);
             var limiter = token is null ? entryLimit : sessionLimit;
             var key = token ?? "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "local");
@@ -182,6 +188,30 @@ public static class AppHost
                 return;
             }
             await ReplyAsync(context, service.Join(body), diagnostics);
+        });
+
+        // Push instead of poll: a WebSocket that receives this session's snapshot StreamHz times a
+        // second, authenticated with the same bearer header as every other call. Commands still go
+        // over POST; the stream only replaces GET /api/farm, which keeps working for old clients.
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
+        var streamPeriod = TimeSpan.FromSeconds(1.0 / ReadStreamHz(builder.Configuration));
+        app.Map("/api/stream", async (HttpContext context, FarmService service, ServerDiagnostics diagnostics) =>
+        {
+            if (!context.WebSockets.IsWebSocketRequest)
+            {
+                await HttpJson.WriteErrorAsync(context, 400, "Open /api/stream as a WebSocket.");
+                return;
+            }
+            var token = HttpJson.BearerToken(context.Request) ?? string.Empty;
+            var first = service.GetFarm(token);
+            if (first.StatusCode != 200 || first.Value is null)
+            {
+                await HttpJson.WriteErrorAsync(context, first.StatusCode, first.ErrorMessage ?? "The request failed.");
+                return;
+            }
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            await SnapshotStream.RunAsync(socket, service, diagnostics, token, first.Value, streamPeriod,
+                app.Lifetime.ApplicationStopping);
         });
 
         app.MapMethods("/api/farm", EveryMethod, async (HttpContext context, FarmService service,
@@ -341,6 +371,27 @@ public static class AppHost
             throw Refuse(value, "a path, query or fragment is not a bind address");
         if (!IPAddress.TryParse(uri.IdnHost, out var address) || !IPAddress.IsLoopback(address))
             throw Refuse(value, $"host '{uri.Host}' is not the 127.0.0.1 loopback address");
+    }
+
+    // Farm:TickHz: how often the world steps on its own (default 20). 0 turns the tick off, which
+    // brings back the old poll-driven world where beasts move only when a client asks.
+    private static int ReadTickHz(IConfiguration configuration)
+    {
+        var raw = configuration["Farm:TickHz"];
+        if (string.IsNullOrWhiteSpace(raw)) return WorldTicker.DefaultHz;
+        if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hz) || hz is < 0 or > 60)
+            throw new ArgumentOutOfRangeException("Farm:TickHz", raw, "Farm:TickHz must be a whole number from 0 to 60.");
+        return hz;
+    }
+
+    // Farm:StreamHz: snapshots per second pushed down /api/stream (default 10, 1-30).
+    private static int ReadStreamHz(IConfiguration configuration)
+    {
+        var raw = configuration["Farm:StreamHz"];
+        if (string.IsNullOrWhiteSpace(raw)) return SnapshotStream.DefaultHz;
+        if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hz) || hz is < 1 or > 30)
+            throw new ArgumentOutOfRangeException("Farm:StreamHz", raw, "Farm:StreamHz must be a whole number from 1 to 30.");
+        return hz;
     }
 
     private static double ReadGrowSeconds(IConfiguration configuration)

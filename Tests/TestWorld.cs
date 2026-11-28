@@ -20,6 +20,7 @@ public sealed class MemoryStore : IFarmStore
 {
     private FarmData? saved;
     public bool FailWrites { get; set; }
+    public int Saves { get; private set; }
     public FarmData? Load() => saved;
     // Lets a test seed the save between services, which is how a playthrough reaches boss gear
     // without scripting twenty minutes of gathering first.
@@ -28,6 +29,7 @@ public sealed class MemoryStore : IFarmStore
     {
         if (FailWrites) throw new IOException("Injected disk failure");
         saved = data;
+        Saves++;
     }
 }
 

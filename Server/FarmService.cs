@@ -30,6 +30,9 @@ public sealed class FarmService
     // content set moves. Only the arrays are shared; the DTOs are never mutated after building.
     private StaticView? staticView;
     private string staticKey = string.Empty;
+    // Once a world tick drives the simulation, polls stop stepping it: the valley moves at the
+    // tick's pace whether one client polls ten times a second or nobody polls at all.
+    private bool ticking;
 
     public FarmService(TimeProvider clock, IFarmStore store, double growSeconds = FarmRules.DefaultGrowSeconds,
         string? contentHash = null, IReadOnlyList<string>? probeVehicles = null,
@@ -263,6 +266,76 @@ public sealed class FarmService
     private static void RestoreSessions((PlayerSession Player, PlayerSession.MutableState State)[] before)
     {
         foreach (var entry in before) entry.Player.RestoreMutableState(entry.State);
+    }
+
+    // One step of the world, called by WorldTicker at a fixed rate (and directly by tests). It
+    // moves the beasts and applies their bites as persist-before-publish transactions, one save per
+    // tick that landed any bite. An empty valley does nothing beyond pruning idle sessions.
+    public int Tick()
+    {
+        lock (gate)
+        {
+            ticking = true;
+            Prune(clock.GetTimestamp());
+            if (sessions.Count == 0) return 0;
+            var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
+            var bites = enemies.Step(state, sessions.Values, now);
+            return bites.Count == 0 ? 0 : ApplyBites(bites, now);
+        }
+    }
+
+    private int ApplyBites(IReadOnlyList<EnemyBite> bites, long now)
+    {
+        var candidate = state.Copy();
+        var landed = new List<(PlayerSession Session, string By, int Amount, bool Downed)>(bites.Count);
+        foreach (var bite in bites)
+        {
+            var session = sessions.Values.FirstOrDefault(s => string.Equals(s.Name, bite.Prey, StringComparison.Ordinal));
+            if (session is null) continue;
+            var def = GameWorld.Enemy(bite.EnemyId);
+            var profile = candidate.Profiles.TryGetValue(session.Name, out var stored)
+                ? stored
+                : ProfileData.Create(session.Name, now);
+            if (profile.Health <= 0) continue;
+            var before = profile.Health;
+            profile = ProfileRules.Damage(profile, def.Damage, def.Damage >= 12 ? "bleeding" : null);
+            var downed = profile.Health <= 0;
+            // Knocked out in the wild: carried home with the same recovery the collapse rule gives.
+            if (downed)
+                profile = profile with
+                {
+                    Health = 60, Injury = "none",
+                    Hunger = Math.Max(profile.Hunger, 50), Thirst = Math.Max(profile.Thirst, 50),
+                    Fatigue = Math.Max(profile.Fatigue, 60)
+                };
+            candidate.Profiles[session.Name] = profile;
+            landed.Add((session, def.Name, Math.Max(0, before - (downed ? 0 : profile.Health)), downed));
+        }
+        if (landed.Count == 0) return 0;
+        candidate = candidate with { Revision = checked(state.Revision + 1) };
+        try
+        {
+            store.Save(candidate);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // A bite that cannot be saved simply did not land; the beast will try again.
+            Console.Error.WriteLine("{0} [StorybookFarm.Save] bite save failed: {1}: {2}",
+                DateTime.UtcNow.ToString("O"), error.GetType().Name, error.Message);
+            return 0;
+        }
+        state = candidate;
+        foreach (var (session, by, amount, downed) in landed)
+        {
+            session.HurtAtUnixMs = now;
+            session.HurtBy = by;
+            session.HurtAmount = amount;
+            if (!downed) continue;
+            session.DownedAtUnixMs = now;
+            session.Respawn();
+            enemies.ForgetPrey(session.Name);
+        }
+        return landed.Count;
     }
 
     public bool HasSession(string token)
@@ -535,9 +608,10 @@ public sealed class FarmService
     private FarmSnapshot BuildSnapshot(PlayerSession viewer)
     {
         var now = clock.GetUtcNow().ToUnixTimeMilliseconds();
-        // Every poll is one deterministic simulation tick, so the world answers a client with
-        // the beasts already moved rather than with the positions of the previous request.
-        enemies.Step(state, sessions.Values, now);
+        // Without a world tick (tests, tools), every poll is one deterministic simulation step so
+        // the world answers with the beasts already moved. Poll steps never bite: a GET must not
+        // write the save. With a tick running, the tick alone moves the world.
+        if (!ticking) enemies.Step(state, sessions.Values, now);
         var time = WorldClock.At(state.WorldStartUnixMs, now);
         var farming = FarmRules.Farming(time.Season);
         var plots = new PlotSnapshot[state.Plots.Length];
@@ -797,7 +871,9 @@ public sealed class FarmService
             // and no stale marker can outlive the rule.
             pingX = PingRules.Visible(session.PingAtUnixMs, now) ? session.PingX : 0f,
             pingZ = PingRules.Visible(session.PingAtUnixMs, now) ? session.PingZ : 0f,
-            pingAtUnixMs = PingRules.Visible(session.PingAtUnixMs, now) ? session.PingAtUnixMs : 0
+            pingAtUnixMs = PingRules.Visible(session.PingAtUnixMs, now) ? session.PingAtUnixMs : 0,
+            hurtAtUnixMs = session.HurtAtUnixMs, hurtBy = session.HurtBy, hurtAmount = session.HurtAmount,
+            downedAtUnixMs = session.DownedAtUnixMs
         };
     }
 }

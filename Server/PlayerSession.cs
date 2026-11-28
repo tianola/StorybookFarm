@@ -50,6 +50,12 @@ public sealed class PlayerSession
     // to the save file, so a restart never resurrects a stale offer.
     public string? Emote { get; private set; }
     public long EmoteAtUnixMs { get; private set; }
+    // Presentation of the last beast bite and knock-down. Session state on purpose: the health
+    // they cost is persisted in the profile, the flash that announces it is not.
+    public long HurtAtUnixMs { get; set; }
+    public string HurtBy { get; set; } = string.Empty;
+    public int HurtAmount { get; set; }
+    public long DownedAtUnixMs { get; set; }
     public List<TradeOffer> Offers { get; } = new();
 
     // The last waypoint this session placed. Like an emote it belongs to the connection: it is

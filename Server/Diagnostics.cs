@@ -13,6 +13,9 @@ public sealed class ServerDiagnostics
     private readonly double[] requests = new double[Capacity];
     private readonly double[] snapshots = new double[Capacity];
     private readonly double[] saves = new double[Capacity];
+    private readonly double[] ticks = new double[Capacity];
+    private int tickSamples, tickNext;
+    private long tickTotal;
     private readonly Dictionary<int, int> statuses = new();
     private readonly long startedAt = Stopwatch.GetTimestamp();
     private int requestSamples, requestNext;
@@ -69,6 +72,16 @@ public sealed class ServerDiagnostics
         }
     }
 
+    // Time one world tick takes under the world lock; it competes with every request for that lock.
+    public void ObserveTick(double milliseconds)
+    {
+        lock (gate)
+        {
+            tickTotal++;
+            Add(ticks, ref tickNext, ref tickSamples, milliseconds);
+        }
+    }
+
     public DiagnosticsSummary Summary()
     {
         lock (gate)
@@ -77,6 +90,7 @@ public sealed class ServerDiagnostics
             var latency = Sorted(requests, requestSamples);
             var snapshot = Sorted(snapshots, snapshotSamples);
             var save = Sorted(saves, saveSamples);
+            var tick = Sorted(ticks, tickSamples);
             return new DiagnosticsSummary(
                 Math.Round(elapsed, 3),
                 requestTotal,
@@ -88,7 +102,8 @@ public sealed class ServerDiagnostics
                     maxSnapshotBytes),
                 new SaveStats(saveTotal, saveSamples, At(save, .50), At(save, .95), At(save, .99),
                     Max(save), Math.Round(lastSaveMs, 3)),
-                new Dictionary<int, int>(statuses));
+                new Dictionary<int, int>(statuses),
+                new TickStats(tickTotal, tickSamples, At(tick, .50), At(tick, .95), At(tick, .99), Max(tick)));
         }
     }
 
@@ -135,4 +150,7 @@ public sealed record DiagnosticsSummary(
     LatencyStats latency,
     SnapshotStats snapshot,
     SaveStats save,
-    Dictionary<int, int> status);
+    Dictionary<int, int> status,
+    TickStats tick);
+
+public sealed record TickStats(long total, int samples, double p50Ms, double p95Ms, double p99Ms, double maxMs);
