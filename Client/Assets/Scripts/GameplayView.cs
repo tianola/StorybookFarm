@@ -340,7 +340,11 @@ namespace StorybookFarm.Client
         {
             private readonly GameObject root;
             private readonly Transform available, active, ready, done;
+            // The figure is posed separately from the root so the quest marker stays upright
+            // above a sleeping villager instead of swinging down beside them.
+            private readonly Transform figure, bedroll, leftEye, rightEye;
             private readonly float phase;
+            private bool asleep;
 
             public GameObject gameObject => root;
             public void SetPresent(bool present)
@@ -360,13 +364,22 @@ namespace StorybookFarm.Client
                     : npc.role == "Smith" ? p.Dark
                     : npc.role == "Mayor" ? p.Denim
                     : p.Hat;
-                s.Cylinder("Stubby leg L", new Vector3(-.17f, .34f, 0), new Vector3(.24f, .68f, .28f), p.Dark, at);
-                s.Cylinder("Stubby leg R", new Vector3(.17f, .34f, 0), new Vector3(.24f, .68f, .28f), p.Dark, at);
-                s.Ball("Chubby body", new Vector3(0, .98f, 0), new Vector3(.72f, .68f, .58f), clothes, at);
-                s.Ball("Round head", new Vector3(0, 1.56f, 0), new Vector3(.64f, .6f, .58f), p.Skin, at);
-                s.Cone("Beanie", new Vector3(0, 1.92f, 0), new Vector3(.82f, .36f, .82f), clothes, at);
-                s.Ball("Left eye", new Vector3(-.13f, 1.62f, -.27f), Vector3.one * .09f, p.Dark, at);
-                s.Ball("Right eye", new Vector3(.13f, 1.62f, -.27f), Vector3.one * .09f, p.Dark, at);
+                figure = new GameObject("Figure").transform;
+                figure.SetParent(at, false);
+                var f = figure;
+                s.Cylinder("Stubby leg L", new Vector3(-.17f, .34f, 0), new Vector3(.24f, .68f, .28f), p.Dark, f);
+                s.Cylinder("Stubby leg R", new Vector3(.17f, .34f, 0), new Vector3(.24f, .68f, .28f), p.Dark, f);
+                s.Ball("Chubby body", new Vector3(0, .98f, 0), new Vector3(.72f, .68f, .58f), clothes, f);
+                s.Ball("Round head", new Vector3(0, 1.56f, 0), new Vector3(.64f, .6f, .58f), p.Skin, f);
+                s.Cone("Beanie", new Vector3(0, 1.92f, 0), new Vector3(.82f, .36f, .82f), clothes, f);
+                leftEye = s.Ball("Left eye", new Vector3(-.13f, 1.62f, -.27f), Vector3.one * .09f, p.Dark, f);
+                rightEye = s.Ball("Right eye", new Vector3(.13f, 1.62f, -.27f), Vector3.one * .09f, p.Dark, f);
+                // A bedroll and blanket so a villager asleep outdoors reads as camping, not fallen.
+                bedroll = new GameObject("Bedroll").transform;
+                bedroll.SetParent(at, false);
+                s.Box("Mat", new Vector3(0, .06f, .95f), new Vector3(1.0f, .12f, 2.5f), p.Denim, bedroll);
+                s.Box("Pillow", new Vector3(0, .2f, 1.9f), new Vector3(.7f, .18f, .42f), p.Ivory, bedroll);
+                s.Box("Blanket", new Vector3(0, .6f, .45f), new Vector3(.8f, .12f, .95f), p.Hat, bedroll);
                 available = s.Diamond("Quest available", new Vector3(0, 2.7f, 0), Vector3.one * .34f, p.Gold, at);
                 active = s.Diamond("Quest active", new Vector3(0, 2.7f, 0), Vector3.one * .34f, p.Water, at);
                 ready = s.Diamond("Quest ready", new Vector3(0, 2.7f, 0), Vector3.one * .4f, p.Flower, at);
@@ -379,8 +392,7 @@ namespace StorybookFarm.Client
                 // The server's daily rhythm owns where villagers stand and how they are staged:
                 // shifts move the villager between posts, and an asleep villager lies down.
                 root.transform.position = new Vector3(npc.x, 0, npc.z);
-                root.transform.localRotation = Quaternion.Euler(0f, 0f,
-                    npc.posture == "asleep" ? 64f : 0f);
+                SetAsleep(npc.posture == "asleep");
                 var hasQuest = npc.hasQuest && !string.IsNullOrEmpty(npc.questId);
                 var completed = quest != null && quest.status == "completed";
                 var inProgress = quest != null && quest.status == "active" && !quest.ready;
@@ -391,10 +403,27 @@ namespace StorybookFarm.Client
                 done.gameObject.SetActive(hasQuest && (completed || (quest == null && !prerequisiteMet)));
             }
 
+            // Asleep: lie on the back along +Z with the head on the pillow, eyes shut, resting on
+            // the bedroll. Rotating +90 about X maps the figure's up axis onto +Z and its face
+            // (-Z) onto +Y, so the villager faces the sky.
+            private void SetAsleep(bool value)
+            {
+                asleep = value;
+                figure.localRotation = value ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity;
+                figure.localPosition = value ? new Vector3(0, .42f, 0) : Vector3.zero;
+                var eye = value ? new Vector3(.1f, .02f, .1f) : Vector3.one * .09f;
+                leftEye.localScale = eye; rightEye.localScale = eye;
+                bedroll.gameObject.SetActive(value);
+            }
+
             public void Tick(float time)
             {
                 var bob = Mathf.Sin(time * 2f + phase) * .08f;
                 Bob(available, bob); Bob(active, bob); Bob(ready, bob); Bob(done, bob);
+                // Slow breathing for sleepers, a faint idle sway for everyone else.
+                figure.localScale = asleep
+                    ? new Vector3(1f, 1f, 1f + Mathf.Sin(time * 1.1f + phase) * .025f)
+                    : new Vector3(1f, 1f + Mathf.Sin(time * 2.4f + phase) * .015f, 1f);
             }
 
             private static void Bob(Transform marker, float bob)
