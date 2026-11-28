@@ -200,6 +200,10 @@ namespace StorybookFarm.Client
         // combined meshes still share the exact same materials and flat normals.
         public void UseParent(Transform parent) => fallback = parent;
 
+        // Where a prop lands when a builder names no parent. Model spawns read it so a kit prop
+        // joins the same branch the primitives around it are batched into.
+        public Transform Parent => fallback ? fallback : root;
+
         public void CombineBranch(Transform group, params Transform[] keep)
         {
             if (group == null) return;
@@ -212,17 +216,28 @@ namespace StorybookFarm.Client
                 var renderer = filter.GetComponent<MeshRenderer>();
                 if (renderer == null || filter.sharedMesh == null) continue;
                 if (Under(filter.transform, keep)) continue;
-                var material = renderer.sharedMaterial;
-                if (!byMaterial.TryGetValue(material, out var batch))
+                // One batch entry per submesh, not per renderer: a kit model carries bark and
+                // leaves in one mesh under two materials, and merging it whole under the first
+                // one would paint the whole tree green.
+                var slots = renderer.sharedMaterials;
+                var matrix = group.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                var count = Mathf.Min(slots.Length, filter.sharedMesh.subMeshCount);
+                for (int slot = 0; slot < count; slot++)
                 {
-                    batch = new List<CombineInstance>();
-                    byMaterial.Add(material, batch);
+                    var material = slots[slot];
+                    if (material == null) continue;
+                    if (!byMaterial.TryGetValue(material, out var batch))
+                    {
+                        batch = new List<CombineInstance>();
+                        byMaterial.Add(material, batch);
+                    }
+                    batch.Add(new CombineInstance
+                    {
+                        mesh = filter.sharedMesh,
+                        subMeshIndex = slot,
+                        transform = matrix,
+                    });
                 }
-                batch.Add(new CombineInstance
-                {
-                    mesh = filter.sharedMesh,
-                    transform = group.worldToLocalMatrix * filter.transform.localToWorldMatrix,
-                });
                 originals.Add(filter.gameObject);
             }
             foreach (var batch in byMaterial)

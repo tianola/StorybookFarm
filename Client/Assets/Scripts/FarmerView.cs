@@ -1,62 +1,121 @@
+using System.Collections.Generic;
 using UnityEngine;
 using StorybookFarm.Client.World;
 using StorybookFarm.Protocol;
 
 namespace StorybookFarm.Client
 {
-    // One rounded storybook farmer: head, hair, straw hat, overalls, boots.
-    // Built from shared FarmShapes meshes + atlas materials; ~13 small renderers per farmer.
+    // The player's avatar: a rigged Kenney character whose walk, run and idle come from its own
+    // clips, with the tool of the current region in hand.
+    //
+    // Crossing into a region hands the player a different character, so the silhouette says where
+    // they are before the HUD does. Rigs are built the first time a region asks for one and then
+    // kept, so boot only pays for the homestead farmer.
+    //
+    // The primitive farmer is still here as the fallback. If the models fail to import, the valley
+    // is playable with the chubby storybook figure it shipped with instead of an empty scene.
     public sealed class FarmerView
     {
-        private readonly Transform root, shoulderLeft, shoulderRight, hipLeft, hipRight;
+        private readonly Transform root;
+        private readonly ModelLibrary models;
+        private readonly Dictionary<RoleId, CharacterRig> rigs = new Dictionary<RoleId, CharacterRig>();
+        private CharacterRig rig;
+
+        private readonly Transform shoulderLeft, shoulderRight, hipLeft, hipRight;
+        private readonly Transform fallback;
         private GameObject farmerKit, villagerKit, rangerKit, delverKit, anglerKit;
+
         public Transform Root => root;
         public RoleId Role { get; private set; } = RoleId.Farmer;
 
-        public static FarmerView Create(FarmShapes s, StorybookPalette p, Transform parent, string who)
+        public static FarmerView Create(FarmShapes s, StorybookPalette p, Transform parent, string who,
+            ModelLibrary models)
         {
             var holder = new GameObject("Farmer " + who).transform;
             holder.SetParent(parent, false);
-            var v = new FarmerView(s, p, holder);
-            return v;
+            return new FarmerView(s, p, holder, models);
         }
 
-        private FarmerView(FarmShapes s, StorybookPalette p, Transform holder)
+        private FarmerView(FarmShapes s, StorybookPalette p, Transform holder, ModelLibrary library)
         {
             root = holder;
-            // Chibi storybook proportions: the head is nearly half the silhouette, the body is a
-            // chubby pear and the limbs are stubs, so the farmer reads as a toy from any distance
-            // the diorama camera uses (GDD 1.6.1 revised for the chibi pass).
-            holder.localScale = Vector3.one * BodyScale;
-            s.Ball("Chubby torso", new Vector3(0, .84f, 0), new Vector3(.7f, .78f, .56f), p.Denim, holder);
-            s.Ball("Linen shirt", new Vector3(0, 1.1f, -.02f), new Vector3(.62f, .46f, .5f), p.White, holder);
-            s.Ball("Big round head", new Vector3(0, 1.42f, 0), new Vector3(.8f, .74f, .74f), p.Skin, holder);
-            s.Ball("Chestnut hair", new Vector3(0, 1.57f, .12f), new Vector3(.78f, .56f, .72f), p.Hair, holder);
-            s.Ball("Left cheek", new Vector3(-.21f, 1.36f, -.3f), Vector3.one * .13f, p.Flower, holder);
-            s.Ball("Right cheek", new Vector3(.21f, 1.36f, -.3f), Vector3.one * .13f, p.Flower, holder);
-            s.Ball("Left eye", new Vector3(-.16f, 1.5f, -.34f), Vector3.one * .1f, p.Dark, holder);
-            s.Ball("Right eye", new Vector3(.16f, 1.5f, -.34f), Vector3.one * .1f, p.Dark, holder);
-            s.Ball("Left eye glint", new Vector3(-.135f, 1.53f, -.4f), Vector3.one * .035f, p.White, holder);
-            s.Ball("Right eye glint", new Vector3(.185f, 1.53f, -.4f), Vector3.one * .035f, p.White, holder);
-            farmerKit = Kit("Farmer straw hat", holder);
+            models = library;
+            if (models != null && models.Has(Model(RoleId.Farmer)))
+            {
+                SetRole(RoleId.Farmer);
+                return;
+            }
+
+            // Chibi storybook proportions: the head is nearly half the silhouette, the body a
+            // chubby pear and the limbs stubs, so the farmer reads as a toy from any distance the
+            // diorama camera uses (GDD 1.6.1 revised for the chibi pass).
+            fallback = new GameObject("Primitive farmer").transform;
+            fallback.SetParent(holder, false);
+            fallback.localScale = Vector3.one * BodyScale;
+            var body = fallback;
+            s.Ball("Chubby torso", new Vector3(0, .84f, 0), new Vector3(.7f, .78f, .56f), p.Denim, body);
+            s.Ball("Linen shirt", new Vector3(0, 1.1f, -.02f), new Vector3(.62f, .46f, .5f), p.White, body);
+            s.Ball("Big round head", new Vector3(0, 1.42f, 0), new Vector3(.8f, .74f, .74f), p.Skin, body);
+            s.Ball("Chestnut hair", new Vector3(0, 1.57f, .12f), new Vector3(.78f, .56f, .72f), p.Hair, body);
+            s.Ball("Left cheek", new Vector3(-.21f, 1.36f, -.3f), Vector3.one * .13f, p.Flower, body);
+            s.Ball("Right cheek", new Vector3(.21f, 1.36f, -.3f), Vector3.one * .13f, p.Flower, body);
+            s.Ball("Left eye", new Vector3(-.16f, 1.5f, -.34f), Vector3.one * .1f, p.Dark, body);
+            s.Ball("Right eye", new Vector3(.16f, 1.5f, -.34f), Vector3.one * .1f, p.Dark, body);
+            s.Ball("Left eye glint", new Vector3(-.135f, 1.53f, -.4f), Vector3.one * .035f, p.White, body);
+            s.Ball("Right eye glint", new Vector3(.185f, 1.53f, -.4f), Vector3.one * .035f, p.White, body);
+            farmerKit = Kit("Farmer straw hat", body);
             s.Cylinder("Straw hat brim", new Vector3(0, 1.8f, 0), new Vector3(1.12f, .07f, 1.12f), p.Hat, farmerKit.transform);
             s.Ball("Straw hat crown", new Vector3(0, 1.94f, 0), new Vector3(.6f, .38f, .6f), p.Hat, farmerKit.transform);
-            shoulderLeft = Pivot("Arm L", new Vector3(-.43f, 1.06f, 0), holder);
-            shoulderRight = Pivot("Arm R", new Vector3(.43f, 1.06f, 0), holder);
+            shoulderLeft = Pivot("Arm L", new Vector3(-.43f, 1.06f, 0), body);
+            shoulderRight = Pivot("Arm R", new Vector3(.43f, 1.06f, 0), body);
             s.Ball("Shoulder", Vector3.zero, Vector3.one * .24f, p.White, shoulderLeft);
             s.Ball("Shoulder", Vector3.zero, Vector3.one * .24f, p.White, shoulderRight);
             s.Box("Sleeve", new Vector3(0, -.2f, 0), new Vector3(.2f, .32f, .2f), p.Denim, shoulderLeft);
             s.Box("Sleeve", new Vector3(0, -.2f, 0), new Vector3(.2f, .32f, .2f), p.Denim, shoulderRight);
             s.Ball("Hand", new Vector3(0, -.42f, -.06f), Vector3.one * .24f, p.Skin, shoulderLeft);
             s.Ball("Hand", new Vector3(0, -.42f, -.06f), Vector3.one * .24f, p.Skin, shoulderRight);
-            hipLeft = new GameObject("Hip L").transform; hipLeft.SetParent(holder, false); hipLeft.localPosition = new Vector3(-.17f, .4f, 0);
-            hipRight = new GameObject("Hip R").transform; hipRight.SetParent(holder, false); hipRight.localPosition = new Vector3(.17f, .4f, 0);
+            hipLeft = Pivot("Hip L", new Vector3(-.17f, .4f, 0), body);
+            hipRight = Pivot("Hip R", new Vector3(.17f, .4f, 0), body);
             s.Box("Stubby leg", new Vector3(0, -.1f, 0), new Vector3(.26f, .3f, .26f), p.Denim, hipLeft);
             s.Box("Stubby leg", new Vector3(0, -.1f, 0), new Vector3(.26f, .3f, .26f), p.Denim, hipRight);
             s.Box("Chunky boot", new Vector3(0, -.28f, .07f), new Vector3(.3f, .17f, .36f), p.Hair, hipLeft);
             s.Box("Chunky boot", new Vector3(0, -.28f, .07f), new Vector3(.3f, .17f, .36f), p.Hair, hipRight);
-            BuildRoles(s, p, holder);
+            BuildRoles(s, p, body);
             SetRole(RoleId.Farmer);
+        }
+
+        // Each region hands the player a different character: a worker on the homestead, a hunter
+        // in the wood, a diver's lamp underground. Same body language, different story.
+        private static string Model(RoleId role)
+        {
+            switch (role)
+            {
+                case RoleId.Villager: return "Characters/character-female-a";
+                case RoleId.Ranger: return "Characters/character-female-c";
+                case RoleId.Shepherd: return "Characters/character-female-d";
+                case RoleId.Delver: return "Characters/character-male-c";
+                case RoleId.Archaeologist: return "Characters/character-male-f";
+                case RoleId.Angler: return "Characters/character-male-e";
+                case RoleId.Wanderer: return "Characters/character-male-a";
+                default: return "Characters/character-worker";
+            }
+        }
+
+        // The tool in hand is the region's work: a hoe on the farm, a pick underground, a catch
+        // on the coast. It is also the only prop the player sees of their own avatar up close.
+        private static string Tool(RoleId role)
+        {
+            switch (role)
+            {
+                case RoleId.Villager: return "Survival/bucket";
+                case RoleId.Ranger: return "Characters/weapon-bow";
+                case RoleId.Shepherd: return "Characters/weapon-spear";
+                case RoleId.Delver: return "Survival/tool-pickaxe";
+                case RoleId.Archaeologist: return "Survival/tool-shovel";
+                case RoleId.Angler: return "Survival/fish-large";
+                case RoleId.Wanderer: return null;
+                default: return "Survival/tool-hoe";
+            }
         }
 
         // Each biome hands the player a different character: same body, different silhouette,
@@ -102,6 +161,24 @@ namespace StorybookFarm.Client
         public void SetRole(RoleId role)
         {
             Role = role;
+            if (fallback == null)
+            {
+                if (rig != null) rig.Root.gameObject.SetActive(false);
+                if (!rigs.TryGetValue(role, out rig))
+                {
+                    rig = CharacterRig.Create(models, Model(role), root, Vector3.zero, Height);
+                    if (rig != null && rig.Ready)
+                    {
+                        var tool = Tool(role);
+                        // In the right hand, a little forward: the tool has to clear the body or
+                        // the animation drags it through the hip on every stride.
+                        if (tool != null) models.Spawn(tool, rig.Root, new Vector3(.32f, .52f, .14f), 0f, .62f);
+                    }
+                    rigs[role] = rig;
+                }
+                if (rig != null) rig.Root.gameObject.SetActive(true);
+                return;
+            }
             // The Wanderer keeps the farmer silhouette but loses the region-specific tools.
             farmerKit.SetActive(role == RoleId.Farmer || role == RoleId.Wanderer);
             villagerKit.SetActive(role == RoleId.Villager);
@@ -119,13 +196,24 @@ namespace StorybookFarm.Client
             return go.transform;
         }
 
-        // pos in farm space; yaw in degrees; speed01 drives the walk. The gait is a two-beat
-        // waddle: hips lead, shoulders counter, the body rises on the push-off and rolls into
-        // the stride. At rest the same rig settles into a slow breath and a weight shift, so a
-        // standing farmer never looks like a switched-off toy.
+        // pos in farm space; yaw in degrees; speed01 drives the walk.
+        //
+        // With a rig the gait is the character's own clip set, so this only places the avatar and
+        // tells the rig how fast it is travelling. The primitive fallback keeps its hand-built
+        // two-beat waddle: hips lead, shoulders counter, the body rises on the push-off.
         public void SetPose(Vector2 pos, float yaw, float speed01, float time)
         {
             float walk = Mathf.Clamp01(speed01);
+            if (fallback == null)
+            {
+                root.position = new Vector3(pos.x, 0f, pos.y);
+                root.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                if (rig == null) return;
+                rig.Tick(Time.deltaTime);
+                rig.Locomote(walk);
+                return;
+            }
+
             float idle = 1f - walk;
             float gait = time * 8.6f;
             float step = Mathf.Sin(gait);
@@ -153,19 +241,28 @@ namespace StorybookFarm.Client
             // Landing squash: the silhouette compresses briefly, then springs back.
             bump = Mathf.MoveTowards(bump, 0f, Time.deltaTime * 4.5f);
             float squash = 1f - bump * .055f;
-            root.localScale = new Vector3(BodyScale / squash, BodyScale * squash, BodyScale / squash);
+            fallback.localScale = new Vector3(BodyScale / squash, BodyScale * squash, BodyScale / squash);
         }
 
-        // One-shot squash on landing a step or a tool swing: the head and torso dip while the
-        // boots stay planted, which is the cheapest way to make an impact read.
+        // A tool swing or a harvest. The rig has clips for both, so the avatar actually reaches
+        // for the thing it is working on; the primitive farmer gets the one-shot squash instead.
         public void Bump(float strength)
         {
+            if (fallback == null)
+            {
+                if (rig != null && rig.Ready)
+                    rig.PlayOnce(strength > .7f ? CharacterRig.PickUp : CharacterRig.Interact);
+                return;
+            }
             bump = Mathf.Clamp01(bump + strength);
         }
 
         private float bump;
         // Chibi storybook proportions: the head is nearly half the silhouette.
         private const float BodyScale = .64f;
+        // GDD 1.6.1: the local farmer's full silhouette sits at 1.3-1.5 m so doors and props read
+        // at the same scale whichever character the region hands over.
+        private const float Height = 1.45f;
 
         public void Destroy() { Object.Destroy(root.gameObject); }
     }
@@ -174,15 +271,16 @@ namespace StorybookFarm.Client
     public sealed class FarmerCrowd
     {
         private readonly FarmShapes shapes; private readonly StorybookPalette palette; private readonly Transform root;
+        private readonly ModelLibrary models;
         private readonly System.Collections.Generic.Dictionary<string, FarmerView> remoteViews =
             new System.Collections.Generic.Dictionary<string, FarmerView>();
         private readonly System.Collections.Generic.List<string> scratch = new System.Collections.Generic.List<string>();
         public FarmerView Local { get; }
 
-        public FarmerCrowd(FarmShapes shapes, StorybookPalette palette, Transform parent)
+        public FarmerCrowd(FarmShapes shapes, StorybookPalette palette, Transform parent, ModelLibrary models)
         {
-            this.shapes = shapes; this.palette = palette; root = parent;
-            Local = FarmerView.Create(shapes, palette, parent, "me");
+            this.shapes = shapes; this.palette = palette; this.models = models; root = parent;
+            Local = FarmerView.Create(shapes, palette, parent, "me", models);
         }
 
         public void SyncRemotes(SnapshotStore store)
@@ -191,7 +289,8 @@ namespace StorybookFarm.Client
             foreach (var id in remoteViews.Keys) if (!store.Remotes.ContainsKey(id)) scratch.Add(id);
             foreach (var id in scratch) { remoteViews[id].Destroy(); remoteViews.Remove(id); }
             foreach (var id in store.Remotes.Keys)
-                if (!remoteViews.ContainsKey(id)) remoteViews.Add(id, FarmerView.Create(shapes, palette, root, id));
+                if (!remoteViews.ContainsKey(id))
+                    remoteViews.Add(id, FarmerView.Create(shapes, palette, root, id, models));
         }
 
         public void PoseRemotes(SnapshotStore store, float time)

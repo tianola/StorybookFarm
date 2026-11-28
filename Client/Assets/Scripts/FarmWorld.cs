@@ -15,6 +15,8 @@ namespace StorybookFarm.Client
     {
         private readonly FarmShapes s;
         private readonly StorybookPalette p;
+        private readonly ModelLibrary models;
+        private readonly Transform props;
         private readonly Dictionary<int, CropView> beds = new Dictionary<int, CropView>();
         private readonly Transform root;
         private Transform buildPreview;
@@ -23,9 +25,13 @@ namespace StorybookFarm.Client
         private readonly float[] chickenSeed = new float[5];
         private Rng rng = new Rng(20261023u);
 
-        public FarmWorld(FarmShapes shapes, StorybookPalette palette, Transform root)
+        public FarmWorld(FarmShapes shapes, StorybookPalette palette, Transform root, ModelLibrary library)
         {
-            s = shapes; p = palette; this.root = root;
+            s = shapes; p = palette; this.root = root; models = library;
+            // Kit props live in their own branch so they can be merged into one mesh per kit
+            // material at the end of the build, the same deal the authored primitives get.
+            props = new GameObject("Homestead props").transform;
+            props.SetParent(root, false);
             Ground();
             Cottage(new Vector3(-7, 0, 6));
             CottageDressing();
@@ -37,6 +43,7 @@ namespace StorybookFarm.Client
             Scatter();
             HomesteadLife();
             s.CombineScenery();
+            if (!PerformanceProfile.Baseline) s.CombineBranch(props);
             // The hens are the only homestead props that move, so they are built after the
             // scenery has been batched and ticked on their own.
             Livestock(root);
@@ -100,6 +107,15 @@ namespace StorybookFarm.Client
             s.Box("Chimney", o + new Vector3(1, 3.85f, .5f), new Vector3(.68f, 1.65f, .75f), p.Ivory, combine: true);
             s.Box("Chimney cap", o + new Vector3(1, 4.71f, .5f), new Vector3(.84f, .2f, .9f), p.Roof, combine: true);
             s.Ball("Lantern glow", o + new Vector3(.85f, 1.85f, -1.84f), new Vector3(.25f, .35f, .2f), p.Gold, combine: true);
+            // Dressing the doorway: a lantern on its post, pots on the step and a hedge along the
+            // front wall, so the cottage sits in a garden instead of on bare grass.
+            models.Spawn("Town/lantern", props, o + new Vector3(2.35f, 0, -2.3f), -25f, 2.1f);
+            models.Spawn("Nature/pot_large", props, o + new Vector3(-1.95f, 0, -2.25f), 20f, .55f);
+            models.Spawn("Nature/pot_small", props, o + new Vector3(1.55f, 0, -2.35f), -40f, .38f);
+            models.Spawn("Nature/flower_redA", props, o + new Vector3(-1.95f, .5f, -2.25f), 0f, .38f);
+            models.Spawn("Nature/flower_yellowA", props, o + new Vector3(1.55f, .34f, -2.35f), 60f, .3f);
+            for (int i = 0; i < 3; i++)
+                models.Spawn("Town/hedge", props, o + new Vector3(-2.4f + i * 2.4f, 0, 2.35f), 0f, .85f);
             // Ivy climbing the front corner.
             for (int i = 0; i < 9; i++)
                 s.Diamond("Ivy leaf", o + new Vector3(-1.75f + Mathf.Sin(i * 1.7f) * .18f, .7f + i * .26f, -1.68f),
@@ -132,6 +148,10 @@ namespace StorybookFarm.Client
                         new Vector3(.28f, .9f, .28f), p.Wood, combine: true);
                     log.localRotation = Quaternion.Euler(0, 0, 90);
                 }
+            // Tools left where they are used: by the beds, not in a shed the player never opens.
+            models.Spawn("Survival/tool-hoe", props, new Vector3(-4.1f, 0, 2.1f), 18f, 1.25f);
+            models.Spawn("Survival/bucket", props, new Vector3(-4.6f, 0, 6.65f), -12f, .45f);
+            models.Spawn("Survival/resource-wood", props, new Vector3(-10.2f, 0, 1.1f), 8f, .5f);
             // Hanging herbs beside the door.
             for (int i = 0; i < 5; i++)
                 s.Diamond("Hanging herb", new Vector3(-5.75f, 1.95f - i * .09f, -1.95f) + new Vector3((i % 2) * .07f, 0, 0),
@@ -238,10 +258,15 @@ namespace StorybookFarm.Client
                 s.Box("Awning valance", o + new Vector3(-1.23f + i * .41f, 2.32f, -.26f), new Vector3(.43f, .3f, .08f), i % 2 == 0 ? p.Ivory : p.Leaf, combine: true);
             }
             s.Box("Stall back panel", o + new Vector3(0, 1.3f, 1.52f), new Vector3(2.5f, 2.6f, .12f), p.Wood, combine: true);
-            for (int i = 0; i < 5; i++)
+            // What is for sale, on the counter: five named vegetables beat five tinted balls at
+            // telling the player this is a greengrocer and not a potting table.
+            var stock = new[] { "Food/pumpkin-basic", "Food/cabbage", "Food/carrot", "Food/tomato", "Food/leek" };
+            for (int i = 0; i < stock.Length; i++)
             {
-                s.Ball("Market produce", o + new Vector3(-.8f + i * .4f, 1.42f, .7f), Vector3.one * .32f, i % 2 == 0 ? p.Gold : p.Leaf, combine: true);
-                s.Diamond("Produce leaf", o + new Vector3(-.8f + i * .4f, 1.6f, .7f), new Vector3(.25f, .12f, .15f), p.LeafLight, combine: true);
+                var spot = o + new Vector3(-.8f + i * .4f, 1.32f, .7f);
+                if (models.Spawn(stock[i], props, spot, i * 37f, .3f) != null) continue;
+                s.Ball("Market produce", spot + Vector3.up * .1f, Vector3.one * .32f, i % 2 == 0 ? p.Gold : p.Leaf, combine: true);
+                s.Diamond("Produce leaf", spot + Vector3.up * .28f, new Vector3(.25f, .12f, .15f), p.LeafLight, combine: true);
             }
             Block(4.5f, -3.8f, 3f, 3.2f);
         }
@@ -259,6 +284,13 @@ namespace StorybookFarm.Client
             }
             // Handcart parked past the stall.
             var cart = new Vector3(8.6f, 0, -4.1f);
+            if (models.Spawn("Town/cart", props, cart, 12f, 1.5f) != null)
+            {
+                for (int i = 0; i < 3; i++)
+                    models.Spawn("Food/pumpkin-basic", props, cart + new Vector3(-.3f + i * .3f, .78f, -.2f + (i % 2) * .4f),
+                        i * 50f, .42f);
+                return;
+            }
             s.Box("Handcart bed", cart + new Vector3(0, .55f, 0), new Vector3(1.2f, .2f, 1.9f), p.Wood, combine: true);
             for (int side = -1; side <= 1; side += 2)
                 s.Box("Handcart side", cart + new Vector3(side * .58f, .7f, 0), new Vector3(.1f, .3f, 1.9f), p.Wood, combine: true);
@@ -304,6 +336,22 @@ namespace StorybookFarm.Client
 
         private void Tree(Vector3 o, float scale)
         {
+            // Orchard trees are kit models: six silhouettes seeded off the position, so the row
+            // reads as an orchard someone planted rather than one tree repeated.
+            var pick = Mathf.Abs(Mathf.RoundToInt(o.x * 3f + o.z * 7f)) % 5;
+            var model = pick == 0 ? "Nature/tree_oak" : pick == 1 ? "Nature/tree_default"
+                : pick == 2 ? "Nature/tree_detailed" : pick == 3 ? "Nature/tree_fat" : "Nature/tree_small";
+            if (models.Spawn(model, props, o, (o.x * 23f + o.z * 11f) % 360f, 5.4f * scale) != null)
+            {
+                models.Spawn("Nature/grass_large", props, o + new Vector3(.95f * scale, 0, .6f * scale), o.x * 31f, .5f);
+                for (int i = 0; i < 4; i++)
+                {
+                    float fall = i * 1.9f;
+                    s.Diamond("Fallen leaf", o + new Vector3(Mathf.Cos(fall) * 1.6f, .03f, Mathf.Sin(fall) * 1.5f),
+                        new Vector3(.3f, .02f, .22f), i % 2 == 0 ? p.LeafDeep : p.Gold, combine: true);
+                }
+                return;
+            }
             s.Beam("Tree trunk", o + Vector3.down * .1f, o + new Vector3(.14f, 2.4f, 0) * scale, .34f * scale, p.Bark, combine: true);
             for (int i = 0; i < 3; i++)
             {
@@ -340,6 +388,9 @@ namespace StorybookFarm.Client
 
         private void Bush(Vector3 o, float scale)
         {
+            var leafy = Mathf.Abs(Mathf.RoundToInt(o.x * 5f + o.z * 3f)) % 2 == 0
+                ? "Nature/plant_bushDetailed" : "Nature/plant_bushLarge";
+            if (models.Spawn(leafy, props, o, (o.x * 17f + o.z * 29f) % 360f, 1.25f * scale) != null) return;
             s.Ball("Bush body", o + Vector3.up * .36f * scale, new Vector3(1.35f, .92f, 1.25f) * scale, p.LeafDeep, combine: true);
             s.Ball("Bush crown", o + new Vector3(.3f, .62f, -.18f) * scale, new Vector3(.95f, .72f, .88f) * scale, p.Leaf, combine: true);
             s.Ball("Bush top", o + new Vector3(-.28f, .78f, .16f) * scale, new Vector3(.8f, .66f, .76f) * scale, p.LeafLight, combine: true);
@@ -353,6 +404,16 @@ namespace StorybookFarm.Client
 
         private void MossyRock(Vector3 o, float scale)
         {
+            var stone = Mathf.Abs(Mathf.RoundToInt(o.x * 7f + o.z * 5f)) % 3;
+            var model = stone == 0 ? "Nature/rock_largeB" : stone == 1 ? "Nature/stone_largeA" : "Nature/rock_largeC";
+            if (models.Spawn(model, props, o, (o.x * 13f + o.z * 41f) % 360f, 1.1f * scale) != null)
+            {
+                // The moss cap is the valley's own touch: the kit stone is bare, and a mossy
+                // shoulder is what ties it to the painted meadow around it.
+                s.Facet("Moss cap", o + new Vector3(-.2f, .72f * scale, .1f) * scale,
+                    new Vector3(.6f, .2f, .52f) * scale, p.LeafDeep, null, true, 1);
+                return;
+            }
             s.Facet("Weathered boulder", o + Vector3.up * .2f * scale, new Vector3(1.15f, .62f, .95f) * scale,
                 p.Rock, null, true, 2);
             s.Facet("Moss cap", o + new Vector3(-.2f, .44f, .1f) * scale, new Vector3(.68f, .24f, .58f) * scale,
@@ -449,6 +510,7 @@ namespace StorybookFarm.Client
 
         private void Barrel(Vector3 o, float size)
         {
+            if (models.Spawn("Survival/barrel", props, o, (o.x * 37f) % 360f, size * 2.1f) != null) return;
             s.Cylinder("Barrel", o + Vector3.up * size, Vector3.one * size * 2f, p.Wood, combine: true);
             for (int band = 0; band < 2; band++)
                 s.Cylinder("Barrel band", o + Vector3.up * (size * (.55f + band * .9f)), new Vector3(size * 2.08f, size * .1f, size * 2.08f),
@@ -458,6 +520,7 @@ namespace StorybookFarm.Client
 
         private void Crate(Vector3 o, float size, float yaw)
         {
+            if (models.Spawn(size > .7f ? "Survival/box-large" : "Survival/box", props, o, yaw, size) != null) return;
             s.Box("Crate", o + Vector3.up * size * .5f, new Vector3(size, size, size), p.Wood, combine: true)
                 .localRotation = Quaternion.Euler(0, yaw, 0);
             for (int side = -1; side <= 1; side += 2)
@@ -592,14 +655,17 @@ namespace StorybookFarm.Client
                 var hen = new GameObject("Hen " + i).transform;
                 hen.SetParent(pen, false);
                 hen.localPosition = new Vector3(i * .1f, 0f, -1.4f);
-                var head = new GameObject("Hen head").transform;
-                head.SetParent(hen, false);
-                head.localPosition = new Vector3(0, .3f, -.16f);
-                s.Ball("Hen body", Vector3.zero, new Vector3(.3f, .26f, .34f), i % 2 == 0 ? p.White : p.Hat, hen);
-                s.Ball("Hen head", new Vector3(0, .1f, -.08f), new Vector3(.15f, .16f, .15f), p.Ivory, head);
-                s.Cone("Hen beak", new Vector3(0, .09f, -.18f), new Vector3(.07f, .12f, .07f), p.Gold, head).localRotation = EulerX(90f);
-                s.Diamond("Hen comb", new Vector3(0, .2f, -.04f), new Vector3(.06f, .1f, .04f), p.Flower, head);
-                s.Diamond("Hen tail", new Vector3(0, .12f, .18f), new Vector3(.12f, .18f, .06f), p.Wood, hen);
+                if (models.Spawn("Animals/animal-chick", hen, Vector3.zero, 180f, .42f) == null)
+                {
+                    var head = new GameObject("Hen head").transform;
+                    head.SetParent(hen, false);
+                    head.localPosition = new Vector3(0, .3f, -.16f);
+                    s.Ball("Hen body", Vector3.zero, new Vector3(.3f, .26f, .34f), i % 2 == 0 ? p.White : p.Hat, hen);
+                    s.Ball("Hen head", new Vector3(0, .1f, -.08f), new Vector3(.15f, .16f, .15f), p.Ivory, head);
+                    s.Cone("Hen beak", new Vector3(0, .09f, -.18f), new Vector3(.07f, .12f, .07f), p.Gold, head).localRotation = EulerX(90f);
+                    s.Diamond("Hen comb", new Vector3(0, .2f, -.04f), new Vector3(.06f, .1f, .04f), p.Flower, head);
+                    s.Diamond("Hen tail", new Vector3(0, .12f, .18f), new Vector3(.12f, .18f, .06f), p.Wood, hen);
+                }
                 chickens.Add(hen);
                 chickenSeed[i] = i * 1.37f;
             }

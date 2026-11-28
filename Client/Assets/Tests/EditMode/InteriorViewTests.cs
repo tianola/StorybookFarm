@@ -25,7 +25,12 @@ namespace StorybookFarm.Client.Tests
             root = new GameObject("Interior test root");
             var palette = new StorybookPalette(shader);
             var shapes = new FarmShapes(root.transform);
-            var view = new InteriorView(shapes, palette, root.transform);
+            // The real library and marker kit: a room built with the Kenney fixtures is what the
+            // player walks into, and a mis-scaled model would escape the room bounds asserted
+            // below exactly the way a typo in the authored geometry would.
+            var models = new ModelLibrary(shader, palette);
+            var markers = new MarkerKit(Shader.Find("Universal Render Pipeline/Unlit") ?? shader);
+            var view = new InteriorView(shapes, palette, root.transform, models, markers);
             var def = new InteriorSnapshot
             {
                 id = "cottage", name = "Homestead cottage", kind = "home",
@@ -62,6 +67,8 @@ namespace StorybookFarm.Client.Tests
             view.Hide();
             Assert.That(view.Active, Is.False);
             Assert.That(GameObject.Find("Interior cottage"), Is.Null);
+            markers.Dispose();
+            models.Dispose();
             shapes.Dispose();
             palette.Dispose();
         }

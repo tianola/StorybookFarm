@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using StorybookFarm.Protocol;
 using UnityEngine;
 
@@ -10,17 +11,30 @@ namespace StorybookFarm.Client
     {
         private readonly FarmShapes s;
         private readonly StorybookPalette p;
+        private readonly ModelLibrary models;
+        private readonly MarkerKit markers;
         private readonly Transform root;
+        private readonly List<Halo> halos = new List<Halo>();
         private GameObject room;
         private string roomId;
+        private float time;
 
         public bool Active => room != null;
 
-        public InteriorView(FarmShapes shapes, StorybookPalette palette, Transform parent)
+        public InteriorView(FarmShapes shapes, StorybookPalette palette, Transform parent,
+            ModelLibrary library, MarkerKit kit)
         {
-            s = shapes; p = palette;
+            s = shapes; p = palette; models = library; markers = kit;
             root = new GameObject("Interiors").transform;
             root.SetParent(parent, false);
+        }
+
+        // Indoors the halos are the only thing that moves, so the room ticks them itself.
+        public void Tick(float dt)
+        {
+            if (room == null) return;
+            time += dt;
+            for (int i = 0; i < halos.Count; i++) halos[i].Tick(time, i * .8f);
         }
 
         public void Show(InteriorSnapshot def)
@@ -43,6 +57,7 @@ namespace StorybookFarm.Client
             }
             room = null;
             roomId = null;
+            halos.Clear();
         }
 
         public void Dispose() => Hide();
@@ -103,6 +118,16 @@ namespace StorybookFarm.Client
         private void Wall(Transform holder, Vector3 at, Vector3 size) =>
             s.Box("Wall", at, size, p.Ivory, holder);
 
+        // Fixtures are placed in room space, so each halo is parented at the room root and
+        // offset to the floor spot in front of the thing it belongs to.
+        private void Halo(Transform holder, Vector3 at, Color color, float radius)
+        {
+            var halo = markers.Halo(holder, color, radius);
+            halo.Root.localPosition = new Vector3(at.x, .035f, at.z);
+            halo.Visible = true;
+            halos.Add(halo);
+        }
+
         private void Fixture(Transform holder, FixtureSnapshot fixture, Vector3 at)
         {
             switch (fixture.kind)
@@ -111,8 +136,8 @@ namespace StorybookFarm.Client
                     s.Box("Door frame", at + new Vector3(0, 1.4f, 0), new Vector3(1.7f, 2.8f, .14f), p.Wood, holder);
                     s.Box("Door", at + new Vector3(0, 1.3f, .08f), new Vector3(1.4f, 2.5f, .12f), p.Leaf, holder);
                     s.Ball("Door knob", at + new Vector3(.5f, 1.2f, .16f), Vector3.one * .1f, p.Gold, holder);
-                    // The doorway is an interaction, so it gets a readable marker.
-                    s.Diamond("Exit spark", at + new Vector3(0, 2.4f, .25f), Vector3.one * .34f, p.Water, holder);
+                    // The way out is marked on the floor the player has to cross, not in the air.
+                    Halo(holder, at + new Vector3(0, 0, .45f), GameplayView.Cool, 1.1f);
                     break;
                 case "bed":
                 case "cot":
@@ -122,32 +147,51 @@ namespace StorybookFarm.Client
                     s.Box("Mattress", at + new Vector3(0, .55f, 0), new Vector3(1.4f, .26f, length - .2f), p.White, holder);
                     s.Ball("Pillow", at + new Vector3(0, .72f, -length * .32f), new Vector3(.8f, .26f, .5f), p.Ivory, holder);
                     s.Box("Blanket", at + new Vector3(0, .72f, length * .12f), new Vector3(1.42f, .12f, length * .45f), p.Moss, holder);
-                    s.Diamond("Bed spark", at + new Vector3(0, 1.6f, 0), Vector3.one * .3f, p.White, holder);
+                    Halo(holder, at + new Vector3(0, 0, -length * .5f - .5f), GameplayView.Linen, 1f);
                     break;
                 }
                 case "chest":
-                    s.Box("Chest body", at + new Vector3(0, .45f, 0), new Vector3(1.5f, .9f, 1.05f), p.Wood, holder);
-                    s.Box("Chest lid", at + new Vector3(0, .97f, 0), new Vector3(1.6f, .2f, 1.12f), p.Bark, holder);
-                    s.Box("Chest band", at + new Vector3(0, .5f, -.54f), new Vector3(1.55f, .18f, .08f), p.Gold, holder);
-                    s.Ball("Chest latch", at + new Vector3(0, .75f, -.56f), Vector3.one * .14f, p.Gold, holder);
-                    s.Diamond("Chest spark", at + new Vector3(0, 1.5f, 0), Vector3.one * .3f, p.Gold, holder);
+                    if (models.Spawn("Survival/chest", holder, at, 180f, 1f) == null)
+                    {
+                        s.Box("Chest body", at + new Vector3(0, .45f, 0), new Vector3(1.5f, .9f, 1.05f), p.Wood, holder);
+                        s.Box("Chest lid", at + new Vector3(0, .97f, 0), new Vector3(1.6f, .2f, 1.12f), p.Bark, holder);
+                        s.Box("Chest band", at + new Vector3(0, .5f, -.54f), new Vector3(1.55f, .18f, .08f), p.Gold, holder);
+                        s.Ball("Chest latch", at + new Vector3(0, .75f, -.56f), Vector3.one * .14f, p.Gold, holder);
+                    }
+                    models.Spawn("Survival/barrel", holder, at + new Vector3(1.35f, 0, .2f), 20f, .95f);
+                    Halo(holder, at + new Vector3(0, 0, -.9f), GameplayView.Warm, 1f);
                     break;
                 case "forge":
-                    s.Box("Anvil base", at + new Vector3(0, .45f, 0), new Vector3(1.1f, .9f, .9f), p.Rock, holder);
-                    s.Box("Anvil top", at + new Vector3(0, 1f, 0), new Vector3(1.7f, .28f, .65f), p.Dark, holder);
+                    if (models.Spawn("Survival/workbench-anvil", holder, at, 0f, 1.2f) == null)
+                    {
+                        s.Box("Anvil base", at + new Vector3(0, .45f, 0), new Vector3(1.1f, .9f, .9f), p.Rock, holder);
+                        s.Box("Anvil top", at + new Vector3(0, 1f, 0), new Vector3(1.7f, .28f, .65f), p.Dark, holder);
+                    }
                     s.Ball("Coals", at + new Vector3(1.5f, .45f, 0), new Vector3(.8f, .5f, .8f), p.Flower, holder);
                     s.Box("Forge hood", at + new Vector3(1.5f, 2.4f, 0), new Vector3(1f, .9f, 1f), p.Rock, holder);
+                    models.Spawn("Survival/tool-hammer", holder, at + new Vector3(-.5f, 1.08f, .1f), 30f, .5f);
+                    Halo(holder, at + new Vector3(0, 0, -1.1f), GameplayView.Ember, 1.1f);
                     break;
                 case "workbench":
-                    s.Box("Bench top", at + new Vector3(0, .95f, 0), new Vector3(2.3f, .18f, 1f), p.Wood, holder);
-                    for (int side = -1; side <= 1; side += 2)
-                        s.Box("Bench leg", at + new Vector3(side * .9f, .5f, 0), new Vector3(.16f, 1f, .9f), p.Wood, holder);
-                    s.Ball("Vice", at + new Vector3(.7f, 1.1f, 0), new Vector3(.35f, .28f, .35f), p.Rock, holder);
+                    if (models.Spawn("Survival/workbench", holder, at, 0f, 1.15f) == null)
+                    {
+                        s.Box("Bench top", at + new Vector3(0, .95f, 0), new Vector3(2.3f, .18f, 1f), p.Wood, holder);
+                        for (int side = -1; side <= 1; side += 2)
+                            s.Box("Bench leg", at + new Vector3(side * .9f, .5f, 0), new Vector3(.16f, 1f, .9f), p.Wood, holder);
+                        s.Ball("Vice", at + new Vector3(.7f, 1.1f, 0), new Vector3(.35f, .28f, .35f), p.Rock, holder);
+                    }
+                    models.Spawn("Survival/box", holder, at + new Vector3(-1.5f, 0, .3f), 14f, .6f);
+                    Halo(holder, at + new Vector3(0, 0, -1f), GameplayView.Warm, 1.1f);
                     break;
                 case "counter":
                     s.Box("Counter body", at + new Vector3(0, .55f, 0), new Vector3(2.6f, 1.1f, .8f), p.Wood, holder);
                     s.Box("Counter top", at + new Vector3(0, 1.14f, 0), new Vector3(2.8f, .12f, .95f), p.Ivory, holder);
                     s.Ball("Bell", at + new Vector3(-.9f, 1.28f, 0), Vector3.one * .18f, p.Gold, holder);
+                    // Goods on the counter: what the shop sells, readable before the panel opens.
+                    models.Spawn("Food/bread", holder, at + new Vector3(.3f, 1.2f, 0), 12f, .22f);
+                    models.Spawn("Food/apple", holder, at + new Vector3(.75f, 1.2f, .1f), 0f, .16f);
+                    models.Spawn("Food/cheese", holder, at + new Vector3(-.3f, 1.2f, -.05f), -20f, .2f);
+                    Halo(holder, at + new Vector3(0, 0, -1f), GameplayView.Warm, 1.1f);
                     break;
                 case "hearth":
                     s.Cylinder("Hearth ring", at + new Vector3(0, .2f, 0), new Vector3(1.7f, .4f, 1.7f), p.Rock, holder);
@@ -157,10 +201,13 @@ namespace StorybookFarm.Client
                 case "altar":
                     s.Box("Altar step", at + new Vector3(0, .12f, 0), new Vector3(2.4f, .24f, 2.4f), p.Rock, holder);
                     s.Box("Altar block", at + new Vector3(0, .6f, 0), new Vector3(1.4f, .9f, 1.4f), p.Ivory, holder);
-                    s.Diamond("Altar crystal", at + new Vector3(0, 1.5f, 0), new Vector3(.55f, .9f, .55f), p.Water, holder);
+                    // The crystal belongs to the altar, resting on the block instead of hovering.
+                    s.Crystal("Altar crystal", at + new Vector3(0, 1.4f, 0), new Vector3(.55f, .9f, .55f), p.Water, holder);
+                    Halo(holder, at + new Vector3(0, 0, -1.5f), GameplayView.Cool, 1.2f);
                     break;
                 default:
-                    s.Box("Fixture", at + new Vector3(0, .4f, 0), new Vector3(1f, .8f, 1f), p.Wood, holder);
+                    if (models.Spawn("Survival/box-large", holder, at, 0f, .9f) == null)
+                        s.Box("Fixture", at + new Vector3(0, .4f, 0), new Vector3(1f, .8f, 1f), p.Wood, holder);
                     break;
             }
         }

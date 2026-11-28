@@ -28,7 +28,9 @@ namespace StorybookFarm.EditorBuild
             model.importLights = false;
             model.importVisibility = false;
             model.importBlendShapes = false;
-            model.isReadable = false;
+            // Streamed chunks merge every prop into one mesh per material at runtime, and
+            // Mesh.CombineMeshes can only read a mesh that kept its CPU copy.
+            model.isReadable = !assetPath.StartsWith(Root + "Characters/");
             // The kits are faceted on purpose. Recalculating with a tight smoothing angle keeps
             // each plane its own value instead of blurring the facets into a soft blob.
             model.importNormals = ModelImporterNormals.Calculate;

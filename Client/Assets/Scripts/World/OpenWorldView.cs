@@ -11,6 +11,7 @@ namespace StorybookFarm.Client
     {
         private readonly FarmShapes s;
         private readonly StorybookPalette p;
+        private readonly ModelLibrary models;
         private readonly Transform root;
         private readonly Dictionary<ChunkKey, GameObject> chunks = new Dictionary<ChunkKey, GameObject>();
         private readonly List<ChunkKey> wanted = new List<ChunkKey>();
@@ -35,9 +36,10 @@ namespace StorybookFarm.Client
         public int Seed { get; private set; }
         public BiomeSite[] Sites { get; private set; }
 
-        public OpenWorldView(FarmShapes shapes, StorybookPalette palette, Transform parent, int seed)
+        public OpenWorldView(FarmShapes shapes, StorybookPalette palette, Transform parent, int seed,
+            ModelLibrary library)
         {
-            s = shapes; p = palette; root = parent; Seed = seed;
+            s = shapes; p = palette; root = parent; Seed = seed; models = library;
             BuildWorld(seed);
         }
 
@@ -587,8 +589,11 @@ namespace StorybookFarm.Client
             }
             // A signpost at the east edge of the square pointing in from the road.
             // Center-relative: absolute coordinates used to drop this signpost in the homestead.
-            s.Box("Village signpost", center + new Vector3(0, 1.4f, 17.5f), new Vector3(.2f, 2.8f, .2f), p.Wood);
-            s.Box("Village sign board", center + new Vector3(0, 2.5f, 17.5f), new Vector3(2.6f, .7f, .16f), p.Wood);
+            if (models.Spawn("Survival/signpost", s.Parent, center + new Vector3(0, 0, 17.5f), 180f, 2.8f) == null)
+            {
+                s.Box("Village signpost", center + new Vector3(0, 1.4f, 17.5f), new Vector3(.2f, 2.8f, .2f), p.Wood);
+                s.Box("Village sign board", center + new Vector3(0, 2.5f, 17.5f), new Vector3(2.6f, .7f, .16f), p.Wood);
+            }
             // Flower border along the south kerb, like the homestead path border.
             for (int i = 0; i < 14; i++)
             {
@@ -620,6 +625,17 @@ namespace StorybookFarm.Client
             for (int stall = 0; stall < 2; stall++)
             {
                 var o = center + new Vector3(-5.4f + stall * 10.8f, 0, -9.4f);
+                if (models.Spawn(stall == 0 ? "Town/stall-red" : "Town/stall-green", s.Parent, o, 180f, 3.3f) != null)
+                {
+                    models.Spawn("Town/stall-stool", s.Parent, o + new Vector3(1.6f, 0, -1.1f), 24f, .7f);
+                    // Goods on the board, so the stall is a shop and not a frame.
+                    var goods = stall == 0
+                        ? new[] { "Food/apple", "Food/pear", "Food/grapes", "Food/bread" }
+                        : new[] { "Food/cabbage", "Food/carrot", "Food/leek", "Food/paprika" };
+                    for (int i = 0; i < goods.Length; i++)
+                        models.Spawn(goods[i], s.Parent, o + new Vector3(-.7f + i * .46f, 1.05f, -.1f), i * 43f, .24f);
+                    continue;
+                }
                 s.Box("Stall counter", o + new Vector3(0, .55f, 0), new Vector3(2.2f, .9f, .8f), p.Wood);
                 s.Box("Stall cloth", o + new Vector3(0, 1.02f, 0), new Vector3(2.3f, .06f, .9f), stall == 0 ? p.Ivory : p.Flower);
                 for (int side = -1; side <= 1; side += 2)
@@ -654,6 +670,9 @@ namespace StorybookFarm.Client
                     };
                     var size = new Vector3(4.2f, 1.1f, 1.15f);
                     if (side > 1) size = new Vector3(1.15f, 1.1f, 4.2f);
+                    if (models.Spawn("Town/hedge-large", s.Parent, at + Vector3.down * .55f,
+                            side > 1 ? 90f : 0f, 1.3f) != null)
+                        continue;
                     s.Box("Clipped hedge", at, size, p.LeafDeep);
                     s.Box("Hedge top", at + new Vector3(0, .58f, 0), size + new Vector3(.16f, .06f, .16f), p.Leaf);
                 }
@@ -791,7 +810,12 @@ namespace StorybookFarm.Client
                 new Vector3(.52f, .52f, .52f), Quaternion.identity, p.Roof);
             s.Beam("Well crank", o + new Vector3(-.8f, 1.98f, 0), o + new Vector3(.8f, 1.98f, 0), .1f, p.Wood);
             s.Beam("Well rope", o + new Vector3(0, 1.98f, 0), o + new Vector3(.42f, 1.5f, 0), .035f, p.White);
-            s.Ball("Well bucket", o + new Vector3(.42f, 1.32f, 0), Vector3.one * .34f, p.Wood);
+            if (models.Spawn("Survival/bucket", s.Parent, o + new Vector3(.42f, 1.18f, 0), 0f, .4f) == null)
+                s.Ball("Well bucket", o + new Vector3(.42f, 1.32f, 0), Vector3.one * .34f, p.Wood);
+            // Pots and a spilled barrel at the foot of the well: the square's water point is
+            // where the village leaves its vessels.
+            models.Spawn("Nature/pot_large", s.Parent, o + new Vector3(-1.75f, 0, -1.05f), 35f, .6f);
+            models.Spawn("Survival/barrel", s.Parent, o + new Vector3(1.85f, 0, 1.15f), -18f, .95f);
         }
 
         private void QuestBoard(Vector3 o)
@@ -807,6 +831,13 @@ namespace StorybookFarm.Client
 
         private void LanternPost(Vector3 o)
         {
+            if (models.Spawn("Town/lantern", s.Parent, o, (o.x * 31f + o.z * 17f) % 360f, 2.3f) != null)
+            {
+                // The glow is the valley's own: the kit lantern is unlit geometry, and a warm
+                // ball inside the housing is what makes the square read as lived in at dusk.
+                s.Ball("Lantern glow", o + Vector3.up * 1.95f, Vector3.one * .22f, p.Gold);
+                return;
+            }
             s.Box("Lantern post", o + Vector3.up * .9f, new Vector3(.16f, 1.7f, .16f), p.Wood);
             s.Ball("Lantern glow", o + Vector3.up * 1.8f, Vector3.one * .3f, p.Gold);
             s.Box("Lantern post cap", o + Vector3.up * 1.75f, new Vector3(.2f, .08f, .2f), p.Wood);
@@ -814,6 +845,11 @@ namespace StorybookFarm.Client
 
         private void VillageTree(Vector3 o, float scale)
         {
+            // Town trees are the kit's own clipped ones: a square's trees are planted and
+            // pruned, and they should not look like the wild ones on the ridge.
+            var pick = Mathf.Abs(Mathf.RoundToInt(o.x * 7f + o.z * 13f)) % 3;
+            var model = pick == 0 ? "Town/tree-high-round" : pick == 1 ? "Town/tree" : "Town/tree-crooked";
+            if (models.Spawn(model, s.Parent, o, (o.x * 23f + o.z * 11f) % 360f, 5.2f * scale) != null) return;
             s.Beam("Tree trunk", o, o + new Vector3(.1f, 2.5f, 0) * scale, .32f * scale, p.Bark);
             Vector3 crown = o + Vector3.up * 2.8f * scale;
             s.Facet("Canopy underside", crown + Vector3.down * .4f * scale, new Vector3(1.8f, 1.1f, 1.75f) * scale,
@@ -946,6 +982,14 @@ namespace StorybookFarm.Client
 
         private void Tree(Transform parent, Vector3 o, float scale)
         {
+            // Seven silhouettes keyed off the position: a ridge of woodland needs variety more
+            // than it needs any one perfect tree, and the chunk merges them all into one mesh.
+            var pick = Mathf.Abs(Mathf.RoundToInt(o.x * 13f + o.z * 7f)) % 7;
+            var model = pick == 0 ? "Nature/tree_default" : pick == 1 ? "Nature/tree_oak"
+                : pick == 2 ? "Nature/tree_detailed" : pick == 3 ? "Nature/tree_thin"
+                : pick == 4 ? "Nature/tree_fat" : pick == 5 ? "Nature/tree_pineTallA" : "Nature/tree_blocks";
+            if (models.Spawn(model, parent, o, (o.x * 29f + o.z * 17f) % 360f, 5.6f * scale) != null) return;
+
             // Painted diorama style: dark underside, layered clumps, sunlit crown with more character
             s.Beam("Tree trunk", o, o + new Vector3(.08f, 2.8f, 0) * scale, .36f * scale, p.Bark, parent);
             Vector3 crown = o + Vector3.up * 3.2f * scale;
@@ -976,6 +1020,11 @@ namespace StorybookFarm.Client
 
         private void Rock(Transform parent, Vector3 o, float scale)
         {
+            var pick = Mathf.Abs(Mathf.RoundToInt(o.x * 11f + o.z * 5f)) % 4;
+            var model = pick == 0 ? "Nature/rock_largeA" : pick == 1 ? "Nature/rock_largeB"
+                : pick == 2 ? "Nature/stone_largeA" : "Nature/rock_tallA";
+            if (models.Spawn(model, parent, o, (o.x * 37f + o.z * 13f) % 360f, 1.2f * scale) != null) return;
+
             var boulder = s.Facet("Boulder", o + Vector3.up * .28f * scale,
                 new Vector3(1.3f, .8f, 1.1f) * scale, p.Rock, parent, false, 2);
             boulder.localRotation = Quaternion.Euler(0f, scale * 53f, 0f);
@@ -987,6 +1036,14 @@ namespace StorybookFarm.Client
 
         private void Flower(Transform parent, Vector3 o, float scale)
         {
+            var pick = Mathf.Abs(Mathf.RoundToInt(o.x * 7f + o.z * 3f)) % 3;
+            var model = pick == 0 ? "Nature/flower_redA" : pick == 1 ? "Nature/flower_yellowA"
+                : "Nature/flower_purpleA";
+            if (models.Spawn(model, parent, o, (o.x * 41f) % 360f, .55f * scale) != null)
+            {
+                models.Spawn("Nature/grass", parent, o + new Vector3(.3f, 0, .22f) * scale, (o.z * 53f) % 360f, .3f);
+                return;
+            }
             for (int i = 0; i < 4; i++)
             {
                 float angle = i * Mathf.PI * 2f / 4f;
@@ -1019,6 +1076,8 @@ namespace StorybookFarm.Client
 
         private void Reed(Transform parent, Vector3 o, float scale)
         {
+            if (models.Spawn("Nature/grass_leafsLarge", parent, o, (o.x * 23f + o.z * 31f) % 360f, 1.2f * scale) != null)
+                return;
             for (int i = 0; i < 3; i++)
             {
                 var at = o + new Vector3((i - 1) * .28f, 0, (i % 2) * .22f) * scale;
@@ -1030,12 +1089,19 @@ namespace StorybookFarm.Client
 
         private void Mushroom(Transform parent, Vector3 o, float scale)
         {
+            var tan = Mathf.Abs(Mathf.RoundToInt(o.x * 5f + o.z * 9f)) % 2 == 0;
+            if (models.Spawn(tan ? "Nature/mushroom_tanGroup" : "Nature/mushroom_redGroup", parent, o,
+                    (o.x * 61f) % 360f, .5f * scale) != null)
+                return;
             s.Cylinder("Mushroom stem", o + Vector3.up * .22f * scale, new Vector3(.16f, .44f, .16f), p.Ivory, parent);
             s.Ball("Mushroom cap", o + Vector3.up * .5f * scale, new Vector3(.55f, .3f, .55f) * scale, p.Flower, parent);
         }
 
         private void Stump(Transform parent, Vector3 o, float scale)
         {
+            var mossy = Mathf.Abs(Mathf.RoundToInt(o.x * 3f + o.z * 11f)) % 3;
+            var model = mossy == 0 ? "Nature/stump_round" : mossy == 1 ? "Nature/stump_old" : "Nature/log";
+            if (models.Spawn(model, parent, o, (o.x * 19f + o.z * 43f) % 360f, .75f * scale) != null) return;
             s.Cylinder("Stump", o + Vector3.up * .3f * scale, new Vector3(.9f, .6f, .9f) * scale, p.Wood, parent);
             s.Cylinder("Stump rings", o + Vector3.up * .62f * scale, new Vector3(.82f, .04f, .82f) * scale, p.Hat, parent);
         }

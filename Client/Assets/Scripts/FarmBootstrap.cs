@@ -13,8 +13,11 @@ namespace StorybookFarm.Client
     public sealed class FarmBootstrap : MonoBehaviour
     {
         private const string ShaderName = "Universal Render Pipeline/Lit";
+        private const string UnlitShaderName = "Universal Render Pipeline/Unlit";
         private const int WorldSeed = 20261023;
         private StorybookPalette palette;
+        private ModelLibrary models;
+        private MarkerKit markers;
         private FarmShapes shapes;
         private FarmGame game;
         private OpenWorldView world;
@@ -37,12 +40,16 @@ namespace StorybookFarm.Client
             var root = new GameObject("Storybook Farm").transform;
             palette = new StorybookPalette(shader);
             shapes = new FarmShapes(root);
-            var farm = new FarmWorld(shapes, palette, root);
+            models = new ModelLibrary(shader, palette);
+            // Halos and quest glyphs are unlit on purpose: a glow that the sun could dim at dusk
+            // would stop being feedback exactly when the valley is hardest to read.
+            markers = new MarkerKit(Shader.Find(UnlitShaderName) ?? shader);
+            var farm = new FarmWorld(shapes, palette, root, models);
             var landscape = new GameObject("Open World").transform;
             landscape.SetParent(root, false);
-            world = new OpenWorldView(shapes, palette, landscape, WorldSeed);
-            crowd = new FarmerCrowd(shapes, palette, root);
-            gameplay = new GameplayView(shapes, palette, root);
+            world = new OpenWorldView(shapes, palette, landscape, WorldSeed, models);
+            crowd = new FarmerCrowd(shapes, palette, root, models);
+            gameplay = new GameplayView(shapes, palette, root, models, markers);
             var session = new GameObject("Farm Session").AddComponent<FarmSession>();
             ui = new FarmUi();
             ui.Build("Farmer", "http://127.0.0.1:5274", WorldSeed);
@@ -124,6 +131,8 @@ namespace StorybookFarm.Client
             gameplay?.Dispose();
             world?.Dispose();
             shapes?.Dispose();
+            markers?.Dispose();
+            models?.Dispose();
             palette?.Dispose();
         }
 
