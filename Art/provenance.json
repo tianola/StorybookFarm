@@ -1,0 +1,71 @@
+{
+  "artDirection": "Storybook",
+  "selectedByUser": "2026-10-23",
+  "reference": "ArtDirections.png, center panel",
+  "referenceIsGameplay": false,
+  "generatedTextures": [
+    {
+      "path": "../Client/Assets/Resources/Storybook/MaterialAtlas.png",
+      "source": "Generated with ImageGen in this project session",
+      "usage": "Grass, plaster, terracotta roof and wood material quadrants",
+      "prompt": "Original texture atlas for a cozy 3D Storybook farming game's low-poly cottages and landscape. A perfectly square image divided into four exactly equal square quadrants with boundaries at x=50 percent and y=50 percent. No gutters, frames, text, borders or objects. Top-left quadrant: softly hand-painted warm moss/sage green meadow ground with broad low-contrast watercolor brush variation, extremely sparse small grassy strokes, no flowers, no stones. Top-right quadrant: warm ivory/cream cottage plaster, subtle broad hand-painted uneven limewash, no bricks/windows/shadows. Bottom-left quadrant: muted terracotta/apricot roof tiles in tidy horizontal overlapping rows, hand-painted gentle ridges, evenly lit. Bottom-right quadrant: warm honey-brown wooden boards, broad lengthwise painterly grain, a few subtle knots, not photorealistic. Each quadrant covers its entire square edge to edge and is a flat orthographic seamless-looking material swatch with no perspective or cast shadows. Warm cohesive hand-painted storybook colors, matte natural materials, restrained detail readable at small scale on phones, no shiny plastic, no photorealism, no lettering, no watermark. These are texture materials, not an illustration of a farm."
+    }
+  ],
+  "purchaseAuthorisation": {
+    "paidPurchases": false,
+    "freeDownloadsAuthorisedByUser": "2026-10-23"
+  },
+  "localAssetCandidates": {
+    "inventoried": "2026-10-23",
+    "method": "Read-only inspection of .unitypackage tar headers; nothing imported, nothing downloaded.",
+    "cacheRoot": "C:/Users/thana/AppData/Roaming/Unity/Asset Store-5.x",
+    "candidates": [
+      {
+        "pack": "RPG Poly Pack - Lite",
+        "vendor": "Gigel3d",
+        "path": "C:/Users/thana/AppData/Roaming/Unity/Asset Store-5.x/Gigel3d/3D ModelsEnvironmentsLandscapes/RPG Poly Pack - Lite.unitypackage",
+        "intendedUse": "Cottages, trees, fences, well, crates, barrels",
+        "contents": "90 FBX models, 90 prefabs, rpgpp_lt_tex_a.tga, rpgpp_lt_sky_a.tga, URP post-processing profile",
+        "licenseStatus": "No license file found inside the package; presence in the Asset Store cache is not proof of entitlement. Confirm before any public release.",
+        "compatibility": "Unity 6 URP rendering untested; flat poly style may need recolouring toward Storybook."
+      },
+      {
+        "pack": "fBasic Assets",
+        "vendor": "FImpossible Creations",
+        "path": "C:/Users/thana/AppData/Roaming/Unity/Asset Store-5.x/FImpossible Creations/Editor ExtensionsUtilities/fBasic Assets.unitypackage",
+        "intendedUse": "Rigged farmer: Fuman_Idle and Fuman_Walk humanoid clips, hammer swing animations",
+        "contents": "Fuman.fbx (Humanoid), Fheelek (Generic, idle/run/jump/idle-hammer/attack-hammer), Hammer.fbx, Folf, Fockatrice",
+        "licenseStatus": "Readme permits use in a project; bundled Mrs. Monster font is free for NON-COMMERCIAL use only and is therefore excluded.",
+        "compatibility": "Readme mentions fixes for Unity 6000.6+; rendering untested. Farming-specific hoe/watering motions do not exist here."
+      },
+      {
+        "pack": "Food Pack Free Demo",
+        "vendor": "Mumifier Studio",
+        "path": "C:/Users/thana/AppData/Roaming/Unity/Asset Store-5.x/Mumifier Studio/3D ModelsPropsFood/Food Pack Free Demo.unitypackage",
+        "intendedUse": "Harvest and market produce props",
+        "contents": "110 prefabs, 121 FBX entries including collision meshes, Tomato.fbx, shared Texture.png",
+        "licenseStatus": "No license file found inside the package; free demo, redistribution terms unverified.",
+        "compatibility": "No growing-crop stage variants; Unity 6 URP untested."
+      }
+    ],
+    "excluded": [
+      {
+        "pack": "Fantasy Kingdom 3D Sample Project",
+        "vendor": "Unity Technologies / Synty",
+        "path": "C:/Users/thana/AppData/Roaming/Unity/Asset Store-5.x/Unity Technologies/Complete ProjectsPacks/Fantasy Kingdom 3D Sample Project.unitypackage",
+        "reason": "Its own readme states educational purposes only and directs commercial licensing to Synty. Best thematic match, but not usable on these terms without a purchase that is not authorised."
+      }
+    ],
+    "nonAssets": [
+      {
+        "path": "C:/DATA/Games/assets",
+        "note": "00-index.md lines 54-57 document solid-colour PNG placeholders and silent OGG audio. Not usable art."
+      },
+      {
+        "path": "C:/DATA/Games/UnityMCPTest/Assets",
+        "note": "Sparse Tree.prefab plus tree textures from the unrelated MCP demonstration project."
+      }
+    ],
+    "sequencingRuling": "Stage 1 plays with the original procedural geometry and generated atlas. Pack import is a later art pass so a batchmode import cannot collide with the client agent's Unity test runs, and so the risky co-op/persistence work lands before art rework."
+  }
+}

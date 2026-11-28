@@ -1,0 +1,6 @@
+{
+  "name": "StorybookFarm.Client",
+  "rootNamespace": "StorybookFarm.Client",
+  "references": ["Unity.InputSystem", "Unity.ugui", "StorybookFarm.Protocol", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
+  "autoReferenced": true
+}

@@ -1,0 +1,345 @@
+#nullable enable
+
+namespace StorybookFarm.Server;
+
+// Enemy behaviour is server-owned, and it lives beside the save rather than inside it: a chase is
+// presentation-level state a restart is allowed to forget, while health, respawn timers and loot
+// stay in FarmData. Every step is a pure function of (brain, world, live sessions, elapsed time),
+// so a test that drives the same clock sees exactly the same hunt.
+public static class EnemyAi
+{
+    // A beast notices a player inside this radius — but only inside its front arc while it is
+    // still grazing, which is what lets a careful hunter close in from behind. A beast already
+    // hunting has no blind side.
+    public const float PerceptionRadius = 12f;
+    public const float BossPerceptionRadius = 16f;
+    public const float FrontArcCos = .5f;          // 120° of vision, centred on the beast's gaze
+    // A howl carries between beasts of the same kind: a pack mate within earshot joins the hunt
+    // instead of waiting to see the player itself.
+    public const float PackAlertRadius = 16f;
+    // Losing sight is not forgetting. The hunt keeps pressing towards the last known position for
+    // this long, then the beast looks around the spot before walking home.
+    public const long MemoryMs = 6_000;
+    public const float ChaseSpeed = 2.2f;
+    public const float ReturnSpeed = 1.6f;
+    public const float StopRadius = 1.8f;          // it threatens from here; it does not crowd
+    public const float LeashRadius = 22f;          // it never wanders further from its post
+    public const float LastKnownRadius = .6f;
+    public const float HomeRadius = .3f;
+    // A beast whose memory expires while it is almost standing on the trail finishes the approach
+    // and looks around instead of forgetting the prey on its doorstep.
+    public const float ForgetGraceRadius = 2.4f;
+    // Losing the trail is not giving up on it: the beast quarters the ground around the last
+    // known position before walking home. One compass leg per second, at a pace slower than a
+    // chase, so the sweep reads as sniffing around rather than as a second pursuit.
+    public const long SearchMs = 3_000;
+    public const long SearchLegMs = 1_000;
+    public const float SearchRadius = 3.2f;
+    public const float SearchSpeed = 1.7f;
+    public const float SearchPointRadius = .3f;
+    // A poll can be a second late; it must never turn into a teleport.
+    public const double MaxStepSeconds = 1.0;
+
+    public const string Idle = "idle";
+    public const string Chasing = "chasing";
+    public const string Searching = "searching";
+    public const string Returning = "returning";
+
+    public static float Perception(EnemyDef def) => def.Boss ? BossPerceptionRadius : PerceptionRadius;
+}
+
+// One beast's memory of the hunt: who it is after, where it last saw them, and what it is doing
+// about it. Mutable on purpose — it is stepped under the world lock and never leaves the server.
+public sealed class EnemyBrain
+{
+    private readonly float gazeX;
+    private readonly float gazeZ;
+
+    public int Id { get; }
+    public float HomeX { get; }
+    public float HomeZ { get; }
+    public float X { get; private set; }
+    public float Z { get; private set; }
+    public string Phase { get; private set; } = EnemyAi.Idle;
+    public string Target { get; private set; } = string.Empty;
+    public long TargetSeenUnixMs { get; private set; }
+    // When the beast started searching; the sweep has its own short budget so a late arrival at
+    // the trail cannot leave it no time to look around.
+    public long SearchStartedUnixMs { get; private set; }
+    public float LastKnownX { get; private set; }
+    public float LastKnownZ { get; private set; }
+    // True when the prey is in sight on this tick; a memory-driven chase follows LastKnown instead.
+    public bool Visible { get; private set; }
+    public float PreyX { get; private set; }
+    public float PreyZ { get; private set; }
+
+    public EnemyBrain(EnemyDef def)
+    {
+        Id = def.Id;
+        HomeX = X = def.X;
+        HomeZ = Z = def.Z;
+        // Grazing beasts watch the village road. That fixed gaze is what makes circling behind a
+        // pack a real approach rather than a dice roll.
+        var dx = GameWorld.Village.X - def.X;
+        var dz = GameWorld.Village.Z - def.Z;
+        var length = MathF.Sqrt(dx * dx + dz * dz);
+        gazeX = length < .001f ? 0f : dx / length;
+        gazeZ = length < .001f ? 1f : dz / length;
+    }
+
+    public bool Sees(PlayerSession player, EnemyDef def)
+    {
+        // Rooms are a separate coordinate space; a beast outdoors cannot see into one.
+        if (player.InteriorId is not null) return false;
+        var dx = player.X - X;
+        var dz = player.Z - Z;
+        var distance = MathF.Sqrt(dx * dx + dz * dz);
+        if (distance > EnemyAi.Perception(def)) return false;
+        if (Phase != EnemyAi.Idle || distance <= .001f) return true;
+        return (dx / distance) * gazeX + (dz / distance) * gazeZ >= EnemyAi.FrontArcCos;
+    }
+
+    public void Notice(PlayerSession prey, long now)
+    {
+        Phase = EnemyAi.Chasing;
+        Target = prey.Name;
+        TargetSeenUnixMs = now;
+        LastKnownX = PreyX = prey.X;
+        LastKnownZ = PreyZ = prey.Z;
+        Visible = true;
+    }
+
+    // A pack mate answering a howl: it knows who the prey is and where it was, but has not seen
+    // the prey itself, so it runs to the last known position exactly like a memory-driven chase.
+    public void Hear(PlayerSession prey, long now)
+    {
+        Notice(prey, now);
+        Visible = false;
+    }
+
+    // Called on a tick where nobody is in sight. The chase's budget is decided in
+    // EnemySimulation.Move, which needs the beast's position to tell "the trail went cold" from
+    // "I am one step away from it"; the search has its own budget there too.
+    public void Forget() => Visible = false;
+
+    public void BeginSearch(long nowUnixMs)
+    {
+        Phase = EnemyAi.Searching;
+        SearchStartedUnixMs = nowUnixMs;
+    }
+
+    public void GiveUp()
+    {
+        Phase = EnemyAi.Returning;
+        Target = string.Empty;
+        Visible = false;
+    }
+
+    public void Rest()
+    {
+        Phase = EnemyAi.Idle;
+        Target = string.Empty;
+        Visible = false;
+        X = HomeX;
+        Z = HomeZ;
+    }
+
+    public void Reset()
+    {
+        Phase = EnemyAi.Idle;
+        Target = string.Empty;
+        Visible = false;
+        TargetSeenUnixMs = 0;
+        SearchStartedUnixMs = 0;
+        LastKnownX = LastKnownZ = 0;
+        X = HomeX;
+        Z = HomeZ;
+    }
+
+    public void StepToward(float goalX, float goalZ, float speed, float dt, float stopAt)
+    {
+        var dx = goalX - X;
+        var dz = goalZ - Z;
+        var distance = MathF.Sqrt(dx * dx + dz * dz);
+        if (distance <= MathF.Max(stopAt, .0001f)) return;
+        var step = MathF.Min(speed * dt, distance);
+        X += dx / distance * step;
+        Z += dz / distance * step;
+    }
+}
+
+// Where the beasts actually are, for the combat rules that have to reach the one that moved.
+public interface IEnemyPositions
+{
+    (float X, float Z) Position(int enemyId);
+    // Turns a beast onto the player who just hit it, so a struck wolf stops grazing.
+    void Alert(int enemyId, PlayerSession prey, long nowUnixMs);
+}
+
+public sealed class EnemySimulation : IEnemyPositions
+{
+    private readonly EnemyBrain[] brains = GameWorld.Enemies.Select(def => new EnemyBrain(def)).ToArray();
+    private long lastStepUnixMs;
+
+    public EnemyBrain Brain(int enemyId) =>
+        enemyId >= 0 && enemyId < brains.Length
+            ? brains[enemyId]
+            : throw new ArgumentOutOfRangeException(nameof(enemyId));
+
+    public (float X, float Z) Position(int enemyId) =>
+        enemyId >= 0 && enemyId < brains.Length ? (brains[enemyId].X, brains[enemyId].Z) : (0f, 0f);
+
+    public void Alert(int enemyId, PlayerSession prey, long nowUnixMs)
+    {
+        if (enemyId < 0 || enemyId >= brains.Length) return;
+        brains[enemyId].Notice(prey, nowUnixMs);
+    }
+
+    // The tick is driven by clients polling the world: no background timer runs, so a quiet
+    // valley costs nothing. Every live session is a possible prey, in a fixed order.
+    public void Step(FarmData world, ICollection<PlayerSession> sessions, long nowUnixMs)
+    {
+        var elapsed = lastStepUnixMs == 0 ? 0 : nowUnixMs - lastStepUnixMs;
+        lastStepUnixMs = nowUnixMs;
+        var dt = (float)Math.Clamp(elapsed / 1000.0, 0, EnemyAi.MaxStepSeconds);
+
+        foreach (var brain in brains)
+        {
+            var def = GameWorld.Enemy(brain.Id);
+            if (!Alive(world, def, nowUnixMs))
+            {
+                brain.Reset();
+                continue;
+            }
+            var prey = Perceive(brain, def, sessions);
+            if (prey is not null) brain.Notice(prey, nowUnixMs);
+            else brain.Forget();
+        }
+
+        AlertPack(sessions, nowUnixMs);
+
+        foreach (var brain in brains) Move(brain, nowUnixMs, dt);
+    }
+
+    // An engaged beast keeps the prey it can still see instead of switching to whoever wandered
+    // closest, and otherwise takes the nearest player it can actually perceive.
+    private static PlayerSession? Perceive(EnemyBrain brain, EnemyDef def, ICollection<PlayerSession> sessions)
+    {
+        if (!string.IsNullOrEmpty(brain.Target))
+        {
+            var current = Find(sessions, brain.Target);
+            if (current is not null && brain.Sees(current, def)) return current;
+        }
+        PlayerSession? nearest = null;
+        var best = float.MaxValue;
+        foreach (var session in sessions)
+        {
+            if (!brain.Sees(session, def)) continue;
+            var distance = (float)GameWorld.Distance(brain.X, brain.Z, session.X, session.Z);
+            // Ties break by name so the choice never depends on dictionary order.
+            if (distance < best - .0001f ||
+                (MathF.Abs(distance - best) <= .0001f && nearest is not null &&
+                 string.CompareOrdinal(session.Name, nearest.Name) < 0))
+            {
+                best = distance;
+                nearest = session;
+            }
+        }
+        return nearest;
+    }
+
+    // A pack shares the hunt: any beast that can see its prey wakes same-kind neighbours within
+    // earshot, even if those neighbours are well outside their own sight radius.
+    private void AlertPack(ICollection<PlayerSession> sessions, long nowUnixMs)
+    {
+        foreach (var caller in brains)
+        {
+            if (caller.Phase != EnemyAi.Chasing || !caller.Visible) continue;
+            var prey = Find(sessions, caller.Target);
+            if (prey is null) continue;
+            var kind = GameWorld.Enemy(caller.Id).Kind;
+            foreach (var other in brains)
+            {
+                if (ReferenceEquals(other, caller) || other.Phase != EnemyAi.Idle) continue;
+                if (GameWorld.Enemy(other.Id).Kind != kind) continue;
+                if (GameWorld.Distance(caller.X, caller.Z, other.X, other.Z) > EnemyAi.PackAlertRadius) continue;
+                other.Hear(prey, nowUnixMs);
+            }
+        }
+    }
+
+    private static void Move(EnemyBrain brain, long nowUnixMs, float dt)
+    {
+        if (brain.Phase == EnemyAi.Idle) return;
+        // The leash breaks a hunt that has strayed too far — but it must not also block the walk
+        // home, or a beast that chased past its tether would be stranded there for good.
+        if (brain.Phase != EnemyAi.Returning &&
+            GameWorld.Distance(brain.X, brain.Z, brain.HomeX, brain.HomeZ) > EnemyAi.LeashRadius)
+        {
+            brain.GiveUp();
+            return;
+        }
+        switch (brain.Phase)
+        {
+            case EnemyAi.Chasing:
+                var trailDistance = GameWorld.Distance(brain.X, brain.Z, brain.LastKnownX, brain.LastKnownZ);
+                // Reaching the spot always turns the hunt into a search, even on the tick the sight
+                // memory ran out: the beast is standing where the prey vanished.
+                if (!brain.Visible && trailDistance <= EnemyAi.LastKnownRadius)
+                {
+                    brain.BeginSearch(nowUnixMs);
+                    return;
+                }
+                // Otherwise the memory bound ends the chase — unless the beast is close enough that
+                // the next step reaches the trail, in which case it finishes the approach.
+                if (nowUnixMs - brain.TargetSeenUnixMs >= EnemyAi.MemoryMs &&
+                    trailDistance > EnemyAi.ForgetGraceRadius)
+                {
+                    brain.GiveUp();
+                    return;
+                }
+                var goalX = brain.Visible ? brain.PreyX : brain.LastKnownX;
+                var goalZ = brain.Visible ? brain.PreyZ : brain.LastKnownZ;
+                brain.StepToward(goalX, goalZ, EnemyAi.ChaseSpeed, dt,
+                    brain.Visible ? EnemyAi.StopRadius : EnemyAi.LastKnownRadius);
+                break;
+            case EnemyAi.Searching:
+                if (nowUnixMs - brain.SearchStartedUnixMs >= EnemyAi.SearchMs)
+                {
+                    brain.GiveUp();
+                    return;
+                }
+                // Quarter the ground: one leg of a small compass rose per second around the last
+                // known position. Standing on that spot was indistinguishable from having given
+                // up, and it let a player who broke line of sight simply wait the hunt out.
+                var leg = (int)(Math.Max(0, nowUnixMs - brain.SearchStartedUnixMs) / EnemyAi.SearchLegMs) % 4;
+                var angle = leg * (MathF.PI / 2f);
+                brain.StepToward(
+                    brain.LastKnownX + MathF.Cos(angle) * EnemyAi.SearchRadius,
+                    brain.LastKnownZ + MathF.Sin(angle) * EnemyAi.SearchRadius,
+                    EnemyAi.SearchSpeed, dt, EnemyAi.SearchPointRadius);
+                break;
+            default: // returning
+                brain.StepToward(brain.HomeX, brain.HomeZ, EnemyAi.ReturnSpeed, dt, EnemyAi.HomeRadius);
+                if (GameWorld.Distance(brain.X, brain.Z, brain.HomeX, brain.HomeZ) <= EnemyAi.HomeRadius)
+                    brain.Rest();
+                break;
+        }
+    }
+
+    private static bool Alive(FarmData world, EnemyDef def, long nowUnixMs)
+    {
+        var saved = world.Enemies.FirstOrDefault(enemy => enemy.Id == def.Id);
+        if (saved is null) return true;
+        if (saved.Health > 0) return true;
+        return saved.RespawnAtUnixMs > 0 && saved.RespawnAtUnixMs <= nowUnixMs;
+    }
+
+    private static PlayerSession? Find(ICollection<PlayerSession> sessions, string name)
+    {
+        if (string.IsNullOrEmpty(name)) return null;
+        foreach (var session in sessions)
+            if (string.Equals(session.Name, name, StringComparison.Ordinal)) return session;
+        return null;
+    }
+}

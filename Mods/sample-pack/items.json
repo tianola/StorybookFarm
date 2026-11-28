@@ -1,0 +1,17 @@
+[
+  {
+    "id": "sunpetal",
+    "name": "Sunpetal bloom",
+    "category": "material",
+    "weight": 0.05,
+    "value": 6
+  },
+  {
+    "id": "sunpetalTonic",
+    "name": "Sunpetal tonic",
+    "category": "medical",
+    "weight": 0.2,
+    "value": 16,
+    "heal": 22
+  }
+]

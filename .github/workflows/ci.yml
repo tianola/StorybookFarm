@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  server:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build server (Release)
+        run: dotnet build Server/StorybookFarm.Server.csproj -c Release -v q --nologo
+      - name: Test rules, persistence, HTTP and content packs
+        run: dotnet test Tests/StorybookFarm.Tests.csproj --nologo -v q
+      # The Unity player is built on a licensed machine; this job only proves the server, the
+      # shared contracts and the rule tests are green for every push.

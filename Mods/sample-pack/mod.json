@@ -1,0 +1,8 @@
+{
+  "id": "sample.sunpetal",
+  "name": "Sunpetal Herb Pack",
+  "version": "1.0.0",
+  "gameVersion": "1.0",
+  "author": "Storybook Farm",
+  "loadAfter": []
+}

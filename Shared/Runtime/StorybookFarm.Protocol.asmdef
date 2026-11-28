@@ -1,0 +1,5 @@
+{
+  "name": "StorybookFarm.Protocol",
+  "rootNamespace": "StorybookFarm.Protocol",
+  "noEngineReferences": true
+}

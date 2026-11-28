@@ -1,0 +1,8 @@
+{
+  "name": "StorybookFarm.Client.Tests",
+  "rootNamespace": "StorybookFarm.Client.Tests",
+  "references": ["StorybookFarm.Client", "StorybookFarm.Protocol"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

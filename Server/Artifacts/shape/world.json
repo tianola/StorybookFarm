@@ -1,0 +1,228 @@
+{
+  "version": 2,
+  "revision": 1,
+  "coins": 30,
+  "seeds": 6,
+  "harvest": 0,
+  "plots": [
+    {
+      "id": 0,
+      "stage": "empty",
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 1,
+      "stage": "empty",
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 2,
+      "stage": "empty",
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 3,
+      "stage": "empty",
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 4,
+      "stage": "empty",
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 5,
+      "stage": "empty",
+      "readyAtUnixMs": 0
+    }
+  ],
+  "profiles": {
+    "Shape": {
+      "name": "Shape",
+      "xp": 0,
+      "level": 1,
+      "items": {
+        "fiber": 2
+      },
+      "skills": {},
+      "quality": {},
+      "weapon": "fists",
+      "armor": "none",
+      "tool": "none",
+      "outfit": "farmer",
+      "hunger": 100,
+      "thirst": 100,
+      "fatigue": 100,
+      "hygiene": 100,
+      "bodyTemp": 36.6,
+      "survivalAtUnixMs": 1792979346638,
+      "health": 100,
+      "injury": "none",
+      "wanted": 0,
+      "lastCrimeUnixMs": 0,
+      "lastWorkUnixMs": 0,
+      "vehicle": null,
+      "mounted": false,
+      "fuel": 100,
+      "vehicleHealth": 100,
+      "pvp": false
+    }
+  },
+  "nodes": [
+    {
+      "id": 0,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 1,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 2,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 3,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 4,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 5,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 6,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 7,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 8,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 9,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 10,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 11,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 12,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 13,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 14,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 15,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 16,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 17,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 18,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 19,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 20,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 21,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 22,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 23,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 24,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 25,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 26,
+      "readyAtUnixMs": 0
+    },
+    {
+      "id": 27,
+      "readyAtUnixMs": 0
+    }
+  ],
+  "enemies": [
+    {
+      "id": 0,
+      "health": 60,
+      "respawnAtUnixMs": 0
+    },
+    {
+      "id": 1,
+      "health": 60,
+      "respawnAtUnixMs": 0
+    },
+    {
+      "id": 2,
+      "health": 90,
+      "respawnAtUnixMs": 0
+    },
+    {
+      "id": 3,
+      "health": 90,
+      "respawnAtUnixMs": 0
+    },
+    {
+      "id": 4,
+      "health": 160,
+      "respawnAtUnixMs": 0
+    },
+    {
+      "id": 5,
+      "health": 70,
+      "respawnAtUnixMs": 0
+    },
+    {
+      "id": 6,
+      "health": 80,
+      "respawnAtUnixMs": 0
+    },
+    {
+      "id": 7,
+      "health": 420,
+      "respawnAtUnixMs": 0
+    }
+  ],
+  "worldStartUnixMs": 1792979344218
+}

@@ -1,0 +1,348 @@
+using System;
+
+namespace StorybookFarm.Protocol
+{
+    // Shared movement/generation edge, so the authoritative server and every client clamp
+    // exploration to the same square.
+    public static class WorldBounds
+    {
+        public const float Half = 160f;
+    }
+
+    [Serializable]
+    public sealed class JoinRequest
+    {
+        public string name;
+        // The content manifest hash the client is running. Empty means "unknown" and is accepted;
+        // a *different* hash is refused so two players never share a world with divergent mods.
+        public string contentHash;
+        // Per-install secret that owns this name. The valley stores only its hash; the first join
+        // claims the profile, later joins must match. Empty means "old client" and is only
+        // accepted while the name is unclaimed.
+        public string claim;
+    }
+
+    [Serializable]
+    public sealed class JoinReply
+    {
+        public string token;
+        public string playerId;
+        // The authoritative hash for this valley, so a client that joined blind can cache it.
+        public string contentHash;
+        public FarmSnapshot farm;
+    }
+
+    [Serializable]
+    public sealed class MoveRequest
+    {
+        public float x;
+        public float z;
+    }
+
+    // One envelope for every world interaction. Only the fields the action needs are read; the
+    // rest stay at their defaults, which keeps the Unity client's JsonUtility serialisation simple.
+    [Serializable]
+    public sealed class FarmAction
+    {
+        public string commandId;
+        public string action;
+        public int plotId;
+        public float plotX;
+        public float plotZ;
+        public string item;
+        public string recipe;
+        public int nodeId = -1;
+        public int enemyId = -1;
+        public string target;
+        public string vehicle;
+        public string questId;
+        public string interiorId;
+        public string containerId;
+        public int amount;
+        public float precision = -1f;
+        public string wantItem;
+        public int wantAmount;
+        public string emote;
+    }
+
+    [Serializable]
+    public sealed class ActionReply
+    {
+        public bool ok;
+        public string message;
+        public FarmSnapshot farm;
+    }
+
+    [Serializable]
+    public sealed class FarmSnapshot
+    {
+        public long revision;
+        public long serverUnixMs;
+        public int coins;
+        public int seeds;
+        public int harvest;
+        public PlotSnapshot[] plots;
+        public PlayerSnapshot[] players;
+        public NodeSnapshot[] nodes;
+        public EnemySnapshot[] enemies;
+        public VehicleSnapshot[] vehicles;
+        public NpcSnapshot[] npcs;
+        public InteriorSnapshot[] interiors;
+        public ContainerSnapshot[] containers;
+        public TradeSnapshot[] trades;
+        public WorldSnapshot world;
+    }
+
+    // One open barter: the sender hands over giveItem x giveCount and asks for
+    // wantItem x wantCount in return (wantCount 0 is a gift). Both sides are explicit in the
+    // offer, so accepting is informed consent rather than a guess.
+    [Serializable]
+    public sealed class TradeSnapshot
+    {
+        public string from;
+        public string to;
+        public string giveItem;
+        public string giveName;
+        public int giveCount;
+        public string wantItem;
+        public string wantName;
+        public int wantCount;
+        public int secondsLeft;
+    }
+
+    // NPCs carry the quest definition they offer. Whether the *local* player has taken it is
+    // per-player state and travels on PlayerSnapshot.quests.
+    [Serializable]
+    public sealed class NpcSnapshot
+    {
+        public string id;
+        public string name;
+        public string role;
+        public float x;
+        public float z;
+        public string place;
+        public string greeting;
+        public bool hasQuest;
+        public string questId;
+        public string questTitle;
+        public string questSummary;
+        public string questObjective;
+        public string questReward;
+        public string prerequisiteId;
+        public string prerequisiteTitle;
+        public string interiorId;
+        // The daily rhythm: where the villager is staged this hour. Posture is a terse state
+        // ("asleep" stages the villager lying down); activity is the readable line.
+        public string posture;
+        public string activity;
+    }
+
+    // One server-owned room: where its door is in the open world, and the room itself at a fixed
+    // offset. Fixtures carry their absolute position so the client draws without extra math.
+    [Serializable]
+    public sealed class InteriorSnapshot
+    {
+        public string id;
+        public string name;
+        public string kind;
+        public string doorLabel;
+        public float doorX;
+        public float doorZ;
+        public float doorRadius;
+        public float baseX;
+        public float baseZ;
+        public float halfWidth;
+        public float halfDepth;
+        public float spawnX;
+        public float spawnZ;
+        public int openHour;
+        public int closeHour;
+        public bool open;
+        public string hours;
+        public FixtureSnapshot[] fixtures;
+    }
+
+    [Serializable]
+    public sealed class FixtureSnapshot
+    {
+        public string id;
+        public string kind;
+        public string label;
+        public float x;
+        public float z;
+        public float radius;
+        public string containerId;
+    }
+
+    // The shared container model: interior chests, shop stock and vehicle trunks. Contents are
+    // world state, so the client shows them but never decides them.
+    [Serializable]
+    public sealed class ContainerSnapshot
+    {
+        public string id;
+        public string label;
+        public string kind;
+        public string interiorId;
+        public float x;
+        public float z;
+        public float radius;
+        public float capacityKg;
+        public float weight;
+        public ItemSlot[] items;
+    }
+
+    [Serializable]
+    public sealed class QuestSnapshot
+    {
+        public string id;
+        public string title;
+        public string giver;
+        public string status;
+        public string progress;
+        public string objective;
+        public string reward;
+        public bool ready;
+    }
+
+    [Serializable]
+    public sealed class WorldSnapshot
+    {
+        public int seed;
+        public long worldStartUnixMs;
+        public int day;
+        public float hour;
+        public int season;
+        public string seasonName;
+        public bool night;
+        // The season's effect on the beds, published so the HUD can explain what the player
+        // feels: growth progress per second relative to the base timer, produce per harvested
+        // bed, and a short label such as "autumn harvest".
+        public float growthRate;
+        public int harvestYield;
+        public string seasonFarming;
+    }
+
+    [Serializable]
+    public sealed class PlotSnapshot
+    {
+        public int id;
+        public float x;
+        public float z;
+        public string stage;
+        public long readyAtUnixMs;
+    }
+
+    [Serializable]
+    public sealed class ItemSlot
+    {
+        public string item;
+        public string name;
+        public int count;
+        public float weight;
+        public string quality;
+    }
+
+    [Serializable]
+    public sealed class SkillSnapshot
+    {
+        public string id;
+        public int level;
+        public int xp;
+    }
+
+    [Serializable]
+    public sealed class PlayerSnapshot
+    {
+        public string id;
+        public string name;
+        public float x;
+        public float z;
+        public float yaw;
+        public float hunger;
+        public float thirst;
+        public float fatigue;
+        public float hygiene;
+        public float bodyTemp;
+        public int health;
+        public int level;
+        public int xp;
+        public int wanted;
+        public string injury;
+        public float weight;
+        public float capacity;
+        public string tool;
+        public string weapon;
+        public string armor;
+        public string outfit;
+        public bool mounted;
+        public string vehicle;
+        public float fuel;
+        public float vehicleHealth;
+        public bool pvp;
+        public string interiorId;
+        public string interiorName;
+        public ItemSlot[] items;
+        public SkillSnapshot[] skills;
+        public QuestSnapshot[] quests;
+        // Presentation only: which emote was played and when, so every client shows the same
+        // bubble for the same window.
+        public string emote;
+        public long emoteAtUnixMs;
+        // The session's current waypoint, or zero once it expired. The position is the server's
+        // own record of where the pinging player stood.
+        public float pingX;
+        public float pingZ;
+        public long pingAtUnixMs;
+    }
+
+    [Serializable]
+    public sealed class NodeSnapshot
+    {
+        public int id;
+        public string kind;
+        public float x;
+        public float z;
+        public string label;
+        public bool ready;
+        public int secondsRemaining;
+    }
+
+    [Serializable]
+    public sealed class EnemySnapshot
+    {
+        public int id;
+        public string kind;
+        public string name;
+        public float x;
+        public float z;
+        public int health;
+        public int maxHealth;
+        public bool alive;
+        public bool boss;
+        public int secondsToRespawn;
+        // Additive: "idle", "chasing", "searching" or "returning", plus the player being
+        // hunted ("" when nobody). Older clients simply ignore both fields.
+        public string state;
+        public string target;
+    }
+
+    [Serializable]
+    public sealed class VehicleSnapshot
+    {
+        public string id;
+        public string ownerId;
+        public string type;
+        public float x;
+        public float z;
+        public bool mounted;
+        public float fuel;
+        public float health;
+        public float speed;
+    }
+
+    [Serializable]
+    public sealed class ErrorReply
+    {
+        public string message;
+    }
+}

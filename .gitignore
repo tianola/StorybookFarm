@@ -1,0 +1,34 @@
+﻿# Build, test and capture outputs
+/Artifacts/
+/LocalData/
+/.cloud-attachments/
+/.freebuff/
+/DATAGamesStorybookFarmLocalData*
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+# Unity
+/Client/[Ll]ibrary/
+/Client/[Tt]emp/
+/Client/[Oo]bj/
+/Client/[Bb]uild/
+/Client/[Bb]uilds/
+/Client/[Ll]ogs/
+/Client/[Uu]ser[Ss]ettings/
+/Client/MemoryCaptures/
+/Client/*.csproj
+/Client/*.sln
+/Client/*.slnx
+/Client/.vs/
+.vs/
+.idea/
+*.pidb
+*.suo
+*.apk
+*.aab
+*.keystore
+# Secrets
+.env
+*.pfx

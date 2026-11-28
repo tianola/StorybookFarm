@@ -1,0 +1,11 @@
+[
+  {
+    "id": "sunpetalTonic",
+    "name": "Brew sunpetal tonic",
+    "output": "sunpetalTonic",
+    "outputCount": 1,
+    "station": "hand",
+    "difficulty": 0.25,
+    "cost": { "sunpetal": 2, "berry": 1 }
+  }
+]
