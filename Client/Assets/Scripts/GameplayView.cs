@@ -437,8 +437,12 @@ namespace StorybookFarm.Client
         {
             private readonly GameObject root;
             private readonly Transform healthFill;
-            private readonly Vector3 home;
             private readonly float phase;
+            // The server moves beasts (hunt, search, walk home); the view eases toward the latest
+            // authoritative position and turns to face where it is going.
+            private Vector3 position, target;
+            private float yaw, gait;
+            private string state = "idle";
 
             public GameObject gameObject => root;
             private bool alive;
@@ -456,7 +460,7 @@ namespace StorybookFarm.Client
                 var at = root.transform;
                 at.SetParent(parent, false);
                 at.position = new Vector3(enemy.x, 0, enemy.z);
-                home = at.position;
+                position = target = at.position;
                 phase = enemy.id * 2.1f;
                 switch (enemy.kind)
                 {
@@ -506,6 +510,10 @@ namespace StorybookFarm.Client
 
             public void Apply(EnemySnapshot enemy)
             {
+                // A beast that just respawned appears at its post instead of sliding there.
+                if (enemy.alive && !alive) position = new Vector3(enemy.x, 0, enemy.z);
+                target = new Vector3(enemy.x, 0, enemy.z);
+                state = string.IsNullOrEmpty(enemy.state) ? "idle" : enemy.state;
                 alive = enemy.alive;
                 root.SetActive(alive && !hidden);
                 if (!enemy.alive) return;
@@ -520,7 +528,19 @@ namespace StorybookFarm.Client
             public void Tick(float dt)
             {
                 if (!root.activeSelf) return;
-                root.transform.position = home + Vector3.up * (Mathf.Sin(Time.time * 1.4f + phase) * .04f);
+                var before = position;
+                position = Vector3.Lerp(position, target, 1f - Mathf.Exp(-10f * Mathf.Max(0f, dt)));
+                var step = position - before;
+                var speed = dt > 0f ? step.magnitude / dt : 0f;
+                if (step.sqrMagnitude > 1e-6f)
+                    yaw = Mathf.LerpAngle(yaw, Mathf.Atan2(step.x, step.z) * Mathf.Rad2Deg,
+                        1f - Mathf.Exp(-8f * dt));
+                // Idle beasts breathe; moving ones bound, faster while hunting.
+                gait += dt * (state == "chasing" ? 11f : 7f) * Mathf.Clamp01(speed / 1.5f);
+                var bob = speed > .2f
+                    ? Mathf.Abs(Mathf.Sin(gait)) * .12f
+                    : Mathf.Sin(Time.time * 1.4f + phase) * .04f;
+                root.transform.SetPositionAndRotation(position + Vector3.up * bob, Quaternion.Euler(0f, yaw, 0f));
             }
 
             public void Dispose() { }

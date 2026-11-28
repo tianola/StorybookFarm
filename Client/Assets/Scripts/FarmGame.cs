@@ -137,7 +137,26 @@ namespace StorybookFarm.Client
             var local = session.Store.LocalPlayer;
             if (local == null) return;
             if (initial || !snapped) { predicted = new Vector2(local.x, local.z); snapped = true; }
+            if (initial) { seenHurtUnixMs = local.hurtAtUnixMs; seenDownedUnixMs = local.downedAtUnixMs; return; }
+            // Beasts bite on the server's own tick; each new bite is announced once.
+            if (local.downedAtUnixMs > seenDownedUnixMs)
+            {
+                seenDownedUnixMs = local.downedAtUnixMs;
+                seenHurtUnixMs = System.Math.Max(seenHurtUnixMs, local.hurtAtUnixMs);
+                // Carried home: jump there instead of easing across half the valley.
+                predicted = new Vector2(local.x, local.z);
+                audio.Play(Sfx.Hit);
+                Hint("The " + local.hurtBy + " knocked you out. You wake up back home.");
+            }
+            else if (local.hurtAtUnixMs > seenHurtUnixMs)
+            {
+                seenHurtUnixMs = local.hurtAtUnixMs;
+                audio.Play(Sfx.Hit);
+                Hint("The " + local.hurtBy + " bit you for " + local.hurtAmount + "! Run or fight back.");
+            }
         }
+
+        private long seenHurtUnixMs, seenDownedUnixMs;
 
         // One line per game-hour crossing: the sky night factor is the same number that drives
         // the stars and fireflies, and the music flag is the crossfade target. Headless QA reads
