@@ -54,8 +54,11 @@ namespace StorybookFarm.Client
             var adjustments = Override(grade, out ColorAdjustments color) ? color : grade.Add<ColorAdjustments>(true);
             adjustments.active = true;
             adjustments.postExposure.Override(.10f);
-            adjustments.contrast.Override(7f);
-            adjustments.saturation.Override(7f);
+            // Lower than the painted-tile pass needed. The kits carry their colour in a flat
+            // atlas that is already saturated, so the old +7 pushed the meadow greens and the
+            // terracotta roofs past the palette into neon.
+            adjustments.contrast.Override(5f);
+            adjustments.saturation.Override(2f);
             adjustments.colorFilter.Override(new Color(.99f, .98f, .96f));
 
             var balance = Override(grade, out WhiteBalance white) ? white : grade.Add<WhiteBalance>(true);

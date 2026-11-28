@@ -67,5 +67,47 @@
       }
     ],
     "sequencingRuling": "Stage 1 plays with the original procedural geometry and generated atlas. Pack import is a later art pass so a batchmode import cannot collide with the client agent's Unity test runs, and so the risky co-op/persistence work lands before art rework."
+  },
+  "modelKits": {
+    "source": "kenney.nl",
+    "license": "CC0 1.0 (Creative Commons Zero), per each kit's License.txt",
+    "downloadedByUser": "2026-11-28",
+    "paid": false,
+    "curatedTo": "Client/Assets/Resources/Kenney/<Kit>/ (215 FBX models, FBX format only)",
+    "fullDownloads": "Art/KenneySource/ (gitignored; re-curate from here instead of downloading again)",
+    "kits": [
+      {
+        "name": "Mini Characters",
+        "folder": "Characters",
+        "use": "Villagers, the player's avatar per region, bandits and the warden",
+        "notes": "Skinned, with idle/walk/sprint/sit/die/pick-up/interact/emote clips; imported as Legacy animation"
+      },
+      {
+        "name": "Fantasy Town Kit",
+        "folder": "Town",
+        "use": "Market stalls, fountain, lanterns, hedges, carts, wheels, doors, town trees"
+      },
+      {
+        "name": "Nature Kit",
+        "folder": "Nature",
+        "use": "Trees, rocks, stumps, flowers, grass, crops, mushrooms, lilies, signs, statues",
+        "notes": "Untextured; named flat materials are remapped onto the Storybook palette"
+      },
+      {
+        "name": "Survival Kit",
+        "folder": "Survival",
+        "use": "Workbench, anvil, chests, barrels, boxes, bedrolls, tools, campfires, signposts"
+      },
+      {
+        "name": "Food Kit",
+        "folder": "Food",
+        "use": "Produce on stalls, counters and carts; berries"
+      },
+      {
+        "name": "Cube Pets",
+        "folder": "Animals",
+        "use": "Hens in the coop, wolves and boars in the wild"
+      }
+    ]
   }
 }

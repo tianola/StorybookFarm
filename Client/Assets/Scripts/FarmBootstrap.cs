@@ -182,9 +182,12 @@ namespace StorybookFarm.Client
             if (sunLight == null) sunLight = sun.AddComponent<Light>();
             sunLight.type = LightType.Directional;
             sunLight.color = Hex(0xFFE3B0);                    // golden-hour sun
-            sunLight.intensity = 1.45f;
+            // Flat-shaded kit geometry has no gradient of its own: a face is one value, so the
+            // sun is pulled back and the shadow strength eased, or every facet turned away from
+            // it crushes into a single black shape.
+            sunLight.intensity = 1.32f;
             sunLight.shadows = LightShadows.Soft;
-            sunLight.shadowStrength = .78f;
+            sunLight.shadowStrength = .72f;
             // Low golden-hour sun from the south-west: long shadows to the right and toward the
             // viewer, which is what gives the reference its depth.
             sun.transform.rotation = Quaternion.Euler(28f, 35f, 0f);
@@ -197,7 +200,9 @@ namespace StorybookFarm.Client
             if (fillLight == null) fillLight = fill.AddComponent<Light>();
             fillLight.type = LightType.Directional;
             fillLight.color = Hex(0xA9C3D6);
-            fillLight.intensity = .32f;
+            // The fill does the modelling the flat faces cannot: it separates a tree's shaded
+            // side from the one behind it, which is the whole depth read of a kit canopy.
+            fillLight.intensity = .42f;
             fillLight.shadows = LightShadows.None;
             fill.transform.rotation = Quaternion.Euler(32f, 215f, 0f);
 
