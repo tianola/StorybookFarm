@@ -33,7 +33,13 @@ namespace StorybookFarm.Client.World
             Row(BiomeId.Highlands, RoleId.Shepherd, "Highlands", "Shepherd",
                 "Tend herds, brave the wind, mine stone", new Color(.78f, .82f, .72f), new Color(.95f, .88f, .72f)),
             Row(BiomeId.Ruins, RoleId.Archaeologist, "Old Ruins", "Archaeologist",
-                "Uncover relics, read the past, brave traps", new Color(.72f, .7f, .66f), new Color(.88f, .76f, .52f))
+                "Uncover relics, read the past, brave traps", new Color(.72f, .7f, .66f), new Color(.88f, .76f, .52f)),
+            Row(BiomeId.Pinewood, RoleId.Woodcutter, "Blackneedle Pines", "Woodcutter",
+                "Fell pine, follow deer trails, keep warm", new Color(.38f, .55f, .42f), new Color(.22f, .34f, .28f)),
+            Row(BiomeId.Marsh, RoleId.Trapper, "Lilyfen", "Trapper",
+                "Wade the shallows, net frogs, cut reed", new Color(.56f, .66f, .52f), new Color(.46f, .70f, .62f)),
+            Row(BiomeId.Badlands, RoleId.Prospector, "Dustbreak", "Prospector",
+                "Split stone, chase veins, mind the heat", new Color(.80f, .66f, .50f), new Color(.86f, .52f, .33f))
         };
 
         private static BiomeInfo Row(BiomeId id, RoleId role, string name, string character, string mode,

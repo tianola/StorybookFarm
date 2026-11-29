@@ -288,6 +288,13 @@ namespace StorybookFarm.Client
             switch (biome)
             {
                 case BiomeId.Wood: return p.Leaf;
+                // LeafDeep and Moss are shade swatches, painted dark on purpose for a small cap
+                // or an underside. Spread across a whole region floor they read as a hard black
+                // sheet next to anything lit, which is what the Pinewood capture showed: a floor
+                // this dark needs direct sun to read as ground instead of as a shadow.
+                case BiomeId.Pinewood: return p.Leaf;
+                case BiomeId.Marsh: return p.Soil;
+                case BiomeId.Badlands: return p.Soil;
                 case BiomeId.Grotto: return p.Rock;
                 case BiomeId.Coast: return p.Path;
                 case BiomeId.Meadow: return p.LightLeaf;
@@ -312,6 +319,9 @@ namespace StorybookFarm.Client
                     case BiomeId.Meadow: Meadow(center, site.Radius); break;
                     case BiomeId.Highlands: Highlands(center, site.Radius); break;
                     case BiomeId.Ruins: Ruins(center, site.Radius); break;
+                    case BiomeId.Pinewood: Pinewood(center, site.Radius); break;
+                    case BiomeId.Marsh: Marsh(center, site.Radius); break;
+                    case BiomeId.Badlands: Badlands(center, site.Radius); break;
                 }
                 if (!PerformanceProfile.Baseline) s.CombineBranch(cluster);
                 cluster = null;
@@ -329,6 +339,81 @@ namespace StorybookFarm.Client
             }
             Rock(cluster, center + new Vector3(2, 0, -2), 1.1f);
             Mushroom(cluster, center + new Vector3(-3, 0, 3), 1f);
+        }
+
+        // A dark stand of pines on a needle floor, with a woodcutter's camp in a clearing:
+        // the one place in the valley where the canopy closes over the player.
+        private void Pinewood(Vector3 center, float radius)
+        {
+            for (int i = 0; i < 26; i++)
+            {
+                float angle = i * 2.39996f;
+                float distance = radius * (.2f + .72f * ((i * 11 % 17) / 17f));
+                var at = center + new Vector3(Mathf.Cos(angle) * distance, 0, Mathf.Sin(angle) * distance);
+                var pine = i % 3 == 0 ? "Nature/tree_pineTallA" : i % 3 == 1 ? "Nature/tree_thin" : "Nature/tree_blocks";
+                if (models.Spawn(pine, cluster, at, (at.x * 23f + at.z * 7f) % 360f, 7f + (i % 4) * .9f) == null)
+                    Tree(cluster, at, 1.1f + (i % 3) * .12f);
+            }
+            var camp = center + new Vector3(radius * .22f, 0, -radius * .18f);
+            models.Spawn("Nature/tent_detailedOpen", cluster, camp, 150f, 2.6f);
+            models.Fit("Nature/campfire_logs", cluster, camp + new Vector3(3.1f, 0, 1.4f), 20f,
+                new Vector3(1.6f, .7f, 1.6f));
+            models.Fit("Nature/log_stack", cluster, camp + new Vector3(-2.6f, 0, 2.2f), 70f,
+                new Vector3(2.2f, 1f, 1.6f));
+            for (int i = 0; i < 5; i++)
+                models.Fit("Nature/mushroom_tanGroup", cluster,
+                    center + new Vector3(-radius * .35f + i * 2.1f, 0, radius * .3f - (i % 2) * 1.6f),
+                    i * 57f, new Vector3(.9f, .6f, .9f));
+        }
+
+        // Standing water under a low mist of reeds: lily pads, rotten stumps, frog-sized rocks.
+        private void Marsh(Vector3 center, float radius)
+        {
+            s.Cylinder("Fen water", new Vector3(center.x, .035f, center.z),
+                new Vector3(radius * 1.25f, .05f, radius * 1.05f), p.WaterBody);
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = i * 2.39996f;
+                float distance = radius * (.25f + .6f * ((i * 5 % 11) / 11f));
+                var at = center + new Vector3(Mathf.Cos(angle) * distance, 0, Mathf.Sin(angle) * distance * .85f);
+                models.Fit(i % 2 == 0 ? "Nature/lily_large" : "Nature/lily_small", cluster,
+                    at + new Vector3(0, .05f, 0), i * 41f, new Vector3(1.4f, .25f, 1.4f));
+                if (i % 3 == 0)
+                    models.Fit("Nature/grass_leafsLarge", cluster, at + new Vector3(1.6f, 0, .9f), i * 29f,
+                        new Vector3(1.6f, 1.8f, 1.6f));
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                var at = center + new Vector3(-radius * .5f + i * radius * .2f, 0, radius * (.55f - (i % 2) * .15f));
+                models.Fit(i % 2 == 0 ? "Nature/stump_old" : "Nature/log", cluster, at, i * 63f,
+                    new Vector3(1.8f, 1.2f, 1.8f));
+            }
+            models.Spawn("Nature/canoe", cluster, center + new Vector3(radius * .35f, .06f, radius * .1f), 115f, .8f);
+            models.Spawn("Nature/bridge_wood", cluster, center + new Vector3(-radius * .1f, 0, -radius * .35f), 90f, 1.6f);
+        }
+
+        // Cracked dry ground, split boulders and a seam of crystal: the valley's hard country.
+        private void Badlands(Vector3 center, float radius)
+        {
+            for (int i = 0; i < 14; i++)
+            {
+                float angle = i * 2.39996f;
+                float distance = radius * (.2f + .68f * ((i * 7 % 13) / 13f));
+                var at = center + new Vector3(Mathf.Cos(angle) * distance, 0, Mathf.Sin(angle) * distance);
+                var stone = i % 3 == 0 ? "Nature/rock_tallA" : i % 3 == 1 ? "Nature/rock_largeB" : "Nature/stone_tallA";
+                if (models.Fit(stone, cluster, at, (at.x * 17f) % 360f,
+                        new Vector3(4f, 5.5f, 4f) * (.6f + (i % 4) * .18f)) == null)
+                    Rock(cluster, at, 1.4f);
+            }
+            for (int i = 0; i < 4; i++)
+                models.Fit("Nature/cactus_tall", cluster,
+                    center + new Vector3(radius * .4f - i * 2.4f, 0, -radius * .3f + (i % 2) * 3f), i * 73f,
+                    new Vector3(1.2f, 2.6f, 1.2f));
+            // One worked seam so the region reads as somewhere people dig, not just dry rock.
+            for (int i = 0; i < 4; i++)
+                Crystal(cluster, center + new Vector3(-radius * .25f + i * 1.3f, 0, radius * .22f), .8f + (i % 2) * .3f);
+            models.Fit("Survival/tool-pickaxe", cluster, center + new Vector3(-radius * .25f + 4.2f, 0, radius * .22f + 1f),
+                40f, new Vector3(.4f, 1.1f, .4f));
         }
 
         private void Grotto(Vector3 center)

@@ -24,7 +24,7 @@ namespace StorybookFarm.Client
         public event Action FarmBuildModeRequested;
 
         private Canvas canvas; private RectTransform safeRoot;
-        private Font font; private Sprite pill, circle;
+        private Font font; private Sprite pill, circle, page;
         private Text inventoryText, targetText, statusText, connText, actLabel, zoneText, modeText;
         private Text clockText;
         private Text goalText;
@@ -115,7 +115,7 @@ namespace StorybookFarm.Client
 
         private static readonly Color Ink = new Color(.18f, .14f, .10f, 1f);
         // HUD plates are sheer: the world must stay readable behind them (chibi polish pass).
-        private static readonly Color Panel = new Color(1f, .95f, .85f, .74f);
+        private static readonly Color Panel = new Color(1f, .96f, .88f, .92f);
         private static readonly Color Moss = new Color(.45f, .58f, .32f, 1f);
         private static readonly Color Terracotta = new Color(.80f, .47f, .30f, 1f);
         private static readonly Color Apricot = new Color(.95f, .68f, .35f, 1f);
@@ -162,7 +162,7 @@ namespace StorybookFarm.Client
         {
             mapSeed = worldSeed;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            pill = UiArt.Pill(); circle = UiArt.Circle();
+            pill = UiArt.Pill(); circle = UiArt.Circle(); page = UiArt.Page();
             var go = new GameObject("Valley HUD");
             canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 10;
@@ -180,15 +180,17 @@ namespace StorybookFarm.Client
             targetPlate = tgt;
             targetText = Text(tgt, "No target", 16, Ink);
             var mode = Pill("Mode plate", safeRoot, new Vector2(.5f, 1f), new Vector2(360, 26), new Vector2(-120, -114),
-                new Color(1f, .95f, .85f, .58f));
+                new Color(1f, .96f, .88f, .88f));
             modeText = Text(mode, "", 15, Ink);
             var clock = Pill("Clock plate", safeRoot, new Vector2(1f, 1f), new Vector2(250, 28), new Vector2(-140, -52),
-                new Color(1f, .95f, .85f, .62f));
+                new Color(1f, .96f, .88f, .90f));
             clockText = Text(clock, "", 15, Ink);
             // The newcomer's goal sits under the clock: present, but out of the way of the
             // action plates in the middle.
-            goalPlate = Pill("Goal plate", safeRoot, new Vector2(1f, 1f), new Vector2(420, 48), new Vector2(-226, -92),
-                new Color(1f, .95f, .85f, .78f));
+            // Clear of the button column on the right: the plate is 420 wide, so its right
+            // edge has to stop short of the Map button or the goal loses its last words.
+            goalPlate = Pill("Goal plate", safeRoot, new Vector2(1f, 1f), new Vector2(420, 48), new Vector2(-440, -92),
+                new Color(1f, .96f, .88f, .92f));
             goalText = Text(goalPlate, "", 15, Ink);
             ((RectTransform)goalText.transform).sizeDelta = new Vector2(396, 44);
             goalPlate.SetActive(false);
@@ -1413,7 +1415,12 @@ namespace StorybookFarm.Client
             var rt = new GameObject(name).AddComponent<RectTransform>();
             rt.SetParent(parent, false); rt.anchorMin = rt.anchorMax = anchor;
             rt.sizeDelta = size; rt.anchoredPosition = pos;
-            var image = rt.gameObject.AddComponent<Image>(); image.sprite = pill; image.color = color;
+            var image = rt.gameObject.AddComponent<Image>();
+            // A capsule is right for a button and wrong for a page: past roughly a button's
+            // height the shape becomes a lozenge, so anything bigger gets the page corner.
+            image.sprite = size.y > 110f || size.x > 620f ? page : pill;
+            image.type = Image.Type.Sliced;
+            image.color = color;
             return rt.gameObject;
         }
 

@@ -65,7 +65,7 @@ namespace StorybookFarm.Client
             var camera = EnsureCamera();
             PerformanceProbe.Attach(PerformanceProfile.ProbeSeconds);
             game = new FarmGame(session, farm, crowd, ui, camera, gameplay);
-            tour = SampleTour.Create(world, farm, crowd, ui, camera);
+            tour = SampleTour.Create(world, farm, crowd, ui, camera, game);
             if (tour != null)
             {
                 ui.SetCinematic(true);

@@ -59,6 +59,9 @@ namespace StorybookFarm.Client
         // The sample tour captures its stops in whichever hour the shared world is in; daylight
         // is forced for the tour only, so the art reads and no other client sees a difference.
         public void ForceTourLighting() => atmosphere.ForceNight(false);
+        // The review gate asks for a night shot, and the sky is the game's to set, not the
+        // tour's: the capture run only says which hour it wants to look at.
+        public void SetTourNight(bool night) => atmosphere.ForceNight(night);
         public Vector2 Exterior => exterior;
 
         public FarmGame(FarmSession session, FarmWorld world, FarmerCrowd crowd, FarmUi ui, Camera cam,

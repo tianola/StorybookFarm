@@ -21,11 +21,15 @@ namespace StorybookFarm.Client
             public float SunIntensity, FogDensity, Night, SunPitch, SunYaw, FillIntensity;
         }
 
+        // Night is lit, not switched off. The valley is flat-shaded now: a face carries one
+        // value, so at a .14 moon and near-black ambient every shape in the farm collapsed into
+        // the same darkness and the night shot was a black rectangle. A storybook night is a
+        // blue one you can still read the cottage in, with the lanterns warm against it.
         private static readonly Phase[] Keys =
         {
             // Night: cold dome, dim blue moonlight, stars out, dense fog.
-            Make( 0.0f, 0x060910, 0x121826, 0x0B0E17, 0x0F141F, 0x0C0F16, 0x07090E, 0x5C6C9A, .14f, .0100f, 1f,  34f, 176f, .10f, 0x28344C),
-            Make( 4.6f, 0x060910, 0x121826, 0x0B0E17, 0x0F141F, 0x0C0F16, 0x07090E, 0x5C6C9A, .14f, .0100f, 1f,  30f, 196f, .10f, 0x28344C),
+            Make( 0.0f, 0x060910, 0x161E36, 0x121A2B, 0x2A3350, 0x1E2538, 0x141A26, 0x9DB2E0, .52f, .0090f, 1f,  34f, 176f, .26f, 0x4A5C86),
+            Make( 4.6f, 0x060910, 0x161E36, 0x121A2B, 0x2A3350, 0x1E2538, 0x141A26, 0x9DB2E0, .52f, .0090f, 1f,  30f, 196f, .26f, 0x4A5C86),
             // Dawn: peach horizon climbing into a cool zenith.
             Make( 5.9f, 0x37406B, 0xFFA868, 0x9A7160, 0x62525E, 0x5B4742, 0x332D2A, 0xECA060, .85f, .0080f, .45f,   8f,  98f, .22f, 0x8A7A8A),
             Make( 7.6f, 0x5C88B4, 0xDBE5EC, 0xD9E2E8, 0x6C7D8B, 0x6F5D49, 0x46392C, 0xF2E0C2, 1.15f, .0072f, 0f,  22f, 108f, .44f, 0xA9C3D6),
@@ -36,8 +40,8 @@ namespace StorybookFarm.Client
             Make(18.4f, 0x5B578F, 0xFFC46A, 0xF0C57E, 0x8A7382, 0x9C7247, 0x5C4028, 0xFFB262, 1.4f,  .0056f, .12f,  9f, 265f, .40f, 0xD6A87A),
             // Dusk: mauve band, first stars.
             Make(19.7f, 0x1E2240, 0x96495E, 0x6B4A55, 0x2A2130, 0x2C2027, 0x181214, 0xD98C99, .5f,  .0072f, .55f,   3f, 270f, .18f, 0x6A5876),
-            Make(21.0f, 0x060910, 0x121826, 0x0B0E17, 0x0F141F, 0x0C0F16, 0x07090E, 0x5C6C9A, .14f, .0100f, 1f,  33f, 210f, .10f, 0x28344C),
-            Make(24.0f, 0x060910, 0x121826, 0x0B0E17, 0x0F141F, 0x0C0F16, 0x07090E, 0x5C6C9A, .14f, .0100f, 1f,  34f, 176f, .10f, 0x28344C),
+            Make(21.0f, 0x060910, 0x161E36, 0x121A2B, 0x2A3350, 0x1E2538, 0x141A26, 0x9DB2E0, .52f, .0090f, 1f,  33f, 210f, .26f, 0x4A5C86),
+            Make(24.0f, 0x060910, 0x161E36, 0x121A2B, 0x2A3350, 0x1E2538, 0x141A26, 0x9DB2E0, .52f, .0090f, 1f,  34f, 176f, .26f, 0x4A5C86),
         };
 
         private readonly Light sun, fill;

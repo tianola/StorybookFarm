@@ -3,13 +3,25 @@ using UnityEngine;
 namespace StorybookFarm.Client
 {
     // Tiny one-off texture helpers so the HUD is soft-edged like the world, not UI-default.
+    //
+    // Every shape ships with a nine-slice border and is drawn sliced. Without one, Unity
+    // stretches the whole bitmap: a corner radius authored for a 72 px button grew with the
+    // rect until the field journal was a blurry 540 px ellipse that cropped its own text.
+    // Sliced, the corners keep the radius they were painted at whatever size the panel is.
     public static class UiArt
     {
         public static Sprite Circle(int diameter = 96) =>
             Rounded(diameter, diameter, diameter * 0.5f - 1);
 
+        // A button-sized capsule: the radius is half its height, so a short wide button is a
+        // pill and a tall one is a rounded rectangle.
         public static Sprite Pill(int width = 180, int height = 72) =>
             Rounded(width, height, height * 0.5f - 1);
+
+        // A page: a big panel with a corner a reader would call a corner. Used for the journal,
+        // the map and anything else that should look like paper rather than a lozenge.
+        public static Sprite Page(int corner = 22) =>
+            Rounded(corner * 3, corner * 3, corner - 1);
 
         private static Sprite Rounded(int width, int height, float radius)
         {
@@ -26,7 +38,11 @@ namespace StorybookFarm.Client
                 pixels[y * width + x] = new Color(1, 1, 1, Mathf.Clamp01(.5f - outside));
             }
             texture.SetPixels32(pixels); texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, width, height), Vector2.zero);
+            // The border is the painted corner plus a pixel, so the stretched middle never eats
+            // into the curve.
+            float edge = Mathf.Min(radius + 1f, Mathf.Min(width, height) * .5f - 1f);
+            return Sprite.Create(texture, new Rect(0, 0, width, height), Vector2.zero, 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(edge, edge, edge, edge));
         }
     }
 }

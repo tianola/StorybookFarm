@@ -18,9 +18,15 @@ namespace StorybookFarm.Client
     // only a bearing and a preferred elevation; no stop relies on a shared hardcoded height.
     public sealed class SampleTour
     {
+        // What the stop is reviewing. Most stops are the valley itself; the last few exist
+        // because the art direction's review gate asks for a night scene and for the journal
+        // and map, and a tour that only ever shot daylight landscapes never covered them.
+        private enum Dressing { World, Night, Journal, Map }
+
         private sealed class Stop
         {
             public BiomeInfo Info;
+            public Dressing Wearing;
             public Vector2 Avatar;
             public Vector2 Back;    // unit horizontal bearing from the subject to the camera
             public float Pitch;     // authored/preferred elevation in degrees
@@ -49,6 +55,7 @@ namespace StorybookFarm.Client
         private const float NearField = 20f;
 
         private readonly List<Stop> stops = new List<Stop>();
+        private readonly FarmGame game;
         private readonly FarmWorld farm;
         private readonly FarmerCrowd crowd;
         private readonly FarmUi ui;
@@ -75,14 +82,16 @@ namespace StorybookFarm.Client
         public bool Active { get; private set; }
         public Vector2 Focus { get; private set; }
 
-        private SampleTour(OpenWorldView world, FarmWorld farm, FarmerCrowd crowd, FarmUi ui, Camera camera, string directory)
+        private SampleTour(OpenWorldView world, FarmWorld farm, FarmerCrowd crowd, FarmUi ui, Camera camera,
+            string directory, FarmGame game)
         {
-            this.world = world; seed = world.Seed;
+            this.world = world; seed = world.Seed; this.game = game;
             this.farm = farm; this.crowd = crowd; this.ui = ui; this.camera = camera; this.directory = directory;
             captureFrames = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-perfProbe") < 0;
         }
 
-        public static SampleTour Create(OpenWorldView world, FarmWorld farm, FarmerCrowd crowd, FarmUi ui, Camera camera)
+        public static SampleTour Create(OpenWorldView world, FarmWorld farm, FarmerCrowd crowd, FarmUi ui,
+            Camera camera, FarmGame game = null)
         {
             var args = Environment.GetCommandLineArgs();
             int at = Array.IndexOf(args, "-sampleTour");
@@ -98,7 +107,7 @@ namespace StorybookFarm.Client
                 ? args[at + 1]
                 : Path.Combine(Directory.GetCurrentDirectory(), "sample-captures");
             Directory.CreateDirectory(directory);
-            var tour = new SampleTour(world, farm, crowd, ui, camera, directory);
+            var tour = new SampleTour(world, farm, crowd, ui, camera, directory, game);
             tour.Fill();
             return tour;
         }
@@ -116,6 +125,17 @@ namespace StorybookFarm.Client
             AddWild(BiomeId.Meadow, 28f, 0f, "07-meadow");
             AddWild(BiomeId.Highlands, 28f, 0f, "08-highlands");
             AddWild(BiomeId.Ruins, 28f, 0f, "09-ruins");
+            AddWild(BiomeId.Pinewood, 26f, 0f, "13-pinewood");
+            AddWild(BiomeId.Marsh, 27f, 0f, "14-lilyfen");
+            AddWild(BiomeId.Badlands, 28f, 0f, "15-dustbreak");
+            // The homestead again, after dark and then with the interface up: same framing, so a
+            // night pass or a HUD change can be read against the daylight shot beside it.
+            Add(BiomeId.Homestead, new Vector2(.6f, -2.0f), new Vector3(2.4f, 6.6f, -11.4f), 0f, "10-night",
+                Dressing.Night);
+            Add(BiomeId.Homestead, new Vector2(.6f, -2.0f), new Vector3(2.4f, 6.6f, -11.4f), 0f, "11-journal",
+                Dressing.Journal);
+            Add(BiomeId.Homestead, new Vector2(.6f, -2.0f), new Vector3(2.4f, 6.6f, -11.4f), 0f, "12-map",
+                Dressing.Map);
             // Perf runs need one biome held on screen for the whole probe window: -onlyStop keeps
             // that stop and loops it instead of walking the tour.
             var args = Environment.GetCommandLineArgs();
@@ -128,7 +148,8 @@ namespace StorybookFarm.Client
             }
         }
 
-        private void Add(BiomeId biome, Vector2 avatar, Vector3 authoredEye, float bearing, string file)
+        private void Add(BiomeId biome, Vector2 avatar, Vector3 authoredEye, float bearing, string file,
+            Dressing wearing = Dressing.World)
         {
             var flat = new Vector2(authoredEye.x - avatar.x, authoredEye.z - avatar.y);
             float length = Mathf.Max(.01f, flat.magnitude);
@@ -141,6 +162,7 @@ namespace StorybookFarm.Client
                 Pitch = Mathf.Clamp(Mathf.Atan2(authoredEye.y - (ground + .8f), length) * Mathf.Rad2Deg, 26f, 32f),
                 Bearing = bearing,
                 File = file,
+                Wearing = wearing,
             });
         }
 
@@ -261,6 +283,19 @@ namespace StorybookFarm.Client
             Apply(stop);
             ui.SetZone(stop.Info.Name, stop.Info.Character, stop.Info.Mode);
             ui.SetFarmMode(stop.Info.Id == BiomeId.Homestead);
+            Dress(stop);
+        }
+
+        // Each dressed stop sets the whole state it needs rather than toggling from whatever
+        // the stop before it left behind: a capture run has to produce the same frames in any
+        // order, including when -onlyStop runs one of them alone.
+        private void Dress(Stop stop)
+        {
+            game?.SetTourNight(stop.Wearing == Dressing.Night);
+            ui.ToggleBag(stop.Wearing == Dressing.Journal);
+            ui.ToggleMap(stop.Wearing == Dressing.Map);
+            // The HUD is the subject of the interface stops and clutter in every other one.
+            ui.SetCinematic(stop.Wearing == Dressing.World || stop.Wearing == Dressing.Night);
         }
 
         private void Pose()

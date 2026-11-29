@@ -97,6 +97,9 @@ namespace StorybookFarm.Client
                 case RoleId.Archaeologist: return "Characters/character-male-f";
                 case RoleId.Angler: return "Characters/character-male-e";
                 case RoleId.Wanderer: return "Characters/character-male-a";
+                case RoleId.Woodcutter: return "Characters/character-male-b";
+                case RoleId.Trapper: return "Characters/character-female-f";
+                case RoleId.Prospector: return "Characters/character-male-d";
                 default: return "Characters/character-worker";
             }
         }
@@ -114,6 +117,9 @@ namespace StorybookFarm.Client
                 case RoleId.Archaeologist: return "Survival/tool-shovel";
                 case RoleId.Angler: return "Survival/fish-large";
                 case RoleId.Wanderer: return null;
+                case RoleId.Woodcutter: return "Survival/tool-axe";
+                case RoleId.Trapper: return "Survival/fish-large";
+                case RoleId.Prospector: return "Survival/tool-pickaxe";
                 default: return "Survival/tool-hoe";
             }
         }
@@ -183,10 +189,12 @@ namespace StorybookFarm.Client
             farmerKit.SetActive(role == RoleId.Farmer || role == RoleId.Wanderer);
             villagerKit.SetActive(role == RoleId.Villager);
             // A shepherd keeps the ranger kit and an archaeologist the delver kit; the kit is
-            // silhouette, the role is what the HUD and the region call you.
-            rangerKit.SetActive(role == RoleId.Ranger || role == RoleId.Shepherd);
-            delverKit.SetActive(role == RoleId.Delver || role == RoleId.Archaeologist);
-            anglerKit.SetActive(role == RoleId.Angler);
+            // silhouette, the role is what the HUD and the region call you. The three new far
+            // regions reuse the nearest existing kit the same way, in the primitive fallback
+            // only - the real character path above gives each one its own model and tool.
+            rangerKit.SetActive(role == RoleId.Ranger || role == RoleId.Shepherd || role == RoleId.Woodcutter);
+            delverKit.SetActive(role == RoleId.Delver || role == RoleId.Archaeologist || role == RoleId.Prospector);
+            anglerKit.SetActive(role == RoleId.Angler || role == RoleId.Trapper);
         }
 
         private static Transform Pivot(string name, Vector3 pos, Transform parent)

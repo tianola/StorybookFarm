@@ -5,9 +5,15 @@ using UnityEngine;
 
 namespace StorybookFarm.Client.World
 {
-    public enum BiomeId { Homestead, Village, Meadow, Wood, Grotto, Coast, Highlands, Ruins }
+    public enum BiomeId { Homestead, Village, Meadow, Wood, Grotto, Coast, Highlands, Ruins, Pinewood, Marsh, Badlands }
 
-    public enum RoleId { Farmer, Villager, Wanderer, Ranger, Delver, Angler, Shepherd, Archaeologist }
+    public enum RoleId
+    {
+        Farmer, Villager, Wanderer, Ranger, Delver, Angler, Shepherd, Archaeologist,
+        // One region, one role: a test holds every BiomeId to its own RoleId, since two regions
+        // sharing a role would hand the player the same silhouette and tool in both.
+        Woodcutter, Trapper, Prospector
+    }
 
     public enum PropKind { Tree, Rock, Flower, Crystal, Reed, Mushroom, Stump }
 
@@ -93,13 +99,25 @@ namespace StorybookFarm.Client.World
         private static BiomeSite[] GetSites(int seed)
         {
             if (hasCachedSites && cachedSeed == seed) return cachedSites;
-            var sites = new List<BiomeSite>(6);
-            sites.Add(Site(BiomeId.Wood, seed, 208f, 108f, 54f, 34f, sites));
-            sites.Add(Site(BiomeId.Grotto, seed, 58f, 114f, 52f, 30f, sites));
-            sites.Add(Site(BiomeId.Coast, seed, 316f, 110f, 50f, 36f, sites));
-            sites.Add(Site(BiomeId.Meadow, seed, 118f, 118f, 50f, 32f, sites));
-            sites.Add(Site(BiomeId.Highlands, seed, 268f, 122f, 56f, 38f, sites));
-            sites.Add(Site(BiomeId.Ruins, seed, 8f, 116f, 48f, 34f, sites));
+            // Nine regions on a ring 190-230 m out, each 50-65 m across. The valley used to
+            // hold six at half that reach: the walk between them was short, but it crossed
+            // nothing, and an empty meadow is what made the world feel small rather than the
+            // distance. Wider regions with more between them is the trade this makes.
+            var sites = new List<BiomeSite>(9);
+            sites.Add(Site(BiomeId.Wood, seed, 208f, 196f, 70f, 58f, sites));
+            sites.Add(Site(BiomeId.Grotto, seed, 58f, 206f, 68f, 52f, sites));
+            sites.Add(Site(BiomeId.Coast, seed, 316f, 198f, 66f, 62f, sites));
+            sites.Add(Site(BiomeId.Meadow, seed, 118f, 192f, 66f, 55f, sites));
+            sites.Add(Site(BiomeId.Highlands, seed, 268f, 224f, 72f, 64f, sites));
+            sites.Add(Site(BiomeId.Ruins, seed, 8f, 210f, 64f, 54f, sites));
+            // Bearing and distance here are read off the gather nodes the gameplay side placed
+            // for these three regions (commit 8482a9b): pines around (-6..-34, 190..220), lily
+            // marsh around (188..214, 112..134), rocky badland around (178..204, -146..-176).
+            // The scenery has to agree with where the content already lives, not the other way
+            // around.
+            sites.Add(Site(BiomeId.Pinewood, seed, 96f, 206f, 68f, 60f, sites));
+            sites.Add(Site(BiomeId.Marsh, seed, 31f, 236f, 62f, 50f, sites));
+            sites.Add(Site(BiomeId.Badlands, seed, 320f, 250f, 66f, 56f, sites));
             cachedSeed = seed;
             cachedSites = sites.ToArray();
             hasCachedSites = true;
@@ -212,7 +230,9 @@ namespace StorybookFarm.Client.World
             var center = ChunkCenter(key);
             var biome = BiomeAt(seed, center);
             if (biome == BiomeId.Homestead || biome == BiomeId.Village) return props;
-            int count = 2 + (int)(Unit(seed, key.X, key.Z, 1) * 4f);
+            // The ground between regions is most of the walk now, so a chunk carries roughly
+            // twice what it did: empty grass over a longer distance reads as unfinished.
+            int count = 4 + (int)(Unit(seed, key.X, key.Z, 1) * 6f);
             for (int i = 0; i < count; i++)
             {
                 float x = center.x + (Unit(seed, key.X * 31 + i, key.Z, 2) - .5f) * (ChunkSize - 2.5f);
@@ -239,7 +259,11 @@ namespace StorybookFarm.Client.World
                 case BiomeId.Meadow: return pick < .45f ? PropKind.Flower : pick < .75f ? PropKind.Tree : PropKind.Stump;
                 case BiomeId.Highlands: return pick < .5f ? PropKind.Rock : pick < .75f ? PropKind.Tree : PropKind.Stump;
                 case BiomeId.Ruins: return pick < .4f ? PropKind.Rock : pick < .7f ? PropKind.Flower : PropKind.Stump;
-                default: return PropKind.Flower;
+                case BiomeId.Pinewood: return pick < .72f ? PropKind.Tree : pick < .88f ? PropKind.Stump : PropKind.Mushroom;
+                case BiomeId.Marsh: return pick < .55f ? PropKind.Reed : pick < .78f ? PropKind.Mushroom : PropKind.Flower;
+                case BiomeId.Badlands: return pick < .62f ? PropKind.Rock : pick < .85f ? PropKind.Stump : PropKind.Crystal;
+                // Between the regions the valley is open meadow: a tuft, a flower, the odd tree.
+                default: return pick < .62f ? PropKind.Flower : pick < .86f ? PropKind.Tree : PropKind.Stump;
             }
         }
     }
