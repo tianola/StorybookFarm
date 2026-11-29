@@ -15,14 +15,17 @@ public static class AtomicFile
     public const int Attempts = 4;
 
     // Swaps a fully written temporary file into place. The caller keeps ownership of the
-    // temporary file (and its cleanup) when every attempt fails.
-    public static void Replace(string temporaryPath, string destinationPath, int attempts = Attempts)
+    // temporary file (and its cleanup) when every attempt fails. With a backupPath the file being
+    // replaced becomes that backup as part of the same operation, so keeping one previous
+    // generation costs no extra copy and no second durable write.
+    public static void Replace(string temporaryPath, string destinationPath, int attempts = Attempts,
+        string? backupPath = null)
     {
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                if (File.Exists(destinationPath)) File.Replace(temporaryPath, destinationPath, null);
+                if (File.Exists(destinationPath)) File.Replace(temporaryPath, destinationPath, backupPath);
                 else File.Move(temporaryPath, destinationPath);
                 return;
             }

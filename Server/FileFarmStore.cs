@@ -118,14 +118,13 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
                     JsonSerializer.Serialize(file, data, Json);
                     file.Flush(flushToDisk: true);
                 }
-                // The new generation is complete, so it is now safe to preserve the one it is
-                // about to replace. Rotating before the swap means a failed swap still leaves a
-                // backup equal to the committed state. Skipped after a recovery load, where the
-                // main file holds the corrupt bytes and the existing backup is the only good copy.
-                if (diskStateTrusted) RotateBackup();
-                // Same-directory replace is atomic; the previous file stays intact on failure.
+                // One atomic replace both commits the new generation and rotates the one it
+                // replaces into the backup, so a save costs a single durable write. After a
+                // recovery load the main file holds the corrupt bytes and the existing backup is
+                // the only good copy, so that generation is dropped instead of promoted.
                 // The bounded retry lives in AtomicFile so every state file shares one rule.
-                AtomicFile.Replace(temporaryPath, savePath);
+                AtomicFile.Replace(temporaryPath, savePath,
+                    backupPath: diskStateTrusted ? BackupPath : null);
                 diskStateTrusted = true;
             }
             finally
@@ -139,26 +138,6 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
                     catch (IOException) { /* A stale temp file is never loaded as committed state. */ }
                     catch (UnauthorizedAccessException) { }
                 }
-            }
-        }
-    }
-
-    private void RotateBackup()
-    {
-        if (!File.Exists(savePath)) return;
-        var backupTemporary = BackupPath + ".tmp";
-        try
-        {
-            File.Copy(savePath, backupTemporary, overwrite: true);
-            AtomicFile.Replace(backupTemporary, BackupPath);
-        }
-        finally
-        {
-            if (File.Exists(backupTemporary))
-            {
-                try { File.Delete(backupTemporary); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
             }
         }
     }
