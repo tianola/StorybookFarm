@@ -16,6 +16,7 @@ namespace StorybookFarm.Client
     public sealed class ModelLibrary
     {
         private const string Root = "Kenney/";
+        private const string KayKitPrefix = "KayKit/";
 
         private readonly StorybookPalette palette;
         private readonly Shader shader;
@@ -118,9 +119,13 @@ namespace StorybookFarm.Client
         private GameObject Template(string id)
         {
             if (templates.TryGetValue(id, out var found)) return found;
-            var loaded = Resources.Load<GameObject>(Root + id);
+            // KayKit characters sit outside the Kenney folder - a different source, under its
+            // own licence file, and painted already, so it was never going to share Kenney's
+            // kit-atlas Resources layout.
+            var path = (id.StartsWith(KayKitPrefix) ? string.Empty : Root) + id;
+            var loaded = Resources.Load<GameObject>(path);
             templates[id] = loaded;
-            if (loaded == null) Debug.LogWarning("[StorybookFarm.Models] " + Root + id + " is not in Resources");
+            if (loaded == null) Debug.LogWarning("[StorybookFarm.Models] " + path + " is not in Resources");
             return loaded;
         }
 
@@ -167,6 +172,10 @@ namespace StorybookFarm.Client
 
         private void Paint(string id, GameObject instance)
         {
+            // KayKit ships its own baked materials per mesh (armour, cloth, skin); unlike the
+            // Kenney kits, there is no shared flat-colour atlas to swap in, and nothing in
+            // natureMaterials names what it uses. Leave it exactly as imported.
+            if (id.StartsWith(KayKitPrefix)) return;
             var kit = id.Substring(0, id.IndexOf('/'));
             var shared = kit == "Nature" ? null : KitMaterial(kit);
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))

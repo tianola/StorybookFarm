@@ -529,7 +529,11 @@ namespace StorybookFarm.Client
             {
                 switch (npc.role)
                 {
-                    case "Herbalist": return "Characters/character-female-b";
+                    // KayKit's Mage: hood, potion flask and a satchel of books baked into the
+                    // mesh, which is the herbalist's whole job description without one extra
+                    // prop. ModelLibrary falls back to the Kenney villager if it ever fails to
+                    // import, so the role never goes silently unstaffed.
+                    case "Herbalist": return "KayKit/Mage";
                     case "Hunter": return "Characters/character-raider";
                     case "Smith": return "Characters/character-worker";
                     case "Mayor": return "Characters/character-male-g";
@@ -553,7 +557,12 @@ namespace StorybookFarm.Client
                 {
                     case "Smith": models.Spawn("Survival/tool-hammer", figure, new Vector3(.34f, .62f, .16f), 0f, .46f); break;
                     case "Hunter": models.Spawn("Characters/weapon-bow", figure, new Vector3(-.36f, .78f, .05f), 0f, .78f); break;
-                    case "Herbalist": models.Spawn("Nature/pot_small", figure, new Vector3(.3f, .66f, .2f), 0f, .3f); break;
+                    // The Mage's own flask and books stand in for a herbalist's pot. The Kenney
+                    // fallback figure still needs one, so this only runs when the figure actually
+                    // is the chubby fallback - the pot would otherwise float beside KayKit's own
+                    // held props with nothing to hold it.
+                    case "Herbalist" when figure.Find("Round head") != null:
+                        models.Spawn("Nature/pot_small", figure, new Vector3(.3f, .66f, .2f), 0f, .3f); break;
                     case "Mayor": models.Spawn("Food/bread", figure, new Vector3(.3f, .7f, .18f), 0f, .22f); break;
                 }
             }
@@ -812,14 +821,24 @@ namespace StorybookFarm.Client
                         bar = 1.7f;
                         break;
                     case "warden":
-                        rig = CharacterRig.Create(models, "Characters/character-knight", at, Vector3.zero, 3.4f);
+                        // The valley's one boss gets the valley's one storybook knight: KayKit's
+                        // Knight, CC0, already in full plate with its own sword and shield baked
+                        // onto the mesh, and a dozen combat clips (Block, Hit, Death, Cheer) that
+                        // nothing in the Kenney kit carries. A boss is where a second, distinct
+                        // silhouette earns its keep instead of reading as a style mismatch.
+                        rig = CharacterRig.Create(models, "KayKit/Knight", at, Vector3.zero, 3.4f);
+                        if (rig == null || !rig.Ready)
+                        {
+                            rig = CharacterRig.Create(models, "Characters/character-knight", at, Vector3.zero, 3.4f);
+                            if (rig != null && rig.Ready)
+                                models.Spawn("Characters/weapon-spear", rig.Root, new Vector3(.3f, .45f, .12f), 0f, .95f);
+                        }
                         if (rig == null || !rig.Ready)
                         {
                             s.Box("Robe", new Vector3(0, 1.4f, 0), new Vector3(2.2f, 2.8f, 1.4f), p.Dark, at);
                             s.Ball("Hood", new Vector3(0, 3.1f, 0), Vector3.one * 1.1f, p.Dark, at);
                             rig = null;
                         }
-                        else models.Spawn("Characters/weapon-spear", rig.Root, new Vector3(.3f, .45f, .12f), 0f, .95f);
                         bar = 4.1f;
                         break;
                     default:
