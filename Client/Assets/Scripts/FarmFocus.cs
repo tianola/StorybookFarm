@@ -216,7 +216,7 @@ namespace StorybookFarm.Client
                         {
                             action = "coax", animalId = animal.id,
                             label = distance <= CoaxRadius && !animal.startled
-                                ? "Take the " + animal.giftName.ToLowerInvariant()
+                                ? "Take the " + ClientContent.ItemName(animal.gift).ToLowerInvariant()
                                 : "Stand still"
                         });
                     best = focus; bestSlack = slack;

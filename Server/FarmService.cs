@@ -654,15 +654,13 @@ public sealed class FarmService
             var remaining = (int)Math.Max(0, Math.Ceiling((animal.ReadyAtUnixMs - now) / 1000.0));
             return new WildlifeSnapshot
             {
-                id = def.Id, kind = def.Kind, name = def.Label, place = def.Place,
+                id = def.Id, kind = def.Kind, name = def.Label,
                 x = seen.X, z = seen.Z,
                 posture = WildlifeCatalog.Posture(def, time, seen.Startled),
                 startled = seen.Startled,
                 ready = def.Gift is not null && animal.ReadyAtUnixMs <= now,
                 secondsToReady = def.Gift is null ? 0 : remaining,
-                gift = def.Gift ?? string.Empty,
-                giftName = def.Gift is null ? string.Empty : ItemCatalog.Get(def.Gift).Name,
-                note = def.Note
+                gift = def.Gift ?? string.Empty
             };
         }).ToArray();
         var enemyViews = state.Enemies.Select(enemy =>
@@ -737,7 +735,7 @@ public sealed class FarmService
         };
     }
 
-    private sealed record StaticView(NpcSnapshot[] Npcs, InteriorSnapshot[] Interiors);
+    private sealed record StaticView(string Key, NpcSnapshot[] Npcs, InteriorSnapshot[] Interiors);
 
     // The authored parts of the world: villager dialogue and posts, and room geometry. They only
     // change when the game hour (or the content set) does, which is once a minute of real time,
@@ -787,7 +785,7 @@ public sealed class FarmService
                 radius = fixture.Radius, containerId = fixture.ContainerId ?? string.Empty
             }).ToArray()
         }).ToArray();
-        staticView = new StaticView(npcs, interiors);
+        staticView = new StaticView(key, npcs, interiors);
         staticKey = key;
         return staticView;
     }

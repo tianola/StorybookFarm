@@ -44,7 +44,7 @@ public sealed class WildlifeTests
         var hen = Animal(farm, 0);
         Assert.Equal("hen", hen.kind);
         Assert.Equal("egg", hen.gift);
-        Assert.Equal("Fresh egg", hen.giftName);
+        Assert.Equal("Fresh egg", ItemCatalog.Get(hen.gift).Name);
         Assert.True(hen.ready, "a fresh valley's animals start with something to give.");
         Assert.Equal(WildlifeCatalog.Grazing, hen.posture);
         // The fox is there for the life of the place, not for loot.

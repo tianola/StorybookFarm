@@ -56,6 +56,21 @@ public static class WildlifeCatalog
             null, 0, 0, 0, "Sidles between the fallen stones, minding its own business."),
         new(13, "crow", "Ruin crow", "the ruins", 7f, 62f, 8f, 1.5f, 6f,
             null, 0, 0, 0, "Watches the Warden's steps from the broken arch."),
+        // The far regions, 2026-11-29: the animals that make the long walk feel inhabited.
+        new(14, "deer", "Pinewood hind", "the north pines", -22f, 202f, 14f, 1f, 8f,
+            "hide", 2, 3, 420_000, "Grazes the needle floor where the light comes through."),
+        new(15, "deer", "Pinewood fawn", "the north pines", -16f, 214f, 8f, .9f, 6f,
+            "hide", 1, 2, 420_000, "Never far from the hind."),
+        new(16, "fox", "Pine fox", "the north pines", -32f, 190f, 16f, 1.7f, 10f,
+            null, 0, 0, 0, "Hunts the clearing edges and ignores you."),
+        new(17, "duck", "Marsh duck", "the lily marsh", 200f, 120f, 9f, .7f, 3.6f,
+            "egg", 2, 3, 240_000, "Dabbles between the lily pads."),
+        new(18, "bee", "Marsh bees", "the lily marsh", 190f, 132f, 4f, 1.3f, 2.6f,
+            "honey", 2, 3, 360_000, "The marsh flowers keep them busy all day."),
+        new(19, "goat", "Badland goat", "the rocky badland", 192f, -158f, 11f, .9f, 4.5f,
+            "wool", 2, 3, 300_000, "Stands on the scree as if it were flat ground."),
+        new(20, "crow", "Badland crow", "the rocky badland", 200f, -170f, 13f, 1.6f, 7f,
+            null, 0, 0, 0, "Calls once, then watches you work the seam."),
     };
 
     public static WildlifeDef? Find(int id) => All.FirstOrDefault(animal => animal.Id == id);

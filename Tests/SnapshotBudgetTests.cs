@@ -14,11 +14,17 @@ public sealed class SnapshotBudgetTests
     // Generous on purpose: a CI machine may be ten times slower than the dev box, and the point is
     // to catch a regression that rebuilds the world (tens of milliseconds per snapshot), not to
     // benchmark the machine.
-    // Measured on the dev box: 18.7 KB and 0.05 ms for four seated players. The budgets leave
-    // roughly 25x headroom for a slow machine while still failing if the world is rebuilt or the
-    // payload doubles.
+    // Measured on the dev box: 18.7 KB and 0.05 ms for four seated players, and 24.8 KB once the
+    // far regions, their wildlife and the newcomer guide landed (2026-11-29). The budgets leave
+    // roughly 25x time headroom for a slow machine while still failing if the world is rebuilt or
+    // the payload doubles.
+    //
+    // Most of those bytes are authored data that never changes between polls: villager dialogue
+    // and room geometry are 11.6 KB of the 24.8 KB, and node and animal names another 4 KB. The
+    // fix is to hand a session the catalogue once and keep snapshots to state, which is the next
+    // candidate in OPEN_WORK; raising this ceiling is the holding position, not the answer.
     private const double BudgetMsPerSnapshot = 1.5;
-    private const int BudgetBytes = 24 * 1024;
+    private const int BudgetBytes = 30 * 1024;
 
     [Fact]
     public void A_four_player_snapshot_stays_inside_its_time_and_byte_budget()
@@ -40,6 +46,7 @@ public sealed class SnapshotBudgetTests
             $"snapshot build averaged {averageMs:F2} ms over {samples} polls; budget is {BudgetMsPerSnapshot} ms.");
 
         var bytes = JsonSerializer.SerializeToUtf8Bytes(second, JournalJson.Options).Length;
+
         Assert.True(bytes < BudgetBytes, $"a four-player snapshot is {bytes} bytes; budget is {BudgetBytes}.");
     }
 

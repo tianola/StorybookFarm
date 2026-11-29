@@ -134,7 +134,7 @@ namespace StorybookFarm.Client.Tests
                 new WildlifeSnapshot
                 {
                     id = 3, kind = "hen", name = "Speckled hen", x = 20, z = 0,
-                    gift = "egg", giftName = "Fresh egg", ready = true, posture = "grazing"
+                    gift = "egg", ready = true, posture = "grazing"
                 }
             };
             // Within reach and calm: the verb says what you get.
@@ -142,7 +142,8 @@ namespace StorybookFarm.Client.Tests
             Assert.That(near.title, Is.EqualTo("Speckled hen"));
             Assert.That(near.Primary.action, Is.EqualTo("coax"));
             Assert.That(near.Primary.animalId, Is.EqualTo(3));
-            Assert.That(near.Primary.label, Is.EqualTo("Take the fresh egg"));
+            // Without a content payload loaded the item id is its own label.
+            Assert.That(near.Primary.label, Is.EqualTo("Take the egg"));
 
             // A few steps away the prompt is the thing to do about it.
             var walking = FocusResolver.Resolve(farm, new Vector2(16, 0), true);

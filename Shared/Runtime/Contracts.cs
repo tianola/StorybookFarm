@@ -324,16 +324,15 @@ namespace StorybookFarm.Protocol
         public int id;
         public string kind;
         public string name;
-        public string place;
         public float x;
         public float z;
         public string posture;
         public bool startled;
         public bool ready;
         public int secondsToReady;
+        // The item id this animal gives, empty when it gives nothing. Its readable name comes
+        // from the client's own item catalog: a snapshot at ten per second carries no prose.
         public string gift;
-        public string giftName;
-        public string note;
     }
 
     [Serializable]

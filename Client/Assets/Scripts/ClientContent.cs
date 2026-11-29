@@ -58,6 +58,14 @@ namespace StorybookFarm.Client
         public static bool Loaded { get; private set; }
         public static RecipeView[] Recipes { get; private set; } = ClientCatalog.Recipes;
         public static string[][] Shop { get; private set; } = ClientCatalog.Shop;
+        private static Dictionary<string, string> itemNames = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // What to call an item the player is not carrying, so snapshots can speak in ids.
+        public static string ItemName(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "";
+            return itemNames.TryGetValue(id, out var name) && !string.IsNullOrEmpty(name) ? name : id;
+        }
 
         // Raised on the Unity thread after a payload replaces the lists, so panels that were built
         // from the old data can rebuild their entries.
@@ -102,6 +110,7 @@ namespace StorybookFarm.Client
 
             Hash = payload.hash;
             Packs = payload.packs ?? new string[0];
+            itemNames = names;
             Recipes = recipes.Count > 0 ? recipes.ToArray() : ClientCatalog.Recipes;
             Shop = shop.Count > 0 ? shop.ToArray() : ClientCatalog.Shop;
             Loaded = true;

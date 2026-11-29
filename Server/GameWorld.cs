@@ -83,7 +83,30 @@ public static class GameWorld
         new(24, "tree", -60f, -20f, "wood", 3, 4, "tree", 75_000, "Old growth"),
         new(25, "crystal", -30f, -50f, "crystal", 1, 2, "ore", 180_000, "Sunken crystal"),
         new(26, "rock", 30f, -40f, "stone", 2, 3, null, 60_000, "Roadside stone"),
-        new(27, "berry", 2.5f, -5.5f, "berry", 2, 3, null, 45_000, "Arrival berries")
+        new(27, "berry", 2.5f, -5.5f, "berry", 2, 3, null, 45_000, "Arrival berries"),
+        // The far regions, 2026-11-29. They are a walk from the village and they pay for it: the
+        // yields are the best in the valley and the respawns are the slowest, so a trip out here
+        // is worth planning rather than repeating.
+        // North pines
+        new(28, "tree", -24f, 196f, "wood", 4, 6, "tree", 150_000, "Old pine stand"),
+        new(29, "tree", -12f, 212f, "wood", 4, 6, "tree", 150_000, "Old pine stand"),
+        new(30, "tree", -34f, 220f, "wood", 5, 7, "tree", 180_000, "Heartwood pine"),
+        new(31, "mushroom", -20f, 206f, "mushroom", 3, 4, null, 150_000, "Pine-floor fungus"),
+        new(32, "berry", -6f, 190f, "berry", 3, 5, null, 90_000, "Pine clearing berries"),
+        // Lily marsh
+        new(33, "fish", 196f, 112f, "fish", 2, 3, "fish", 120_000, "Lily-pad shallows"),
+        new(34, "fish", 214f, 126f, "fish", 2, 4, "fish", 150_000, "Marsh channel"),
+        new(35, "fiber", 202f, 134f, "fiber", 4, 6, null, 90_000, "Marsh reeds"),
+        new(36, "mushroom", 188f, 124f, "mushroom", 2, 4, null, 120_000, "Bog caps"),
+        // Rocky badland
+        new(37, "ore", 186f, -146f, "ironOre", 2, 3, "ore", 210_000, "Badland iron seam"),
+        new(38, "ore", 204f, -162f, "ironOre", 2, 4, "ore", 240_000, "Deep iron seam"),
+        new(39, "crystal", 196f, -176f, "crystal", 2, 3, "ore", 300_000, "Badland geode"),
+        new(40, "rock", 178f, -158f, "stone", 4, 6, null, 90_000, "Shattered scree"),
+        // The road out: something to work on the way, so the distance is never empty walking.
+        new(41, "tree", -18f, 104f, "wood", 3, 4, "tree", 90_000, "Roadside pine"),
+        new(42, "berry", 108f, 72f, "berry", 2, 4, null, 60_000, "Hedgerow on the east road"),
+        new(43, "rock", 112f, -86f, "stone", 3, 4, null, 75_000, "Milestone outcrop")
     };
 
     public static readonly EnemyDef[] Enemies =

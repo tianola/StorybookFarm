@@ -87,7 +87,10 @@ public sealed class TestWorld
     public void Walk(string token, float x, float z, params string[] keepAlive)
     {
         // Long enough for the walk from the village well to the city office tower in one call.
-        for (var step = 0; step < 400; step++)
+        // The valley is 600 m across: the budget follows the distance instead of assuming the
+        // old 320 m square, so a fuzz that picks a far node still gets there.
+        var budget = 200 + (int)(Math.Sqrt(Math.Pow(x - Me(token).x, 2) + Math.Pow(z - Me(token).z, 2)) / 0.8);
+        for (var step = 0; step < budget; step++)
         {
             var player = Me(token);
             double dx = x - player.x, dz = z - player.z;

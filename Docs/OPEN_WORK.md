@@ -68,6 +68,19 @@ client shows the goal under the clock and a gold waypoint at the target. Proven 
 `Tests/GuideTests.cs` and `FarmFocusTests.GoalLine...`. **Not yet seen in a running player**, and
 the goal order has not been play-tested for pacing.
 
+### F. The snapshot carries the catalogue every poll (open, measured)
+A four-player snapshot is **24.8 KB**, and 15.6 KB of that never changes between polls: villager
+dialogue and posts (5.9 KB), room and fixture geometry (5.7 KB), and the names, labels and
+positions of 44 gather nodes and 21 animals (4 KB). At the stream's 10 Hz that is a quarter of a
+megabyte a second per client for data the client already has.
+
+The fix is to hand a session the authored catalogue once (at join, keyed by the content hash) and
+keep snapshots to state. It was tried on 2026-11-29 as a per-session "unchanged, carry it forward"
+omission and reverted: fifteen tests and every tool that reads one snapshot in isolation assume a
+complete world, so the change belongs with an explicit catalogue message rather than a nullable
+field. `SnapshotBudgetTests` ceiling was raised from 24 KB to 30 KB meanwhile, which is a holding
+position, not the answer.
+
 ## 2. Hardening backlog
 
 | Item | Evidence it is missing | Suggested proof |
