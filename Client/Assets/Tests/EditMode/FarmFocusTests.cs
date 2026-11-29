@@ -126,6 +126,45 @@ namespace StorybookFarm.Client.Tests
         }
 
         [Test]
+        public void WildlifeOffersCoaxOnlyWhileTheAnimalWillStandForIt()
+        {
+            var farm = Farm();
+            farm.wildlife = new[]
+            {
+                new WildlifeSnapshot
+                {
+                    id = 3, kind = "hen", name = "Speckled hen", x = 20, z = 0,
+                    gift = "egg", giftName = "Fresh egg", ready = true, posture = "grazing"
+                }
+            };
+            // Within reach and calm: the verb says what you get.
+            var near = FocusResolver.Resolve(farm, new Vector2(19, 0), true);
+            Assert.That(near.title, Is.EqualTo("Speckled hen"));
+            Assert.That(near.Primary.action, Is.EqualTo("coax"));
+            Assert.That(near.Primary.animalId, Is.EqualTo(3));
+            Assert.That(near.Primary.label, Is.EqualTo("Take the fresh egg"));
+
+            // A few steps away the prompt is the thing to do about it.
+            var walking = FocusResolver.Resolve(farm, new Vector2(16, 0), true);
+            Assert.That(walking.Primary.label, Is.EqualTo("Stand still"));
+
+            // Startled, or with nothing to give, the animal is named but offers nothing.
+            farm.wildlife[0].startled = true;
+            var spooked = FocusResolver.Resolve(farm, new Vector2(19, 0), true);
+            Assert.That(spooked.title, Is.EqualTo("Speckled hen (keeping its distance)"));
+            Assert.That(spooked.Primary.label, Is.EqualTo("Stand still"));
+            farm.wildlife[0].startled = false;
+            farm.wildlife[0].ready = false;
+            var spent = FocusResolver.Resolve(farm, new Vector2(19, 0), true);
+            Assert.That(spent.title, Is.EqualTo("Speckled hen (nothing to spare yet)"));
+            Assert.That(spent.Primary, Is.Null);
+
+            // Out of earshot it is not the focus at all.
+            var away = FocusResolver.Resolve(farm, new Vector2(0, 0), true);
+            Assert.That(away?.title, Is.Not.EqualTo("Speckled hen"));
+        }
+
+        [Test]
         public void GoalLineCountsStepsAndDistanceUntilThePlayerArrives()
         {
             var local = new PlayerSnapshot

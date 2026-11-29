@@ -126,14 +126,17 @@ public sealed class SessionMovementTests
         var w = new TestWorld();
         var token = w.Player().token;
         FarmSnapshot state = w.Snapshot(token);
-        for (var i = 0; i < 300; i++)
+        // Walking the diagonal covers WorldBounds.Half on each axis in Half / (3.5 * 0.25 / sqrt 2)
+        // steps; the loops take the long way with room to spare so the clamp, not the budget, ends them.
+        var corner = (int)(WorldBounds.Half / (3.5 * 0.25 / Math.Sqrt(2)) + 40);
+        for (var i = 0; i < corner; i++)
         {
             w.Clock.Advance(0.25);
             state = TestWorld.Good(w.Farm.Move(token, new MoveRequest { x = float.MaxValue, z = float.MaxValue }));
         }
         Assert.Equal(WorldBounds.Half, state.players[0].x);
         Assert.Equal(WorldBounds.Half, state.players[0].z);
-        for (var i = 0; i < 700; i++)
+        for (var i = 0; i < corner * 2; i++)
         {
             w.Clock.Advance(0.25);
             state = TestWorld.Good(w.Farm.Move(token, new MoveRequest { x = -1, z = -1 }));

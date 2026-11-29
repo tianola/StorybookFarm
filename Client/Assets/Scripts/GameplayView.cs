@@ -17,6 +17,7 @@ namespace StorybookFarm.Client
         private readonly Transform root;
         private readonly Dictionary<int, NodeView> nodes = new Dictionary<int, NodeView>();
         private readonly Dictionary<int, EnemyView> enemies = new Dictionary<int, EnemyView>();
+        private readonly Dictionary<int, CritterView> critters = new Dictionary<int, CritterView>();
         private readonly Dictionary<string, NpcView> npcs = new Dictionary<string, NpcView>();
         private readonly Dictionary<string, Transform> pois = new Dictionary<string, Transform>();
         private readonly Dictionary<string, GameObject> doors = new Dictionary<string, GameObject>();
@@ -56,6 +57,16 @@ namespace StorybookFarm.Client
                         nodes.Add(node.id, view);
                     }
                     view.SetReady(node.ready);
+                }
+            if (farm?.wildlife != null)
+                foreach (var animal in farm.wildlife)
+                {
+                    if (!critters.TryGetValue(animal.id, out var critter))
+                    {
+                        critter = new CritterView(kit, root, animal);
+                        critters.Add(animal.id, critter);
+                    }
+                    critter.Apply(animal);
                 }
             if (farm?.enemies != null)
                 foreach (var enemy in farm.enemies)
@@ -101,6 +112,7 @@ namespace StorybookFarm.Client
         {
             foreach (var view in nodes.Values) view.gameObject.SetActive(!inside);
             foreach (var view in enemies.Values) view.SetHidden(inside);
+            foreach (var view in critters.Values) view.SetHidden(inside);
             foreach (var poi in pois.Values) poi.gameObject.SetActive(!inside);
             if (interiorRoom != room)
             {
@@ -159,6 +171,7 @@ namespace StorybookFarm.Client
             time += dt;
             foreach (var view in nodes.Values) view.Tick(time);
             foreach (var view in enemies.Values) view.Tick(dt);
+            foreach (var view in critters.Values) view.Tick(dt, Time.time);
             foreach (var view in npcs.Values) view.Tick(dt, time);
             for (int i = 0; i < placeHalos.Count; i++) placeHalos[i].Tick(time, i * .7f);
             interior.Tick(dt);
@@ -317,6 +330,7 @@ namespace StorybookFarm.Client
             if (vehicle != null) Object.Destroy(vehicle.gameObject);
             foreach (var view in nodes.Values) Object.Destroy(view.gameObject);
             foreach (var view in enemies.Values) Object.Destroy(view.gameObject);
+            foreach (var view in critters.Values) Object.Destroy(view.gameObject);
             foreach (var view in npcs.Values) Object.Destroy(view.gameObject);
             foreach (var poi in pois.Values) Object.Destroy(poi.gameObject);
             foreach (var door in doors.Values) Object.Destroy(door);
@@ -596,6 +610,142 @@ namespace StorybookFarm.Client
                     root.transform.rotation = Quaternion.Slerp(root.transform.rotation,
                         Quaternion.LookRotation(new Vector3(step.x, 0f, step.z).normalized, Vector3.up),
                         1f - Mathf.Exp(-8f * dt));
+            }
+        }
+
+        // An animal that is not a threat. It is drawn from the snapshot and nothing else: the
+        // server owns where it is, and the view only eases between the positions it is handed,
+        // turns the body to face the way it went, and lies the creature down at night.
+        private sealed class CritterView
+        {
+            private readonly GameObject root;
+            private readonly Transform body;
+            private readonly float phase;
+            private readonly float bob;
+            private Vector3 target;
+            private Vector3 last;
+            private bool hidden;
+            private bool resting;
+
+            public GameObject gameObject => root;
+
+            public CritterView(ViewKit kit, Transform parent, WildlifeSnapshot animal)
+            {
+                var s = kit.Shapes; var p = kit.Palette; var models = kit.Models;
+                root = new GameObject("Wildlife " + animal.id + " " + animal.kind);
+                var at = root.transform;
+                at.SetParent(parent, false);
+                at.position = new Vector3(animal.x, 0, animal.z);
+                target = last = at.position;
+                phase = animal.id * 1.7f;
+                var holder = new GameObject("Body").transform;
+                holder.SetParent(at, false);
+                body = holder;
+                switch (animal.kind)
+                {
+                    case "hen":
+                    case "duck":
+                        bob = .05f;
+                        if (models.Spawn("Animals/animal-chick", body, Vector3.zero, 180f, .5f) == null)
+                        {
+                            s.Ball("Body", new Vector3(0, .22f, 0), new Vector3(.34f, .3f, .4f), p.Ivory, body);
+                            s.Ball("Head", new Vector3(0, .42f, .14f), Vector3.one * .18f, p.Ivory, body);
+                            s.Cone("Beak", new Vector3(0, .42f, .26f), new Vector3(.07f, .1f, .07f), p.Flower, body);
+                        }
+                        break;
+                    case "bunny":
+                        bob = .09f;
+                        if (models.Spawn("Animals/animal-bunny", body, Vector3.zero, 180f, .5f) == null)
+                        {
+                            s.Ball("Body", new Vector3(0, .2f, 0), new Vector3(.3f, .28f, .4f), p.Ivory, body);
+                            s.Box("Ear", new Vector3(.06f, .45f, .08f), new Vector3(.06f, .24f, .05f), p.Ivory, body);
+                            s.Box("Ear 2", new Vector3(-.06f, .45f, .08f), new Vector3(.06f, .24f, .05f), p.Ivory, body);
+                        }
+                        break;
+                    case "deer":
+                        bob = .04f;
+                        if (models.Spawn("Animals/animal-deer", body, Vector3.zero, 180f, 1.1f) == null)
+                        {
+                            s.Box("Body", new Vector3(0, .8f, 0), new Vector3(.5f, .6f, 1.2f), p.Hair, body);
+                            s.Ball("Head", new Vector3(0, 1.25f, .6f), Vector3.one * .34f, p.Hair, body);
+                            s.Box("Leg", new Vector3(.18f, .35f, .4f), new Vector3(.1f, .7f, .1f), p.Hair, body);
+                            s.Box("Leg 2", new Vector3(-.18f, .35f, -.4f), new Vector3(.1f, .7f, .1f), p.Hair, body);
+                        }
+                        break;
+                    case "fox":
+                        bob = .06f;
+                        if (models.Spawn("Animals/animal-fox", body, Vector3.zero, 180f, .7f) == null)
+                        {
+                            s.Box("Body", new Vector3(0, .35f, 0), new Vector3(.32f, .34f, .8f), p.Flower, body);
+                            s.Ball("Head", new Vector3(0, .5f, .42f), Vector3.one * .26f, p.Flower, body);
+                            s.Cone("Tail", new Vector3(0, .4f, -.52f), new Vector3(.2f, .4f, .2f), p.Ivory, body);
+                        }
+                        break;
+                    case "goat":
+                        bob = .04f;
+                        if (models.Spawn("Animals/animal-pig", body, Vector3.zero, 180f, .9f) == null)
+                        {
+                            s.Box("Body", new Vector3(0, .6f, 0), new Vector3(.46f, .5f, .9f), p.Ivory, body);
+                            s.Ball("Head", new Vector3(0, .9f, .48f), Vector3.one * .3f, p.Ivory, body);
+                        }
+                        break;
+                    case "crab":
+                        bob = .02f;
+                        if (models.Spawn("Animals/animal-crab", body, Vector3.zero, 180f, .6f) == null)
+                            s.Ball("Shell", new Vector3(0, .16f, 0), new Vector3(.4f, .2f, .34f), p.Flower, body);
+                        break;
+                    case "crow":
+                        bob = .12f;
+                        if (models.Spawn("Animals/animal-parrot", body, Vector3.zero, 180f, .5f) == null)
+                        {
+                            s.Ball("Body", new Vector3(0, .9f, 0), new Vector3(.24f, .22f, .34f), p.Dark, body);
+                            s.Ball("Head", new Vector3(0, 1.06f, .14f), Vector3.one * .15f, p.Dark, body);
+                        }
+                        break;
+                    default:
+                        // Bees and anything a content pack adds: a small drifting cluster.
+                        bob = .22f;
+                        if (models.Spawn("Animals/animal-bee", body, new Vector3(0, .9f, 0), 0f, .4f) == null)
+                        {
+                            s.Ball("Swarm", new Vector3(0, .9f, 0), Vector3.one * .28f, p.Hat, body);
+                            s.Ball("Swarm 2", new Vector3(.22f, 1.1f, .1f), Vector3.one * .18f, p.Hat, body);
+                        }
+                        break;
+                }
+            }
+
+            public void SetHidden(bool value)
+            {
+                hidden = value;
+                root.SetActive(!hidden);
+            }
+
+            public void Apply(WildlifeSnapshot animal)
+            {
+                target = new Vector3(animal.x, 0, animal.z);
+                resting = animal.posture == "resting";
+                // A snapshot that moves the animal a long way is a respawn or a rejoin, not a walk.
+                if ((target - root.transform.position).sqrMagnitude > 400f) root.transform.position = target;
+            }
+
+            public void Tick(float dt, float time)
+            {
+                var at = root.transform;
+                var position = at.position;
+                at.position = Vector3.Lerp(position, target, 1f - Mathf.Exp(-6f * dt));
+                var step = at.position - last;
+                last = at.position;
+                // Resting animals settle; moving ones bob along at their own gait and look where
+                // they are going, which is what makes a herd read as alive rather than as props.
+                var height = resting ? 0f : Mathf.Abs(Mathf.Sin(time * 3.4f + phase)) * bob;
+                body.localPosition = new Vector3(0f, height, 0f);
+                body.localRotation = resting
+                    ? Quaternion.Euler(72f, 0f, 0f)
+                    : Quaternion.identity;
+                if (!resting && step.sqrMagnitude > .000004f)
+                    at.rotation = Quaternion.Slerp(at.rotation,
+                        Quaternion.LookRotation(new Vector3(step.x, 0f, step.z).normalized, Vector3.up),
+                        1f - Mathf.Exp(-6f * dt));
             }
         }
 

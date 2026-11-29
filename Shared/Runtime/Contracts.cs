@@ -6,7 +6,9 @@ namespace StorybookFarm.Protocol
     // exploration to the same square.
     public static class WorldBounds
     {
-        public const float Half = 160f;
+        // 600 m across. Raised from 320 m on 2026-11-29 so the valley has somewhere to go: the
+        // biomes sit 190-230 m out and the regions between them are walked, not glimpsed.
+        public const float Half = 300f;
     }
 
     [Serializable]

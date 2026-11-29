@@ -23,6 +23,7 @@ namespace StorybookFarm.Client
         public string containerId;
         public int nodeId = -1;
         public int enemyId = -1;
+        public int animalId = -1;
         public int plotId = -1;
         public float plotX, plotZ;
         public int amount;
@@ -32,7 +33,7 @@ namespace StorybookFarm.Client
         {
             commandId = System.Guid.NewGuid().ToString(),
             action = action, item = item, recipe = recipe, target = target, vehicle = vehicle,
-            questId = questId, nodeId = nodeId, enemyId = enemyId, plotId = plotId,
+            questId = questId, nodeId = nodeId, enemyId = enemyId, animalId = animalId, plotId = plotId,
             interiorId = interiorId, containerId = containerId, amount = amount, precision = precision,
             plotX = plotX, plotZ = plotZ
         };
@@ -136,6 +137,10 @@ namespace StorybookFarm.Client
         // These match the server's authoritative interaction radii.
         private const float GatherRadius = 3.2f;
         private const float EnemyRadius = 4.5f;
+        private const float CoaxRadius = 2.4f;
+        // Wildlife is offered a little beyond touching distance, so the prompt is already there
+        // while the animal is closing the last step towards a player who stopped.
+        private const float WildlifeNotice = 5f;
 
         public static FarmFocus Resolve(FarmSnapshot farm, Vector2 position, bool connected,
             string interiorId = null, string selfName = null)
@@ -191,6 +196,29 @@ namespace StorybookFarm.Client
                     {
                         action = "gather", label = "Gather " + node.kind, nodeId = node.id
                     });
+                    best = focus; bestSlack = slack;
+                }
+
+            if (farm.wildlife != null)
+                foreach (var animal in farm.wildlife)
+                {
+                    var distance = Distance(position, animal.x, animal.z);
+                    var slack = distance - WildlifeNotice;
+                    if (slack > 0 || slack >= bestSlack) continue;
+                    var focus = new FarmFocus { title = animal.name, stage = animal.kind, plotId = -1 };
+                    if (animal.startled) focus.title = animal.name + " (keeping its distance)";
+                    else if (!animal.ready && !string.IsNullOrEmpty(animal.gift))
+                        focus.title = animal.name + " (nothing to spare yet)";
+                    // Offering the verb while the animal is still a step away is what teaches the
+                    // rule: the refusal names what to do, and doing it works.
+                    if (!string.IsNullOrEmpty(animal.gift) && animal.ready)
+                        focus.actions.Add(new FocusAction
+                        {
+                            action = "coax", animalId = animal.id,
+                            label = distance <= CoaxRadius && !animal.startled
+                                ? "Take the " + animal.giftName.ToLowerInvariant()
+                                : "Stand still"
+                        });
                     best = focus; bestSlack = slack;
                 }
 
