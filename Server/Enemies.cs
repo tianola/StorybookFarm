@@ -93,6 +93,11 @@ public sealed class EnemyBrain
     // When the beast started searching; the sweep has its own short budget so a late arrival at
     // the trail cannot leave it no time to look around.
     public long SearchStartedUnixMs { get; private set; }
+    // Where the sweep is centred. Usually the last known position, but a hunt the tether cuts
+    // short sweeps around the point where it was stopped instead: the prey was last seen ahead
+    // of the beast, not behind it.
+    public float SearchX { get; private set; }
+    public float SearchZ { get; private set; }
     public float LastKnownX { get; private set; }
     public float LastKnownZ { get; private set; }
     // True when the prey is in sight on this tick; a memory-driven chase follows LastKnown instead.
@@ -102,6 +107,11 @@ public sealed class EnemyBrain
     // The last bite, or the moment the hunt began: a beast never bites on the tick it notices you.
     public long LastBiteUnixMs { get; private set; }
     public long FleeStartedUnixMs { get; private set; }
+    // True from the moment the tether cuts a hunt short until the beast is back at its post. A
+    // tethered beast ignores prey, which is what makes the leash read as "this is my ground"
+    // instead of leaving the beast twitching at the edge of it while the player stands just
+    // outside and watches it flip between chasing and walking home.
+    public bool Tethered { get; private set; }
 
     public EnemyBrain(EnemyDef def)
     {
@@ -134,6 +144,9 @@ public sealed class EnemyBrain
         if (Phase != EnemyAi.Chasing || !string.Equals(Target, prey.Name, StringComparison.Ordinal))
             LastBiteUnixMs = now;
         Phase = EnemyAi.Chasing;
+        // A blow provokes a beast the tether had pulled off a hunt: it fights back on its own
+        // ground rather than walking home while being hit. The leash still bounds where it goes.
+        Tethered = false;
         Target = prey.Name;
         TargetSeenUnixMs = now;
         LastKnownX = PreyX = prey.X;
@@ -154,10 +167,24 @@ public sealed class EnemyBrain
     // "I am one step away from it"; the search has its own budget there too.
     public void Forget() => Visible = false;
 
-    public void BeginSearch(long nowUnixMs)
+    public void BeginSearch(long nowUnixMs) => BeginSearch(nowUnixMs, LastKnownX, LastKnownZ);
+
+    public void BeginSearch(long nowUnixMs, float centreX, float centreZ)
     {
         Phase = EnemyAi.Searching;
         SearchStartedUnixMs = nowUnixMs;
+        SearchX = centreX;
+        SearchZ = centreZ;
+    }
+
+    // The tether pulled it off the hunt. The prey was last seen ahead of it, so it quarters the
+    // ground where it was stopped, then walks home — and ignores prey until it gets there.
+    public void Leashed(long nowUnixMs)
+    {
+        BeginSearch(nowUnixMs, X, Z);
+        Target = string.Empty;
+        Visible = false;
+        Tethered = true;
     }
 
     // Run from the prey: the hunt is over, but the beast keeps the prey's position to run away from.
@@ -183,6 +210,7 @@ public sealed class EnemyBrain
         Phase = EnemyAi.Idle;
         Target = string.Empty;
         Visible = false;
+        Tethered = false;  // Back on its own ground: it hunts again from here.
         X = HomeX;
         Z = HomeZ;
     }
@@ -192,11 +220,13 @@ public sealed class EnemyBrain
         Phase = EnemyAi.Idle;
         Target = string.Empty;
         Visible = false;
+        Tethered = false;
         TargetSeenUnixMs = 0;
         SearchStartedUnixMs = 0;
         LastBiteUnixMs = 0;
         FleeStartedUnixMs = 0;
         LastKnownX = LastKnownZ = 0;
+        SearchX = SearchZ = 0;
         X = HomeX;
         Z = HomeZ;
     }
@@ -281,8 +311,9 @@ public sealed class EnemySimulation : IEnemyPositions
                 brain.Reset();
                 continue;
             }
-            // A fleeing beast is done with the fight until it has run its course.
-            if (brain.Phase == EnemyAi.Fleeing) continue;
+            // A fleeing beast is done with the fight until it has run its course, and a beast the
+            // tether pulled off a hunt is done with prey until it is back on its own ground.
+            if (brain.Phase == EnemyAi.Fleeing || brain.Tethered) continue;
             var prey = Perceive(brain, def, world, sessions);
             if (prey is null) { brain.Forget(); continue; }
             if (Wounded(world, def)) brain.Flee(prey, nowUnixMs);
@@ -394,11 +425,17 @@ public sealed class EnemySimulation : IEnemyPositions
     {
         if (brain.Phase == EnemyAi.Idle) return;
         // The leash breaks a hunt that has strayed too far — but it must not also block the walk
-        // home, or a beast that chased past its tether would be stranded there for good.
-        if (brain.Phase != EnemyAi.Returning &&
+        // home, or a beast that chased past its tether would be stranded there for good. The
+        // sweep is exempt too: its legs are clamped inside the tether below, so a search that
+        // began at the tether's edge walks inwards instead of being cancelled on the next tick.
+        if (brain.Phase is EnemyAi.Chasing or EnemyAi.Fleeing &&
             GameWorld.Distance(brain.X, brain.Z, brain.HomeX, brain.HomeZ) > EnemyAi.LeashRadius)
         {
-            brain.GiveUp();
+            // A hunt the tether cuts short does not simply turn around: the prey was last seen
+            // ahead of the beast, so it quarters the ground where it was stopped before walking
+            // home. A flight has no trail to read, so it just ends.
+            if (brain.Phase == EnemyAi.Chasing) brain.Leashed(nowUnixMs);
+            else brain.GiveUp();
             return;
         }
         switch (brain.Phase)
@@ -444,10 +481,10 @@ public sealed class EnemySimulation : IEnemyPositions
                 // up, and it let a player who broke line of sight simply wait the hunt out.
                 var leg = (int)(Math.Max(0, nowUnixMs - brain.SearchStartedUnixMs) / EnemyAi.SearchLegMs) % 4;
                 var angle = leg * (MathF.PI / 2f);
-                brain.StepToward(
-                    brain.LastKnownX + MathF.Cos(angle) * EnemyAi.SearchRadius,
-                    brain.LastKnownZ + MathF.Sin(angle) * EnemyAi.SearchRadius,
-                    EnemyAi.SearchSpeed, dt, EnemyAi.SearchPointRadius);
+                var (sweepX, sweepZ) = Tethered(brain,
+                    brain.SearchX + MathF.Cos(angle) * EnemyAi.SearchRadius,
+                    brain.SearchZ + MathF.Sin(angle) * EnemyAi.SearchRadius);
+                brain.StepToward(sweepX, sweepZ, EnemyAi.SearchSpeed, dt, EnemyAi.SearchPointRadius);
                 break;
             default: // returning
                 brain.StepToward(brain.HomeX, brain.HomeZ, EnemyAi.ReturnSpeed, dt, EnemyAi.HomeRadius);
@@ -455,6 +492,20 @@ public sealed class EnemySimulation : IEnemyPositions
                     brain.Rest();
                 break;
         }
+    }
+
+    // Pulls a goal back onto the tether: the same point if it is already inside the leash,
+    // otherwise the point on the line from the beast's post at exactly the leash radius. The
+    // sweep uses it so quartering the ground at the tether's edge cannot walk the beast further
+    // out, which would make the leash cancel the very search it just started.
+    private static (float X, float Z) Tethered(EnemyBrain brain, float goalX, float goalZ)
+    {
+        var dx = goalX - brain.HomeX;
+        var dz = goalZ - brain.HomeZ;
+        var distance = MathF.Sqrt(dx * dx + dz * dz);
+        if (distance <= EnemyAi.LeashRadius || distance < .001f) return (goalX, goalZ);
+        var scale = EnemyAi.LeashRadius / distance;
+        return (brain.HomeX + dx * scale, brain.HomeZ + dz * scale);
     }
 
     private static bool Alive(FarmData world, EnemyDef def, long nowUnixMs)

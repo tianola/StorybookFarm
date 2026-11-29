@@ -142,6 +142,72 @@ public sealed class EnemyAiTests
         Assert.True(returned, "the search must end and the beast walk home.");
     }
 
+    // The tether used to end a hunt flat: the beast turned on the spot and walked home, and
+    // because the prey was still in plain sight the very next tick started the chase again. From
+    // the outside that read as a wolf twitching at an invisible wall. Now the tether makes it
+    // quarter the ground where it was stopped and then leave that prey alone until it is home.
+    [Fact]
+    public void A_hunt_the_tether_stops_sweeps_the_ground_and_then_leaves_the_prey_alone()
+    {
+        var w = new TestWorld();
+        var hunter = w.Player("Ada").token;
+        var watcher = w.Player("Watch").token;
+        ApproachFromBehind(w, hunter, watcher);
+        w.Walk(hunter, -38, 24, watcher);
+        Assert.Equal("chasing", Beast(w, watcher, 0).state);
+
+        // Lead it east, off its own ground, in short hops so it keeps the prey in sight.
+        EnemySnapshot wolf = Beast(w, watcher, 0);
+        for (var x = -36f; x <= -14f && wolf.state == "chasing"; x += 2f)
+        {
+            w.Walk(hunter, x, 24, watcher);
+            w.Advance(.5, hunter, watcher);
+            wolf = Beast(w, watcher, 0);
+        }
+
+        Assert.Equal("searching", wolf.state);
+        var stopped = (wolf.x, wolf.z);
+        var tether = GameWorld.Distance(wolf.x, wolf.z, -45, 22);
+        Assert.True(tether >= EnemyAi.LeashRadius - 3,
+            $"the hunt should have run to the tether, but the wolf is only {tether:F1} m from its post.");
+        var me = w.Me(hunter);
+        Assert.True(Gap(wolf, me) < EnemyAi.PerceptionRadius,
+            $"the prey is {Gap(wolf, me):F1} m away, so the wolf is giving up on prey it can see.");
+
+        // The prey stands still in plain sight. The sweep must run its course inside the tether
+        // and end in the walk home, never in another chase.
+        var swept = new List<(float X, float Z)>();
+        var returned = false;
+        for (var tick = 0; tick < 40; tick++)
+        {
+            w.Advance(.25, hunter, watcher);
+            wolf = Beast(w, watcher, 0);
+            Assert.NotEqual("chasing", wolf.state);
+            if (wolf.state == "searching") swept.Add((wolf.x, wolf.z));
+            if (wolf.state == "returning") { returned = true; break; }
+        }
+        Assert.True(returned, "the tethered sweep must end in the walk home.");
+        Assert.All(swept, point =>
+        {
+            var leash = GameWorld.Distance(point.X, point.Z, -45, 22);
+            Assert.True(leash <= EnemyAi.LeashRadius + EnemyAi.SearchPointRadius + .5,
+                $"the sweep walked {leash:F1} m from the post, past the {EnemyAi.LeashRadius} m tether.");
+            var drift = GameWorld.Distance(point.X, point.Z, stopped.x, stopped.z);
+            Assert.True(drift <= 2 * EnemyAi.SearchRadius + 1,
+                $"the sweep wandered {drift:F1} m from where the tether stopped the hunt.");
+        });
+
+        // And it reaches its post with the prey still standing there, instead of being pulled
+        // back out on the first tick it is inside its own radius again.
+        for (var tick = 0; tick < 120 && wolf.state != "idle"; tick++)
+        {
+            w.Advance(.25, hunter, watcher);
+            wolf = Beast(w, watcher, 0);
+        }
+        Assert.Equal("idle", wolf.state);
+        Assert.Equal(string.Empty, wolf.target);
+    }
+
     [Fact]
     public void A_struck_wolf_wakes_its_pack_even_outside_their_own_sight()
     {
