@@ -98,7 +98,10 @@ public sealed class PersistenceTests
         Assert.DoesNotContain(oldToken, json);
         Assert.DoesNotContain("player", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("token", json, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Iris", json);
+        // The name may appear only as a progression record (the newcomer guide saves what Iris
+        // learned by planting); nothing about her session is written.
+        Assert.All(JsonNode.Parse(json)!.AsObject().Where(pair => pair.Key != "profiles"),
+            pair => Assert.DoesNotContain("Iris", pair.Value?.ToJsonString() ?? ""));
         Assert.False(File.Exists(temp.SavePath + ".tmp"));
         clock.Advance(120);
         using var reload = new FileFarmStore(temp.SavePath);

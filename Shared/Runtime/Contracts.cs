@@ -300,6 +300,15 @@ namespace StorybookFarm.Protocol
         public string hurtBy;
         public int hurtAmount;
         public long downedAtUnixMs;
+        // Additive: the newcomer guide. guideStep is empty once every step is met; guideText is
+        // then the farewell line. hasGuideTarget says whether guideX/guideZ point somewhere.
+        public string guideStep;
+        public string guideText;
+        public int guideIndex;
+        public int guideCount;
+        public bool hasGuideTarget;
+        public float guideX;
+        public float guideZ;
     }
 
     [Serializable]

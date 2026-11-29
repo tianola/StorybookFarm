@@ -40,6 +40,9 @@ public sealed record ProfileData
     // SHA-256 of the install's claim secret. Empty on a legacy profile, which the first join that
     // presents a secret adopts; a claimless client only ever reaches an unclaimed name.
     public string ClaimHash { get; init; } = string.Empty;
+    // The newcomer guide steps this player has met (Guide.Steps ids). Null on a profile saved
+    // before the guide existed; Guide.Done decides what that means.
+    public List<string>? Guide { get; init; }
 
     public ProfileData Copy() => this with
     {
@@ -48,13 +51,15 @@ public sealed record ProfileData
         Quality = new Dictionary<string, float>(Quality, StringComparer.Ordinal),
         Quests = (Quests ?? new Dictionary<string, QuestProgress>(StringComparer.Ordinal))
             .ToDictionary(pair => pair.Key, pair => (pair.Value ?? new QuestProgress()).Copy(),
-                StringComparer.Ordinal)
+                StringComparer.Ordinal),
+        Guide = Guide is null ? null : new List<string>(Guide)
     };
 
     public static ProfileData Create(string name, long now) => new()
     {
         Name = name,
         SurvivalAtUnixMs = now,
+        Guide = new List<string>(),
         Items = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             ["fiber"] = 2,

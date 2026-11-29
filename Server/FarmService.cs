@@ -228,6 +228,16 @@ public sealed class FarmService
                 }
                 if (outcome.Ok)
                 {
+                    candidate = Guide.Advance(candidate, session.Name, request.action, now, out var met);
+                    if (met is not null)
+                    {
+                        var next = Guide.Current(candidate.Profiles[session.Name]);
+                        outcome = outcome with
+                        {
+                            Message = outcome.Message.TrimEnd() + " (+" + Guide.StepXp + " XP) " +
+                                      (next is null ? Guide.Finished : "Next: " + next.Text)
+                        };
+                    }
                     store.Save(candidate);
                     state = candidate;
                     published = true;
@@ -655,7 +665,7 @@ public sealed class FarmService
         foreach (var session in sessions.Values)
         {
             var profile = ProfileRules.Survival(ProfileOf(session.Name), now, time.Season, time.Night);
-            players.Add(PlayerView(session, profile, now));
+            players.Add(PlayerView(session, profile, now, state, time));
             if (profile.Vehicle is not null)
             {
                 var def = GameWorld.Vehicle(profile.Vehicle);
@@ -827,8 +837,11 @@ public sealed class FarmService
         items = Slots(data.Items, null)
     };
 
-    private static PlayerSnapshot PlayerView(PlayerSession session, ProfileData profile, long now)
+    private static PlayerSnapshot PlayerView(PlayerSession session, ProfileData profile, long now,
+        FarmData world, WorldTime time)
     {
+        var step = Guide.Current(profile);
+        var guideTarget = step is null ? null : Guide.Target(step, world, time);
         var slots = Slots(profile.Items, profile.Quality);
         var skills = profile.Skills
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)
@@ -878,7 +891,14 @@ public sealed class FarmService
             pingZ = PingRules.Visible(session.PingAtUnixMs, now) ? session.PingZ : 0f,
             pingAtUnixMs = PingRules.Visible(session.PingAtUnixMs, now) ? session.PingAtUnixMs : 0,
             hurtAtUnixMs = session.HurtAtUnixMs, hurtBy = session.HurtBy, hurtAmount = session.HurtAmount,
-            downedAtUnixMs = session.DownedAtUnixMs
+            downedAtUnixMs = session.DownedAtUnixMs,
+            guideStep = step?.Id ?? string.Empty,
+            guideText = step?.Text ?? Guide.Finished,
+            guideIndex = step is null ? Guide.Steps.Length : Array.IndexOf(Guide.Steps, step),
+            guideCount = Guide.Steps.Length,
+            hasGuideTarget = guideTarget.HasValue,
+            guideX = guideTarget?.X ?? 0f,
+            guideZ = guideTarget?.Z ?? 0f
         };
     }
 }
