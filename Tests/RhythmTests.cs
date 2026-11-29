@@ -180,6 +180,48 @@ public sealed class RhythmTests
     }
 
     [Fact]
+    public void SleepersStayInBedPastMidnight()
+    {
+        // The night block runs 21..31; before the wrap fix hours 0-7 matched nothing and Mira
+        // was back at her hedgerow post in the dark.
+        var small = new RoomWorld(hour: 2.0);
+        var mira = small.Npc("mira");
+        Assert.Equal("asleep", mira.posture);
+        Assert.Equal(-6.6f, mira.x);
+        Assert.Equal(5.6f, mira.z);
+    }
+
+    [Fact]
+    public void VillagersWalkToTheirNextPost()
+    {
+        // Just after seven Mira is on the road from the cottage to the hedgerows.
+        var commute = new RoomWorld(hour: 7.05);
+        var walking = commute.Npc("mira");
+        Assert.Equal(Rhythm.Walking, walking.posture);
+        Assert.InRange(walking.x, -10f, -6.6f);
+        Assert.InRange(walking.z, 5.6f, 29f);
+        Assert.NotEqual(-10f, walking.x);
+
+        // Half an hour later she has arrived and is at work.
+        var later = new RoomWorld(hour: 7.5);
+        var working = later.Npc("mira");
+        Assert.Equal("working", working.posture);
+        Assert.Equal(-10f, working.x);
+        Assert.Equal(29f, working.z);
+    }
+
+    [Fact]
+    public void WalkingVillagersMoveBetweenSnapshots()
+    {
+        var commute = new RoomWorld(hour: 7.02);
+        var first = commute.Npc("mira");
+        commute.Clock.Advance(2.0);
+        var second = commute.Npc("mira");
+        Assert.Equal(Rhythm.Walking, second.posture);
+        Assert.True(second.z > first.z, "Mira should be further along the road two seconds later.");
+    }
+
+    [Fact]
     public void SnapshotStagesEveryVillager()
     {
         var world = new RoomWorld(hour: 15.0);

@@ -96,14 +96,39 @@ public static class Rhythm
         },
     };
 
+    // Villagers walk between posts instead of appearing at the next one. A game hour is a real
+    // minute, so at this pace the longest commute (the cottage to the well, ~27 m) takes about
+    // twenty real seconds and is over well inside the first game hour of the shift.
+    public const float WalkSpeed = 1.3f;
+    public const string Walking = "walking";
+    private static readonly double RealSecondsPerGameHour = WorldClock.DaySeconds / 24.0;
+
     public static Post Stage(NpcDef npc, WorldTime time)
     {
         var hour = Mod2(time.Hour);
         if (Schedules.TryGetValue(npc.Id, out var blocks))
         {
-            foreach (var block in blocks)
-                if (hour >= block.From && hour < block.To)
-                    return new Post(block.X, block.Z, block.Posture, block.Activity);
+            var index = ActiveBlock(blocks, hour);
+            if (index >= 0)
+            {
+                var block = blocks[index];
+                var previous = ActiveBlock(blocks, Mod2(block.From - .001f));
+                if (previous >= 0 && previous != index)
+                {
+                    var from = blocks[previous];
+                    var dx = block.X - from.X;
+                    var dz = block.Z - from.Z;
+                    var distance = MathF.Sqrt(dx * dx + dz * dz);
+                    var travelHours = distance / WalkSpeed / RealSecondsPerGameHour;
+                    var elapsed = Mod2(hour - block.From);
+                    if (distance > .5f && elapsed < travelHours)
+                    {
+                        var t = (float)(elapsed / travelHours);
+                        return new Post(from.X + dx * t, from.Z + dz * t, Walking, "On the way: " + block.Activity);
+                    }
+                }
+                return new Post(block.X, block.Z, block.Posture, block.Activity);
+            }
         }
         // Authored schedule misses and villagers without one: indoor staff keep the room's
         // clock (awake at their post while the doors are open, asleep once it shuts), outdoor
@@ -118,6 +143,29 @@ public static class Rhythm
         return time.Night
             ? new Post(npc.X, npc.Z, "asleep", "Asleep at their post")
             : new Post(npc.X, npc.Z, "working", "Minding " + npc.Place);
+    }
+
+    // A block whose To spills past 24 also covers the early hours of the next day: 21..31 is
+    // 21:00 to 07:00. Before this, those hours fell through to the fallback and every sleeper
+    // jumped back to their daytime post at midnight.
+    private static int ActiveBlock(Shift[] blocks, float hour)
+    {
+        for (var i = 0; i < blocks.Length; i++)
+        {
+            var block = blocks[i];
+            if ((hour >= block.From && hour < block.To) || (hour + 24f >= block.From && hour + 24f < block.To))
+                return i;
+        }
+        return -1;
+    }
+
+    // True while any villager is between posts; the snapshot cache then refreshes every quarter
+    // game-minute instead of once an hour, so the walk is visible.
+    public static bool AnyoneWalking(WorldTime time)
+    {
+        foreach (var npc in NpcCatalog.All)
+            if (Stage(npc, time).Posture == Walking) return true;
+        return false;
     }
 
     private static float Mod2(float hour)

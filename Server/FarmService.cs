@@ -713,8 +713,13 @@ public sealed class FarmService
     // so a 10 Hz poll reuses the same arrays instead of rebuilding thousands of strings.
     private StaticView StaticParts(WorldTime time)
     {
+        // Hourly while everyone stands at a post; every quarter game-minute (a quarter real
+        // second) while a villager is walking, so the walk reaches the client.
+        var bucket = Rhythm.AnyoneWalking(time)
+            ? "w" + Math.Floor(time.Hour * 240).ToString(CultureInfo.InvariantCulture)
+            : ((int)Math.Floor(time.Hour)).ToString(CultureInfo.InvariantCulture);
         var key = string.Create(CultureInfo.InvariantCulture,
-            $"{contentHash}|{time.Day}|{(int)Math.Floor(time.Hour)}|{time.Night}");
+            $"{contentHash}|{time.Day}|{bucket}|{time.Night}");
         if (staticView is not null && staticKey == key) return staticView;
         var npcs = NpcCatalog.All.Select(npc =>
         {
