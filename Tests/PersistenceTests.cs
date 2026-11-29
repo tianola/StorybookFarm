@@ -185,6 +185,34 @@ public sealed class PersistenceTests
         Assert.All(loaded.Nodes.Where(node => node.Id >= 28), node => Assert.Equal(0, node.ReadyAtUnixMs));
     }
 
+    // The wildlife array had the length check the nodes and beasts had lost: a save written
+    // before an animal was authored was refused outright, which is the same release-day crash
+    // one layer down. Wildlife arrives with content too, and `Normalize` fills it in by id.
+    [Fact]
+    public void A_save_written_before_new_animals_opens_and_gains_them()
+    {
+        using var temp = new TempSave();
+        var before = new FarmData
+        {
+            Coins = 77,
+            // As if only the first few animals had been authored when this farm was saved, with
+            // one of them already visited and still on its gift timer.
+            Wildlife = new FarmData().Wildlife[..3]
+        };
+        before.Wildlife[1] = before.Wildlife[1] with { ReadyAtUnixMs = 1_800_000_002_000 };
+        File.WriteAllText(temp.SavePath, JsonSerializer.Serialize(before,
+            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+
+        using var store = new FileFarmStore(temp.SavePath);
+        var loaded = store.Load()!.Normalize(1_800_000_000_000);
+        Assert.Equal(WildlifeCatalog.All.Length, loaded.Wildlife.Length);
+        Assert.Equal(77, loaded.Coins);
+        Assert.Equal(1_800_000_002_000,
+            loaded.Wildlife.Single(animal => animal.Id == before.Wildlife[1].Id).ReadyAtUnixMs);
+        // The animals that did not exist yet arrive with something to give.
+        Assert.All(loaded.Wildlife.Where(animal => animal.Id >= 3), animal => Assert.Equal(0, animal.ReadyAtUnixMs));
+    }
+
     [Theory]
     [InlineData("version")]
     [InlineData("negativeCoins")]

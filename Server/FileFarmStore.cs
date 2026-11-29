@@ -179,7 +179,10 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
         }
         if (data.Version >= 6)
         {
-            if (data.Wildlife is null || data.Wildlife.Length != WildlifeCatalog.All.Length ||
+            // Length is deliberately not checked against the catalogue, for the same reason the
+            // node and enemy arrays are not: new animals arrive with content, and `Normalize`
+            // fills them in by id. A save written before the hens existed must still load.
+            if (data.Wildlife is null ||
                 data.Wildlife.Any(animal => animal is null || WildlifeCatalog.Find(animal.Id) is null ||
                     animal.ReadyAtUnixMs < 0))
                 throw new InvalidDataException("Farm save has unknown or invalid wildlife.");
