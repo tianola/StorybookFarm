@@ -41,9 +41,25 @@ namespace StorybookFarm.Client
             var collider = go.GetComponent<Collider>();
             if (collider != null) Object.Destroy(collider);
             var renderer = go.GetComponent<Renderer>();
-            // A per-marker instance: the tint is the only difference between two players' pings.
-            material = renderer.material;
-            material.color = color;
+            // A primitive arrives wearing Unity's built-in default material, which has no URP
+            // shader behind it: in a built player every ping came out as a magenta beam standing
+            // in the farm. The marker builds its own unlit material instead, and unlit is right
+            // anyway - a waypoint that the evening sun could dim would stop being a waypoint.
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            material = shader != null ? new Material(shader) : renderer.material;
+            material.name = "Ping " + name;
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.EnableKeyword("_ALPHABLEND_ON");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
             return go.transform;
         }
 

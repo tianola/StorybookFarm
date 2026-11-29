@@ -54,11 +54,11 @@ namespace StorybookFarm.Client
         private void Ground()
         {
             s.Box("Storybook meadow", new Vector3(0, -.32f, 1), new Vector3(32, .6f, 31), p.Grass, combine: true);
-            s.Box("Arrival path", new Vector3(0, .015f, -5.5f), new Vector3(2, .06f, 11), p.Path, combine: true);
-            s.Box("Bed walkway", new Vector3(0, .025f, 1.5f), new Vector3(8.5f, .06f, 1), p.Path, combine: true);
-            s.Box("Market path", new Vector3(3.2f, .018f, -3), new Vector3(7.5f, .05f, 1.5f), p.Path, combine: true);
-            s.Box("Cottage path", new Vector3(-6, .02f, 1.9f), new Vector3(1.4f, .06f, 4), p.Path, combine: true);
-            s.Box("Cottage turning", new Vector3(-4.8f, .021f, -.2f), new Vector3(3, .06f, 1.3f), p.Path, combine: true);
+            s.Slab("Arrival path", new Vector3(0, .015f, -5.5f), new Vector3(2, .06f, 11), p.Path, combine: true);
+            s.Slab("Bed walkway", new Vector3(0, .025f, 1.5f), new Vector3(8.5f, .06f, 1), p.Path, combine: true);
+            s.Slab("Market path", new Vector3(3.2f, .018f, -3), new Vector3(7.5f, .05f, 1.5f), p.Path, combine: true);
+            s.Slab("Cottage path", new Vector3(-6, .02f, 1.9f), new Vector3(1.4f, .06f, 4), p.Path, combine: true);
+            s.Slab("Cottage turning", new Vector3(-4.8f, .021f, -.2f), new Vector3(3, .06f, 1.3f), p.Path, combine: true);
             Block(-1.4f, -11.4f, 2.8f, 11.6f);
             Block(-4.6f, .8f, 9.2f, 1.6f);
             Block(-.8f, -4.0f, 8.4f, 2.4f);
@@ -110,12 +110,14 @@ namespace StorybookFarm.Client
             // Dressing the doorway: a lantern on its post, pots on the step and a hedge along the
             // front wall, so the cottage sits in a garden instead of on bare grass.
             models.Spawn("Town/lantern", props, o + new Vector3(2.35f, 0, -2.3f), -25f, 2.1f);
-            models.Spawn("Nature/pot_large", props, o + new Vector3(-1.95f, 0, -2.25f), 20f, .55f);
+            models.Fit("Nature/pot_large", props, o + new Vector3(-1.95f, 0, -2.25f), 20f,
+                new Vector3(.65f, .55f, .65f));
             models.Spawn("Nature/pot_small", props, o + new Vector3(1.55f, 0, -2.35f), -40f, .38f);
             models.Spawn("Nature/flower_redA", props, o + new Vector3(-1.95f, .5f, -2.25f), 0f, .38f);
             models.Spawn("Nature/flower_yellowA", props, o + new Vector3(1.55f, .34f, -2.35f), 60f, .3f);
             for (int i = 0; i < 3; i++)
-                models.Spawn("Town/hedge", props, o + new Vector3(-2.4f + i * 2.4f, 0, 2.35f), 0f, .85f);
+                models.Fit("Town/hedge", props, o + new Vector3(-2.4f + i * 2.4f, 0, 2.35f), 0f,
+                    new Vector3(2.3f, .9f, .9f));
             // Ivy climbing the front corner.
             for (int i = 0; i < 9; i++)
                 s.Diamond("Ivy leaf", o + new Vector3(-1.75f + Mathf.Sin(i * 1.7f) * .18f, .7f + i * .26f, -1.68f),
@@ -151,7 +153,8 @@ namespace StorybookFarm.Client
             // Tools left where they are used: by the beds, not in a shed the player never opens.
             models.Spawn("Survival/tool-hoe", props, new Vector3(-4.1f, 0, 2.1f), 18f, 1.25f);
             models.Spawn("Survival/bucket", props, new Vector3(-4.6f, 0, 6.65f), -12f, .45f);
-            models.Spawn("Survival/resource-wood", props, new Vector3(-10.2f, 0, 1.1f), 8f, .5f);
+            models.Fit("Survival/resource-wood", props, new Vector3(-10.2f, 0, 1.1f), 8f,
+                new Vector3(.9f, .5f, .9f));
             // Hanging herbs beside the door.
             for (int i = 0; i < 5; i++)
                 s.Diamond("Hanging herb", new Vector3(-5.75f, 1.95f - i * .09f, -1.95f) + new Vector3((i % 2) * .07f, 0, 0),
@@ -343,7 +346,8 @@ namespace StorybookFarm.Client
                 : pick == 2 ? "Nature/tree_detailed" : pick == 3 ? "Nature/tree_fat" : "Nature/tree_small";
             if (models.Spawn(model, props, o, (o.x * 23f + o.z * 11f) % 360f, 5.4f * scale) != null)
             {
-                models.Spawn("Nature/grass_large", props, o + new Vector3(.95f * scale, 0, .6f * scale), o.x * 31f, .5f);
+                models.Fit("Nature/grass_large", props, o + new Vector3(.95f * scale, 0, .6f * scale), o.x * 31f,
+                    new Vector3(.8f, .55f, .8f));
                 for (int i = 0; i < 4; i++)
                 {
                     float fall = i * 1.9f;
@@ -390,7 +394,8 @@ namespace StorybookFarm.Client
         {
             var leafy = Mathf.Abs(Mathf.RoundToInt(o.x * 5f + o.z * 3f)) % 2 == 0
                 ? "Nature/plant_bushDetailed" : "Nature/plant_bushLarge";
-            if (models.Spawn(leafy, props, o, (o.x * 17f + o.z * 29f) % 360f, 1.25f * scale) != null) return;
+            if (models.Fit(leafy, props, o, (o.x * 17f + o.z * 29f) % 360f,
+                    new Vector3(1.8f, 1.3f, 1.8f) * scale) != null) return;
             s.Ball("Bush body", o + Vector3.up * .36f * scale, new Vector3(1.35f, .92f, 1.25f) * scale, p.LeafDeep, combine: true);
             s.Ball("Bush crown", o + new Vector3(.3f, .62f, -.18f) * scale, new Vector3(.95f, .72f, .88f) * scale, p.Leaf, combine: true);
             s.Ball("Bush top", o + new Vector3(-.28f, .78f, .16f) * scale, new Vector3(.8f, .66f, .76f) * scale, p.LeafLight, combine: true);
@@ -406,7 +411,8 @@ namespace StorybookFarm.Client
         {
             var stone = Mathf.Abs(Mathf.RoundToInt(o.x * 7f + o.z * 5f)) % 3;
             var model = stone == 0 ? "Nature/rock_largeB" : stone == 1 ? "Nature/stone_largeA" : "Nature/rock_largeC";
-            if (models.Spawn(model, props, o, (o.x * 13f + o.z * 41f) % 360f, 1.1f * scale) != null)
+            if (models.Fit(model, props, o, (o.x * 13f + o.z * 41f) % 360f,
+                    new Vector3(2.2f, 1.2f, 2.2f) * scale) != null)
             {
                 // The moss cap is the valley's own touch: the kit stone is bare, and a mossy
                 // shoulder is what ties it to the painted meadow around it.

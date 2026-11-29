@@ -17,6 +17,11 @@ namespace StorybookFarm.EditorBuild
         // Runs before our own pass so a kit model never picks up a stray default.
         public override int GetPostprocessOrder() => -100;
 
+        // Unity caches an imported asset against this version, so editing the rules below does
+        // nothing to the models already in the project until this number moves. Bump it whenever
+        // a setting here changes, or half the kit keeps the settings it was first imported with.
+        public override uint GetVersion() => 2;
+
         private void OnPreprocessModel()
         {
             if (!assetPath.StartsWith(Root)) return;

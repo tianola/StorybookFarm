@@ -24,14 +24,19 @@ namespace StorybookFarm.Client
 
                         // Tints are deliberately under 1: the painted tiles already carry the hue, and the
             // ACES grade plus a 1.35 sun clips anything brighter into neon plastic.
-            Grass = Painted(shader, SurfaceKind.Meadow, "Storybook meadow", new Color(.98f, 1.02f, .86f), 7f);
-            GrassLight = Painted(shader, SurfaceKind.Meadow, "Sunlit meadow", new Color(1.05f, 1.05f, .90f), 6f);
+            // The meadow is deliberately duller and warmer than the foliage above it. Kit canopies
+            // carry their own green, and when the ground matched them a forest read as one flat
+            // sheet of lime with tree shapes cut out of it.
+            Grass = Painted(shader, SurfaceKind.Meadow, "Storybook meadow", new Color(.66f, .74f, .45f), 7f);
+            GrassLight = Painted(shader, SurfaceKind.Meadow, "Sunlit meadow", new Color(.76f, .81f, .50f), 6f);
             Leaf = Painted(shader, SurfaceKind.Foliage, "Leaf mid", new Color(.94f, .98f, .88f), 1.1f);
             LeafDeep = Painted(shader, SurfaceKind.Foliage, "Leaf shade", new Color(.68f, .75f, .60f), 1f);
             LeafLight = Painted(shader, SurfaceKind.Foliage, "Leaf sunlit", new Color(.96f, 1.0f, .84f), 1.2f);
             LightLeaf = LeafLight;
             Moss = Painted(shader, SurfaceKind.Foliage, "Moss", new Color(.42f, .50f, .30f), 2.4f);
-            Bark = Painted(shader, SurfaceKind.Stone, "Bark", new Color(.54f, .39f, .27f), 2f);
+            // Light enough to stay brown in shade: at the old value every kit trunk went to
+            // near-black against the canopy and the wood lost its verticals.
+            Bark = Painted(shader, SurfaceKind.Stone, "Bark", new Color(.72f, .54f, .38f), 2f);
             Soil = Painted(shader, SurfaceKind.Soil, "Tilled earth", Color.white, 1.4f);
             Path = Painted(shader, SurfaceKind.Path, "Cream stone path", new Color(.96f, .93f, .86f), 3f);
             Rock = Painted(shader, SurfaceKind.Stone, "Warm stone", Color.white, 1f);
@@ -135,7 +140,7 @@ namespace StorybookFarm.Client
             // meshes keep the canopy cost flat no matter how many trees a chunk streams in.
             facets = new[] { FacetedBall(17, .11f), FacetedBall(41, .15f), FacetedBall(73, .21f) };
             foreach (var facet in facets) ownedMeshes.Add(facet);
-            foreach (var type in new[] { PrimitiveType.Sphere, PrimitiveType.Cylinder, PrimitiveType.Capsule })
+            foreach (var type in new[] { PrimitiveType.Sphere, PrimitiveType.Cylinder, PrimitiveType.Capsule, PrimitiveType.Cube })
             {
                 var source = GameObject.CreatePrimitive(type);
                 source.SetActive(false);
@@ -157,6 +162,11 @@ namespace StorybookFarm.Client
         // keeps a dense homestead inside the triangle budget.
         public Transform Diamond(string name, Vector3 position, Vector3 size, Material material, Transform parent = null, bool combine = false) =>
             MeshObject(name, diamond, position, size, Quaternion.identity, material, parent, combine);
+        // Paving, not a prop: the rounded box softens its corners by a fraction of its own size,
+        // so a four-metre-wide road came out as a pillow with half-metre shoulders floating over
+        // the grass. Ground that the player walks on gets crisp edges.
+        public Transform Slab(string name, Vector3 position, Vector3 size, Material material, Transform parent = null, bool combine = false) =>
+            MeshObject(name, primitives[PrimitiveType.Cube], position, size, Quaternion.identity, material, parent, combine);
         public Transform Cone(string name, Vector3 position, Vector3 size, Material material, Transform parent = null, bool combine = false) =>
             MeshObject(name, cone, position, size, Quaternion.identity, material, parent, combine);
         // Faceted crystal shard: a six-sided prism with a cut shoulder and a pointed tip. Flat

@@ -36,8 +36,15 @@ namespace StorybookFarm.Client
             glyphFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
 
-        public Halo Halo(Transform parent, Color color, float radius) =>
-            new Halo(parent, ring, haloMaterial, color, radius, owned);
+        // Each halo gets its own material. A shared one plus a per-renderer property block is the
+        // cheaper build, but the SRP Batcher does not honour per-instance overrides of a material
+        // property, so every halo in the valley would have come out the same colour.
+        public Halo Halo(Transform parent, Color color, float radius)
+        {
+            var material = new Material(haloMaterial) { name = "Marker halo" };
+            owned.Add(material);
+            return new Halo(parent, ring, material, color, radius);
+        }
 
         public Glyph Glyph(Transform parent, string text, Color color, float height) =>
             new Glyph(parent, glyphFont, text, color, height);
@@ -91,13 +98,11 @@ namespace StorybookFarm.Client
     public sealed class Halo
     {
         private readonly Transform at;
-        private readonly MaterialPropertyBlock tint = new MaterialPropertyBlock();
-        private readonly Renderer renderer;
+        private readonly Material material;
         private readonly float radius;
         private Color color;
 
-        internal Halo(Transform parent, Mesh mesh, Material material, Color color, float radius,
-            List<Object> owned)
+        internal Halo(Transform parent, Mesh mesh, Material material, Color color, float radius)
         {
             var go = new GameObject("Halo", typeof(MeshFilter), typeof(MeshRenderer));
             at = go.transform;
@@ -105,10 +110,11 @@ namespace StorybookFarm.Client
             at.localPosition = new Vector3(0f, .035f, 0f); // just clear of the ground mesh
             at.localScale = Vector3.one * radius;
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
+            var meshRenderer = go.GetComponent<MeshRenderer>();
+            meshRenderer.sharedMaterial = material;
+            meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            meshRenderer.receiveShadows = false;
+            this.material = material;
             this.radius = radius;
             SetColor(color);
         }
@@ -139,11 +145,8 @@ namespace StorybookFarm.Client
             Push(.72f + Mathf.Sin(time * 1.7f + phase) * .28f);
         }
 
-        private void Push(float strength)
-        {
-            tint.SetColor("_BaseColor", new Color(color.r, color.g, color.b, color.a * strength));
-            renderer.SetPropertyBlock(tint);
-        }
+        private void Push(float strength) =>
+            material.SetColor("_BaseColor", new Color(color.r, color.g, color.b, color.a * strength));
 
         public void Dispose()
         {

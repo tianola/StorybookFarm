@@ -557,11 +557,11 @@ namespace StorybookFarm.Client
             // flat stage. Scatter is seeded so the same world reappears on every run.
             s.Cylinder("Village green", center + new Vector3(0, .02f, 0), new Vector3(30, .07f, 30), p.Grass);
             // A wide cream-stone road through the square, plus a side lane to the west gate.
-            s.Box("Village main road", center + new Vector3(0, .04f, -15f), new Vector3(4, .06f, 30), p.Path);
-            s.Box("Village side road", center + new Vector3(-12f, .04f, 0), new Vector3(18, .06f, 3), p.Path);
+            s.Slab("Village main road", center + new Vector3(0, .04f, -15f), new Vector3(4, .06f, 30), p.Path);
+            s.Slab("Village side road", center + new Vector3(-12f, .04f, 0), new Vector3(18, .06f, 3), p.Path);
             // Stone kerbing along the main road so it reads as paved rather than painted dirt.
-            s.Box("Road kerb N", center + new Vector3(0, .07f, -29f), new Vector3(4, .05f, .4f), p.Rock);
-            s.Box("Road kerb S", center + new Vector3(0, .07f, 15f), new Vector3(4, .05f, .4f), p.Rock);
+            s.Slab("Road kerb N", center + new Vector3(0, .07f, -29f), new Vector3(4, .05f, .4f), p.Rock);
+            s.Slab("Road kerb S", center + new Vector3(0, .07f, 15f), new Vector3(4, .05f, .4f), p.Rock);
 
             // Three cottages around the square, dressed to the homestead standard: stone
             // foundation, gable braces, shutters, flower boxes, chimney with cap, ivy on the
@@ -624,8 +624,8 @@ namespace StorybookFarm.Client
         {
             for (int stall = 0; stall < 2; stall++)
             {
-                var o = center + new Vector3(-5.4f + stall * 10.8f, 0, -9.4f);
-                if (models.Spawn(stall == 0 ? "Town/stall-red" : "Town/stall-green", s.Parent, o, 180f, 3.3f) != null)
+                var o = center + new Vector3(-5.4f + stall * 10.8f, 0, -12.2f);
+                if (models.Spawn(stall == 0 ? "Town/stall-red" : "Town/stall-green", s.Parent, o, 180f, 2.5f) != null)
                 {
                     models.Spawn("Town/stall-stool", s.Parent, o + new Vector3(1.6f, 0, -1.1f), 24f, .7f);
                     // Goods on the board, so the stall is a shop and not a frame.
@@ -633,7 +633,7 @@ namespace StorybookFarm.Client
                         ? new[] { "Food/apple", "Food/pear", "Food/grapes", "Food/bread" }
                         : new[] { "Food/cabbage", "Food/carrot", "Food/leek", "Food/paprika" };
                     for (int i = 0; i < goods.Length; i++)
-                        models.Spawn(goods[i], s.Parent, o + new Vector3(-.7f + i * .46f, 1.05f, -.1f), i * 43f, .24f);
+                        models.Spawn(goods[i], s.Parent, o + new Vector3(-.55f + i * .36f, .78f, -.1f), i * 43f, .22f);
                     continue;
                 }
                 s.Box("Stall counter", o + new Vector3(0, .55f, 0), new Vector3(2.2f, .9f, .8f), p.Wood);
@@ -670,8 +670,8 @@ namespace StorybookFarm.Client
                     };
                     var size = new Vector3(4.2f, 1.1f, 1.15f);
                     if (side > 1) size = new Vector3(1.15f, 1.1f, 4.2f);
-                    if (models.Spawn("Town/hedge-large", s.Parent, at + Vector3.down * .55f,
-                            side > 1 ? 90f : 0f, 1.3f) != null)
+                    if (models.Fit("Town/hedge-large", s.Parent, at + Vector3.down * .55f,
+                            side > 1 ? 90f : 0f, new Vector3(4.2f, 1.3f, 1.3f)) != null)
                         continue;
                     s.Box("Clipped hedge", at, size, p.LeafDeep);
                     s.Box("Hedge top", at + new Vector3(0, .58f, 0), size + new Vector3(.16f, .06f, .16f), p.Leaf);
@@ -689,8 +689,8 @@ namespace StorybookFarm.Client
             for (int stall = 0; stall < 2; stall++)
             {
                 float x = -5.4f + stall * 10.8f;
-                var a = center + new Vector3(x - 1.7f, 3.05f, -9.4f);
-                var b = center + new Vector3(x + 1.7f, 3.05f, -9.4f);
+                var a = center + new Vector3(x - 1.7f, 2.9f, -12.2f);
+                var b = center + new Vector3(x + 1.7f, 2.9f, -12.2f);
                 s.Beam("Bunting line", a, b, .04f, p.Ivory, root);
                 for (int i = 0; i < 6; i++)
                 {
@@ -722,56 +722,81 @@ namespace StorybookFarm.Client
             // bare box.
             s.Box("Cottage foundation", o + new Vector3(0, .3f * scale, 0),
                 new Vector3(3.55f, .5f, 3.05f) * scale, p.Rock);
-            s.Box("Cottage plaster", o + new Vector3(0, 1.4f * scale, 0),
-                new Vector3(3.4f, 2.6f, 2.9f) * scale, p.Ivory);
-            s.MeshObject("Cottage gable", s.GableRoof(), o + new Vector3(0, .1f, 0),
-                new Vector3(.78f, .62f, .78f) * scale, Quaternion.identity, p.Roof);
-            // Solid upper gable plaster under the roof, with decorative timber following the
-            // pitch — same grammar as the homestead gable.
+            // The roof mesh is authored with its eaves at y 2.8 and its ridge at 4.5, half-width
+            // 2.35 and half-depth 1.95. Everything above the windows is positioned off those
+            // numbers rather than hand-tuned, because the two drifted apart: the roof was being
+            // squashed to .62 of its height while the walls and the stepped gable kept their
+            // full one, so a village cottage wore its plaster on top of its tiles like a
+            // staircase. Keep the roof's scale uniform and the wall will meet the eaves.
+            const float roofScale = .78f, roofLift = .1f;
+            float eaves = 2.8f * roofScale + roofLift;
+            float ridge = 4.5f * roofScale + roofLift;
+            float halfWidth = 2.35f * roofScale, halfDepth = 1.95f * roofScale;
+
+            s.Box("Cottage plaster", o + new Vector3(0, eaves * .5f, 0) * scale,
+                new Vector3(3.4f, eaves, 2.9f) * scale, p.Ivory);
+            s.MeshObject("Cottage gable", s.GableRoof(), o + new Vector3(0, roofLift, 0) * scale,
+                Vector3.one * (roofScale * scale), Quaternion.identity, p.Roof);
+            // Solid gable plaster filling the triangle between the eaves and the ridge, narrowing
+            // with the pitch so no step ever pokes out through the tiles.
             for (int step = 0; step < 6; step++)
             {
-                float y = 2.7f + step * .2f;
-                s.Box("Gable plaster", o + new Vector3(0, y, 0),
-                    new Vector3(3.2f - step * .46f, .22f, 2.85f) * scale, p.Ivory);
+                float t = (step + .5f) / 6f;
+                // Width follows the pitch at the TOP of each band, so no corner of a step ever
+                // cuts back out through the slope above it.
+                float top = Mathf.Min(t + 1f / 12f, .98f);
+                s.Box("Gable plaster", o + new Vector3(0, Mathf.Lerp(eaves, ridge, t), 0) * scale,
+                    new Vector3(halfWidth * 2f * (1f - top) * .92f, (ridge - eaves) / 6f,
+                        halfDepth * 2f - .5f) * scale, p.Ivory);
             }
-            // Corner timber framing the cottage, plus gable fascia and braces.
+            // Corner timber framing the cottage, plus gable fascia and braces along the pitch.
             for (int side = -1; side <= 1; side += 2)
             {
-                s.Box("Cottage corner timber", o + new Vector3(side * 1.6f, 1.3f, -1.47f) * scale,
-                    new Vector3(.16f, 2.6f, .16f) * scale, p.Wood);
-                s.Box("Cottage corner timber", o + new Vector3(side * 1.6f, 1.3f, 1.47f) * scale,
-                    new Vector3(.16f, 2.6f, .16f) * scale, p.Wood);
-                s.Beam("Gable fascia", o + new Vector3(side * 2.2f, 2.7f, -2), o + new Vector3(0, 4.3f, -2), .22f, p.Wood);
-                s.Beam("Gable brace", o + new Vector3(side * 1.7f, 2.6f, -1.7f), o + new Vector3(side * .3f, 3.7f, -1.7f), .15f, p.Wood);
-                s.Box("Window shutter", o + new Vector3(side * 1.5f, 1.75f, -1.7f), new Vector3(.34f, .88f, .1f), p.Leaf);
+                s.Box("Cottage corner timber", o + new Vector3(side * 1.6f, eaves * .5f, -1.47f) * scale,
+                    new Vector3(.16f, eaves, .16f) * scale, p.Wood);
+                s.Box("Cottage corner timber", o + new Vector3(side * 1.6f, eaves * .5f, 1.47f) * scale,
+                    new Vector3(.16f, eaves, .16f) * scale, p.Wood);
+                s.Beam("Gable fascia", o + new Vector3(side * halfWidth, eaves, -halfDepth - .05f) * scale,
+                    o + new Vector3(0, ridge, -halfDepth - .05f) * scale, .22f * scale, p.Wood);
+                s.Beam("Gable brace", o + new Vector3(side * (halfWidth - .35f), eaves + .08f, -halfDepth + .2f) * scale,
+                    o + new Vector3(side * .25f, ridge - .3f, -halfDepth + .2f) * scale, .15f * scale, p.Wood);
+                s.Box("Window shutter", o + new Vector3(side * 1.5f, 1.55f, -1.7f * scale),
+                    new Vector3(.34f, .88f, .1f), p.Leaf);
             }
-            s.Box("Cross timber", o + new Vector3(0, 2.65f, -1.7f), new Vector3(3.7f, .2f, .2f), p.Wood);
-            s.Box("Gable king post", o + new Vector3(0, 3.25f, -1.67f), new Vector3(.15f, 1.2f, .16f), p.Wood);
-            s.Box("Arched door frame", o + new Vector3(0, 1.0f, -1.57f), new Vector3(1.2f, 1.92f, .2f), p.Wood);
-            s.Box("Door", o + new Vector3(0, .88f, -1.7f), new Vector3(.84f, 1.68f, .1f), p.Leaf);
-            s.Ball("Doorknob", o + new Vector3(.26f, .85f, -1.8f), Vector3.one * .1f, p.Gold);
-            s.Box("Doorstep", o + new Vector3(0, .1f, -1.9f), new Vector3(1.5f, .2f, .6f), p.Rock);
-            s.Ball("Window timber rim", o + new Vector3(-1.05f, 1.65f, -1.6f), new Vector3(.8f, .8f, .14f), p.Wood);
-            s.Ball("Window glass", o + new Vector3(-1.05f, 1.65f, -1.7f), new Vector3(.6f, .6f, .08f), p.Water);
-            s.Box("Window mullion", o + new Vector3(-1.05f, 1.65f, -1.78f), new Vector3(.06f, .58f, .05f), p.Ivory);
-            s.Box("Window crossbar", o + new Vector3(-1.05f, 1.65f, -1.78f), new Vector3(.58f, .06f, .05f), p.Ivory);
-            s.Ball("Window timber rim", o + new Vector3(1.05f, 1.65f, -1.6f), new Vector3(.8f, .8f, .14f), p.Wood);
-            s.Ball("Window glass", o + new Vector3(1.05f, 1.65f, -1.7f), new Vector3(.6f, .6f, .08f), p.Water);
-            s.Box("Window mullion", o + new Vector3(1.05f, 1.65f, -1.78f), new Vector3(.06f, .58f, .05f), p.Ivory);
-            s.Box("Window crossbar", o + new Vector3(1.05f, 1.65f, -1.78f), new Vector3(.58f, .06f, .05f), p.Ivory);
+            s.Box("Cross timber", o + new Vector3(0, eaves - .12f, -halfDepth + .25f) * scale,
+                new Vector3(halfWidth * 2f - .2f, .2f, .2f) * scale, p.Wood);
+            s.Box("Gable king post", o + new Vector3(0, (eaves + ridge) * .5f, -halfDepth + .28f) * scale,
+                new Vector3(.15f, ridge - eaves, .16f) * scale, p.Wood);
+            // The door keeps its own metre height whatever the cottage does: a 1.25 cottage with
+            // a 1.25 door would read as a giant's house, and the villagers have to fit through it.
+            s.Box("Arched door frame", o + new Vector3(0, 1.0f, -1.57f * scale), new Vector3(1.2f, 1.92f, .2f), p.Wood);
+            s.Box("Door", o + new Vector3(0, .88f, -1.7f * scale), new Vector3(.84f, 1.68f, .1f), p.Leaf);
+            s.Ball("Doorknob", o + new Vector3(.26f, .85f, -1.8f * scale), Vector3.one * .1f, p.Gold);
+            s.Box("Doorstep", o + new Vector3(0, .1f, -1.9f * scale), new Vector3(1.5f, .2f, .6f), p.Rock);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var window = o + new Vector3(side * 1.05f * scale, 1.45f, -1.6f * scale);
+                s.Ball("Window timber rim", window, new Vector3(.8f, .8f, .14f), p.Wood);
+                s.Ball("Window glass", window + new Vector3(0, 0, -.1f), new Vector3(.6f, .6f, .08f), p.Water);
+                s.Box("Window mullion", window + new Vector3(0, 0, -.18f), new Vector3(.06f, .58f, .05f), p.Ivory);
+                s.Box("Window crossbar", window + new Vector3(0, 0, -.18f), new Vector3(.58f, .06f, .05f), p.Ivory);
+            }
             // Flower boxes under the windows, same as the homestead.
             for (int side = -1; side <= 1; side += 2)
             {
-                s.Box("Flower box", o + new Vector3(side * 1.2f, .6f, -1.88f), new Vector3(.8f, .3f, .4f), p.Wood);
-                Flowers(o + new Vector3(side * 1.2f, .72f, -1.88f), p.Flower);
+                s.Box("Flower box", o + new Vector3(side * 1.2f * scale, .6f, -1.88f * scale), new Vector3(.8f, .3f, .4f), p.Wood);
+                Flowers(o + new Vector3(side * 1.2f * scale, .72f, -1.88f * scale), p.Flower);
             }
             // Chimney with a terracotta cap, plus a lantern glow beside the front door.
-            s.Box("Chimney", o + new Vector3(.9f, 3.7f, .5f), new Vector3(.6f, 1.5f, .5f), p.Ivory);
-            s.Box("Chimney cap", o + new Vector3(.9f, 4.45f, .5f), new Vector3(.74f, .18f, .64f), p.Roof);
-            s.Ball("Lantern glow", o + new Vector3(.7f, 1.7f, -1.75f), new Vector3(.22f, .3f, .18f), p.Gold);
+            s.Box("Chimney", o + new Vector3(.9f, ridge * .72f, .5f) * scale,
+                new Vector3(.6f, ridge * .9f, .5f) * scale, p.Ivory);
+            s.Box("Chimney cap", o + new Vector3(.9f, ridge * 1.17f, .5f) * scale,
+                new Vector3(.74f, .18f, .64f) * scale, p.Roof);
+            s.Ball("Lantern glow", o + new Vector3(.7f * scale, 1.7f, -1.75f * scale), new Vector3(.22f, .3f, .18f), p.Gold);
             // Ivy climbing the front-left corner, same rhythm as the homestead.
             for (int i = 0; i < 8; i++)
-                s.Diamond("Ivy leaf", o + new Vector3(-1.7f + Mathf.Sin(i * 1.6f) * .16f, .6f + i * .24f, -1.58f),
+                s.Diamond("Ivy leaf",
+                    o + new Vector3((-1.7f + Mathf.Sin(i * 1.6f) * .16f) * scale, .6f + i * .24f, -1.58f * scale),
                     new Vector3(.2f, .14f, .04f), i % 3 == 0 ? p.LeafLight : p.Leaf);
         }
 
@@ -814,7 +839,8 @@ namespace StorybookFarm.Client
                 s.Ball("Well bucket", o + new Vector3(.42f, 1.32f, 0), Vector3.one * .34f, p.Wood);
             // Pots and a spilled barrel at the foot of the well: the square's water point is
             // where the village leaves its vessels.
-            models.Spawn("Nature/pot_large", s.Parent, o + new Vector3(-1.75f, 0, -1.05f), 35f, .6f);
+            models.Fit("Nature/pot_large", s.Parent, o + new Vector3(-1.75f, 0, -1.05f), 35f,
+                new Vector3(.7f, .6f, .7f));
             models.Spawn("Survival/barrel", s.Parent, o + new Vector3(1.85f, 0, 1.15f), -18f, .95f);
         }
 
@@ -1023,7 +1049,8 @@ namespace StorybookFarm.Client
             var pick = Mathf.Abs(Mathf.RoundToInt(o.x * 11f + o.z * 5f)) % 4;
             var model = pick == 0 ? "Nature/rock_largeA" : pick == 1 ? "Nature/rock_largeB"
                 : pick == 2 ? "Nature/stone_largeA" : "Nature/rock_tallA";
-            if (models.Spawn(model, parent, o, (o.x * 37f + o.z * 13f) % 360f, 1.2f * scale) != null) return;
+            if (models.Fit(model, parent, o, (o.x * 37f + o.z * 13f) % 360f,
+                    new Vector3(2.6f, 1.5f, 2.6f) * scale) != null) return;
 
             var boulder = s.Facet("Boulder", o + Vector3.up * .28f * scale,
                 new Vector3(1.3f, .8f, 1.1f) * scale, p.Rock, parent, false, 2);
@@ -1039,9 +1066,10 @@ namespace StorybookFarm.Client
             var pick = Mathf.Abs(Mathf.RoundToInt(o.x * 7f + o.z * 3f)) % 3;
             var model = pick == 0 ? "Nature/flower_redA" : pick == 1 ? "Nature/flower_yellowA"
                 : "Nature/flower_purpleA";
-            if (models.Spawn(model, parent, o, (o.x * 41f) % 360f, .55f * scale) != null)
+            if (models.Fit(model, parent, o, (o.x * 41f) % 360f, new Vector3(.7f, .6f, .7f) * scale) != null)
             {
-                models.Spawn("Nature/grass", parent, o + new Vector3(.3f, 0, .22f) * scale, (o.z * 53f) % 360f, .3f);
+                models.Fit("Nature/grass", parent, o + new Vector3(.3f, 0, .22f) * scale,
+                    (o.z * 53f) % 360f, new Vector3(.5f, .35f, .5f));
                 return;
             }
             for (int i = 0; i < 4; i++)
@@ -1076,7 +1104,8 @@ namespace StorybookFarm.Client
 
         private void Reed(Transform parent, Vector3 o, float scale)
         {
-            if (models.Spawn("Nature/grass_leafsLarge", parent, o, (o.x * 23f + o.z * 31f) % 360f, 1.2f * scale) != null)
+            if (models.Fit("Nature/grass_leafsLarge", parent, o, (o.x * 23f + o.z * 31f) % 360f,
+                    new Vector3(1.1f, 1.3f, 1.1f) * scale) != null)
                 return;
             for (int i = 0; i < 3; i++)
             {
@@ -1090,8 +1119,8 @@ namespace StorybookFarm.Client
         private void Mushroom(Transform parent, Vector3 o, float scale)
         {
             var tan = Mathf.Abs(Mathf.RoundToInt(o.x * 5f + o.z * 9f)) % 2 == 0;
-            if (models.Spawn(tan ? "Nature/mushroom_tanGroup" : "Nature/mushroom_redGroup", parent, o,
-                    (o.x * 61f) % 360f, .5f * scale) != null)
+            if (models.Fit(tan ? "Nature/mushroom_tanGroup" : "Nature/mushroom_redGroup", parent, o,
+                    (o.x * 61f) % 360f, new Vector3(.8f, .55f, .8f) * scale) != null)
                 return;
             s.Cylinder("Mushroom stem", o + Vector3.up * .22f * scale, new Vector3(.16f, .44f, .16f), p.Ivory, parent);
             s.Ball("Mushroom cap", o + Vector3.up * .5f * scale, new Vector3(.55f, .3f, .55f) * scale, p.Flower, parent);
@@ -1101,7 +1130,8 @@ namespace StorybookFarm.Client
         {
             var mossy = Mathf.Abs(Mathf.RoundToInt(o.x * 3f + o.z * 11f)) % 3;
             var model = mossy == 0 ? "Nature/stump_round" : mossy == 1 ? "Nature/stump_old" : "Nature/log";
-            if (models.Spawn(model, parent, o, (o.x * 19f + o.z * 43f) % 360f, .75f * scale) != null) return;
+            if (models.Fit(model, parent, o, (o.x * 19f + o.z * 43f) % 360f,
+                    new Vector3(1.5f, .9f, 1.5f) * scale) != null) return;
             s.Cylinder("Stump", o + Vector3.up * .3f * scale, new Vector3(.9f, .6f, .9f) * scale, p.Wood, parent);
             s.Cylinder("Stump rings", o + Vector3.up * .62f * scale, new Vector3(.82f, .04f, .82f) * scale, p.Hat, parent);
         }

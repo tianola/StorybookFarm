@@ -219,7 +219,7 @@ namespace StorybookFarm.Client
             switch (poi.id)
             {
                 case "bed":
-                    if (models.Spawn("Nature/bed", holder, Vector3.zero, 180f, 1f) == null)
+                    if (models.Fit("Nature/bed", holder, Vector3.zero, 180f, new Vector3(1.9f, 1f, 2.6f)) == null)
                     {
                         s.Box("Bed frame", new Vector3(0, .3f, 0), new Vector3(2f, .4f, 2.6f), p.Wood, holder);
                         s.Box("Mattress", new Vector3(0, .58f, 0), new Vector3(1.7f, .25f, 2.2f), p.White, holder);
@@ -241,7 +241,8 @@ namespace StorybookFarm.Client
                         s.Ball("Vice", new Vector3(.7f, 1.1f, 0), new Vector3(.4f, .3f, .4f), p.Rock, holder);
                     }
                     models.Spawn("Survival/tool-hammer", holder, new Vector3(.55f, 1.02f, .1f), 24f, .5f);
-                    models.Spawn("Survival/resource-planks", holder, new Vector3(-1.4f, 0f, .35f), 12f, .35f);
+                    models.Fit("Survival/resource-planks", holder, new Vector3(-1.4f, 0f, .35f), 12f,
+                        new Vector3(1f, .4f, 1.2f));
                     break;
                 case "forge":
                     if (models.Spawn("Survival/workbench-anvil", holder, Vector3.zero, 0f, 1.2f) == null)
@@ -249,7 +250,8 @@ namespace StorybookFarm.Client
                         s.Box("Anvil base", new Vector3(0, .45f, 0), new Vector3(1.2f, .9f, .9f), p.Rock, holder);
                         s.Box("Anvil top", new Vector3(0, 1f, 0), new Vector3(1.8f, .3f, .7f), p.Dark, holder);
                     }
-                    if (models.Spawn("Survival/campfire-pit", holder, new Vector3(1.9f, 0f, .1f), 0f, .5f) == null)
+                    if (models.Fit("Survival/campfire-pit", holder, new Vector3(1.9f, 0f, .1f), 0f,
+                            new Vector3(1.4f, .6f, 1.4f)) == null)
                         s.Ball("Forge coals", new Vector3(1.6f, .5f, 0), new Vector3(.9f, .5f, .9f), p.Flower, holder);
                     accent = Ember;
                     break;
@@ -354,19 +356,21 @@ namespace StorybookFarm.Client
                             s.Facet("Canopy", new Vector3(0, 2.1f, 0), new Vector3(2.2f, 1.8f, 2.2f), p.Leaf, at, false, 1);
                             s.Facet("Canopy top", new Vector3(.2f, 2.9f, -.2f), new Vector3(1.4f, 1.2f, 1.4f), p.LeafLight, at, false, 0);
                         }
-                        models.Spawn("Nature/grass", at, new Vector3(.9f, 0f, .5f), yaw * 2f, .35f);
+                        models.Fit("Nature/grass", at, new Vector3(.9f, 0f, .5f), yaw * 2f,
+                            new Vector3(.6f, .4f, .6f));
                         break;
                     }
                     case "rock":
                     case "ore":
                     {
                         var boulder = variant % 2 == 0 ? "Nature/rock_largeA" : "Nature/rock_largeC";
-                        if (models.Spawn(boulder, at, Vector3.zero, yaw, 1.5f) == null)
+                        if (models.Fit(boulder, at, Vector3.zero, yaw, new Vector3(2.8f, 1.6f, 2.8f)) == null)
                         {
                             s.Box("Boulder", new Vector3(0, .55f, 0), new Vector3(1.9f, 1.1f, 1.6f), p.Rock, at);
                             s.Box("Boulder small", new Vector3(.8f, .3f, .5f), new Vector3(.9f, .6f, .8f), p.Rock, at);
                         }
-                        models.Spawn("Nature/rock_smallB", at, new Vector3(1.05f, 0f, .45f), yaw + 40f, .5f);
+                        models.Fit("Nature/rock_smallB", at, new Vector3(1.05f, 0f, .45f), yaw + 40f,
+                            new Vector3(.9f, .55f, .9f));
                         // Ore is the vein the pick goes into: gold facets bedded into the stone, so
                         // the node still reads as mineable at a glance.
                         if (node.kind == "ore")
@@ -381,19 +385,24 @@ namespace StorybookFarm.Client
                         s.Crystal("Crystal A", new Vector3(0, .9f, 0), new Vector3(.7f, 1.8f, .7f), p.Water, at);
                         s.Crystal("Crystal B", new Vector3(.45f, .55f, .2f), new Vector3(.45f, 1.1f, .45f), p.Water, at);
                         s.Crystal("Crystal C", new Vector3(-.4f, .4f, -.25f), new Vector3(.4f, .8f, .4f), p.Water, at);
-                        models.Spawn("Nature/rock_smallA", at, new Vector3(.2f, 0f, -.5f), yaw, .45f);
+                        models.Fit("Nature/rock_smallA", at, new Vector3(.2f, 0f, -.5f), yaw,
+                            new Vector3(.8f, .5f, .8f));
                         break;
                     case "fish":
                         s.Cylinder("Water", new Vector3(0, .03f, 0), new Vector3(2.4f, .05f, 2.4f), p.WaterBody, at);
-                        if (models.Spawn("Nature/lily_large", at, new Vector3(.5f, .06f, -.3f), yaw, .12f) == null)
+                        if (models.Fit("Nature/lily_large", at, new Vector3(.5f, .06f, -.3f), yaw,
+                                new Vector3(.9f, .2f, .9f)) == null)
                             for (int i = 0; i < 3; i++)
                                 s.Beam("Reed", new Vector3(-.9f + i * .5f, 0, .8f), new Vector3(-.9f + i * .5f, 1.2f, .8f),
                                     .07f, p.LeafDeep, at);
-                        models.Spawn("Nature/lily_small", at, new Vector3(-.6f, .06f, .4f), yaw + 90f, .1f);
-                        models.Spawn("Nature/grass_leafs", at, new Vector3(-1f, 0f, -.9f), yaw, .5f);
+                        models.Fit("Nature/lily_small", at, new Vector3(-.6f, .06f, .4f), yaw + 90f,
+                            new Vector3(.6f, .15f, .6f));
+                        models.Fit("Nature/grass_leafs", at, new Vector3(-1f, 0f, -.9f), yaw,
+                            new Vector3(.7f, .5f, .7f));
                         break;
                     case "berry":
-                        if (models.Spawn("Nature/plant_bushLarge", at, Vector3.zero, yaw, 1.3f) == null)
+                        if (models.Fit("Nature/plant_bushLarge", at, Vector3.zero, yaw,
+                                new Vector3(1.9f, 1.4f, 1.9f)) == null)
                             s.Ball("Bush", new Vector3(0, .7f, 0), new Vector3(1.5f, 1.2f, 1.5f), p.LeafDeep, at);
                         for (int i = 0; i < 5; i++)
                         {
@@ -404,17 +413,20 @@ namespace StorybookFarm.Client
                         }
                         break;
                     case "mushroom":
-                        if (models.Spawn("Nature/mushroom_redGroup", at, Vector3.zero, yaw, .55f) == null)
+                        if (models.Fit("Nature/mushroom_redGroup", at, Vector3.zero, yaw,
+                                new Vector3(1f, .6f, 1f)) == null)
                             for (int i = 0; i < 3; i++)
                             {
                                 var offset = new Vector3((i - 1) * .5f, 0, (i % 2) * .4f);
                                 s.Cylinder("Stem", offset + Vector3.up * .25f, new Vector3(.16f, .5f, .16f), p.Ivory, at);
                                 s.Cone("Cap", offset + Vector3.up * .6f, new Vector3(.6f, .35f, .6f), p.Flower, at);
                             }
-                        models.Spawn("Nature/mushroom_tanGroup", at, new Vector3(.7f, 0f, .45f), yaw + 120f, .4f);
+                        models.Fit("Nature/mushroom_tanGroup", at, new Vector3(.7f, 0f, .45f), yaw + 120f,
+                            new Vector3(.8f, .45f, .8f));
                         break;
                     default:
-                        if (models.Spawn("Nature/crops_wheatStageB", at, Vector3.zero, yaw, 1.1f) == null)
+                        if (models.Fit("Nature/crops_wheatStageB", at, Vector3.zero, yaw,
+                                new Vector3(1.6f, 1.1f, 1.6f)) == null)
                             for (int i = 0; i < 4; i++)
                                 s.Cone("Flax", new Vector3((i - 1.5f) * .3f, .3f, 0), new Vector3(.16f, .7f, .16f), p.LeafLight, at);
                         break;
@@ -482,7 +494,10 @@ namespace StorybookFarm.Client
                 // A bedroll so a villager asleep outdoors reads as camping, not as fallen.
                 bedroll = new GameObject("Bedroll").transform;
                 bedroll.SetParent(at, false);
-                if (models.Spawn("Survival/bedroll", bedroll, Vector3.zero, 90f, .32f) == null)
+                // Long enough for the sleeper to lie on and wide enough to still read around
+                // them: at half this size the mat disappeared under the villager and they were
+                // back to sleeping on bare grass.
+                if (models.Fit("Survival/bedroll", bedroll, Vector3.zero, 0f, new Vector3(.95f, .5f, 2.3f)) == null)
                 {
                     s.Box("Mat", new Vector3(0, .06f, .95f), new Vector3(1.0f, .12f, 2.5f), p.Denim, bedroll);
                     s.Box("Pillow", new Vector3(0, .2f, 1.9f), new Vector3(.7f, .18f, .42f), p.Ivory, bedroll);

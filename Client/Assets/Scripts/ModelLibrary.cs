@@ -20,7 +20,7 @@ namespace StorybookFarm.Client
         private readonly StorybookPalette palette;
         private readonly Shader shader;
         private readonly Dictionary<string, GameObject> templates = new Dictionary<string, GameObject>();
-        private readonly Dictionary<string, float> heights = new Dictionary<string, float>();
+        private readonly Dictionary<string, Bounds> sizes = new Dictionary<string, Bounds>();
         private readonly Dictionary<string, Material> kitMaterials = new Dictionary<string, Material>();
         private readonly Dictionary<string, Material> natureMaterials;
         private readonly List<Material> owned = new List<Material>();
@@ -60,20 +60,59 @@ namespace StorybookFarm.Client
             at.SetParent(parent, false);
             at.localPosition = position;
             at.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            at.localScale = Vector3.one * (height > 0f ? height / Height(id) : 1f);
-            Paint(id, instance);
+            var span = Size(id);
+            var scale = height > 0f ? height / Mathf.Max(span.size.y, .0001f) : 1f;
+            Settle(at, instance, id, scale, position);
             return at;
+        }
+
+        // Scale a model to fit inside a box instead of to a height.
+        //
+        // Height alone is the wrong measure for anything low and wide: asking a flat stone slab
+        // for 1.2 m of height scaled it until it was eight metres across and hung over the
+        // village square like a table. Fitting takes whichever dimension runs out first, so a
+        // prop keeps its proportions and still lands inside the space it was given.
+        public Transform Fit(string id, Transform parent, Vector3 position, float yaw, Vector3 box)
+        {
+            var template = Template(id);
+            if (template == null) return null;
+            var instance = Object.Instantiate(template);
+            instance.name = id.Substring(id.IndexOf('/') + 1);
+            var at = instance.transform;
+            at.SetParent(parent, false);
+            at.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            var span = Size(id);
+            var scale = Mathf.Min(
+                box.x / Mathf.Max(span.size.x, .0001f),
+                box.y / Mathf.Max(span.size.y, .0001f),
+                box.z / Mathf.Max(span.size.z, .0001f));
+            Settle(at, instance, id, scale, position);
+            return at;
+        }
+
+        private void Settle(Transform at, GameObject instance, string id, float scale, Vector3 position)
+        {
+            var span = Size(id);
+            at.localScale = Vector3.one * scale;
+            // Sit the model on the point it was given instead of straddling it. Most kit models
+            // are authored with the pivot at the base, but a bed, a lily pad and a few props are
+            // not, and a floating bed is the kind of thing nobody notices until a screenshot.
+            at.localPosition = position - Vector3.up * (span.min.y * scale);
+            Paint(id, instance);
         }
 
         // The authored height of a model, in its own units: callers that place several models
         // against each other (a stall next to its stools) can keep one shared scale.
-        public float Height(string id)
+        public float Height(string id) => Mathf.Max(Size(id).size.y, .0001f);
+
+        // The template's own bounding box, measured once.
+        private Bounds Size(string id)
         {
-            if (heights.TryGetValue(id, out var found)) return found;
+            if (sizes.TryGetValue(id, out var found)) return found;
             var template = Template(id);
-            var height = template == null ? 1f : Measure(template);
-            heights[id] = height;
-            return height;
+            var box = template == null ? new Bounds(new Vector3(0f, .5f, 0f), Vector3.one) : Measure(template);
+            sizes[id] = box;
+            return box;
         }
 
         private GameObject Template(string id)
@@ -88,15 +127,15 @@ namespace StorybookFarm.Client
         // Walks the template's meshes and returns the tallest point, so a model can be scaled by
         // the silhouette the player sees rather than by a unit guess. Prefab assets hold valid
         // local transforms but no world ones, so the matrices are accumulated by hand.
-        private static float Measure(GameObject template)
+        private static Bounds Measure(GameObject template)
         {
-            float low = float.MaxValue, high = float.MinValue;
-            Span(template.transform, Matrix4x4.identity, ref low, ref high);
-            var height = high - low;
-            return height > .0001f ? height : 1f;
+            var box = new Bounds();
+            var any = false;
+            Walk(template.transform, Matrix4x4.identity, ref box, ref any);
+            return any && box.size.y > .0001f ? box : new Bounds(new Vector3(0f, .5f, 0f), Vector3.one);
         }
 
-        private static void Span(Transform at, Matrix4x4 parentToRoot, ref float low, ref float high)
+        private static void Walk(Transform at, Matrix4x4 parentToRoot, ref Bounds box, ref bool any)
         {
             var local = parentToRoot * Matrix4x4.TRS(at.localPosition, at.localRotation, at.localScale);
             var mesh = Mesh(at);
@@ -109,13 +148,13 @@ namespace StorybookFarm.Client
                         (corner & 1) == 0 ? -1f : 1f,
                         (corner & 2) == 0 ? -1f : 1f,
                         (corner & 4) == 0 ? -1f : 1f));
-                    var y = local.MultiplyPoint3x4(point).y;
-                    if (y < low) low = y;
-                    if (y > high) high = y;
+                    var world = local.MultiplyPoint3x4(point);
+                    if (!any) { box = new Bounds(world, Vector3.zero); any = true; }
+                    else box.Encapsulate(world);
                 }
             }
             for (int child = 0; child < at.childCount; child++)
-                Span(at.GetChild(child), local, ref low, ref high);
+                Walk(at.GetChild(child), local, ref box, ref any);
         }
 
         private static Mesh Mesh(Transform at)
