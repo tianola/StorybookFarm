@@ -158,6 +158,33 @@ public sealed class PersistenceTests
         Assert.Equal(bytes, File.ReadAllText(temp.SavePath));
     }
 
+    // Content grows: the far regions added sixteen gathering spots to a valley whose saves
+    // already existed. A save written before them must open and gain them, not be refused as
+    // missing its world state - otherwise every content release throws away the player's farm.
+    [Fact]
+    public void A_save_written_before_new_content_opens_and_gains_it()
+    {
+        using var temp = new TempSave();
+        var before = new FarmData
+        {
+            Coins = 123,
+            // As if the save was written when the valley had only its first dozen spots, with
+            // one of them gathered and still on its timer.
+            Nodes = new FarmData().Nodes[..12]
+        };
+        before.Nodes[3] = before.Nodes[3] with { ReadyAtUnixMs = 1_800_000_001_000 };
+        File.WriteAllText(temp.SavePath, JsonSerializer.Serialize(before,
+            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+
+        using var store = new FileFarmStore(temp.SavePath);
+        var loaded = store.Load()!.Normalize(1_800_000_000_000);
+        Assert.Equal(GameWorld.Nodes.Length, loaded.Nodes.Length);
+        Assert.Equal(123, loaded.Coins);
+        // The spot that was on a timer keeps it; the new ones arrive ready.
+        Assert.Equal(1_800_000_001_000, loaded.Nodes.Single(node => node.Id == before.Nodes[3].Id).ReadyAtUnixMs);
+        Assert.All(loaded.Nodes.Where(node => node.Id >= 28), node => Assert.Equal(0, node.ReadyAtUnixMs));
+    }
+
     [Theory]
     [InlineData("version")]
     [InlineData("negativeCoins")]

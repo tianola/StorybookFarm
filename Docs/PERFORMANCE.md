@@ -128,3 +128,21 @@ profiled:
 dotnet build Server/StorybookFarm.Server.csproj -p:BaseOutputPath=Artifacts/overhaul/profileout/
 powershell.exe -NoProfile -File Tools/scenarios.ps1 -Scenario profile -ServerDll Artifacts/overhaul/profileout/Debug/net8.0/StorybookFarm.Server.dll
 ```
+
+## 7. The poll after the catalogue — 2026-11-29
+
+`678927a` moved the authored valley out of the poll: a client that asks for it at join is sent
+state only afterwards. Measured by `scenario profile`, whose four clients now join the way the
+Unity player does:
+
+| Measure | Before (section 6) | After |
+| --- | --- | --- |
+| Snapshot bytes, steady state | 25 101 B | 14 427 B |
+| Snapshot build p50 | 0.089 ms | 0.097 ms |
+| Request p95 | 3.171 ms | 2.228 ms |
+| Save p50 / p95 | 3.283 / 8.876 ms | 3.442 / 8.457 ms |
+
+Artifact `Artifacts/scenarios/run-20261129-205809/profile/profile.json`. The run's `maxBytes`
+(40 KB) is the join reply, which carries the complete valley *and* the catalogue once; the number
+that matters for the 10 Hz poll is the steady-state one above. Assembly cost did not move, because
+the work was never the problem: the bytes were.

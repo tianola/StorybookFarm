@@ -160,9 +160,12 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
         }
         if (data.Version >= 2)
         {
-            if (data.Nodes is null || data.Nodes.Length != GameWorld.Nodes.Length ||
-                data.Enemies is null || data.Enemies.Length != GameWorld.Enemies.Length ||
-                data.Profiles is null)
+            // The arrays have to be there and name things this valley knows, but not match the
+            // catalogue's length: new gathering spots and beasts are added by content, and
+            // `Normalize` fills in the ones a save made before them could not know about. A save
+            // from last week must survive the valley growing, which is the whole point of
+            // additive content.
+            if (data.Nodes is null || data.Enemies is null || data.Profiles is null)
                 throw new InvalidDataException("Farm save is missing its world state.");
             if (data.Nodes.Any(node => GameWorld.Nodes.All(def => def.Id != node.Id)))
                 throw new InvalidDataException("Farm save has an unknown gathering node.");

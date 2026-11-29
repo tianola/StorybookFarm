@@ -496,6 +496,7 @@ function Scenario-Hunt {
     $lossState = ''
     $lossTarget = ''
     $lossGap = 0.0
+    $lossLeash = 0.0
     $deadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $deadline) {
         $farm = Get-Farm $watcher
@@ -506,6 +507,10 @@ function Scenario-Hunt {
             $lossState = $wolf.state
             $lossTarget = $wolf.target
             $lossGap = $gap
+            # How much leash was left at the moment sight broke. A chase that strays 22 m from
+            # the post is called off by the tether, which looks exactly like forgetting the prey,
+            # so the number that tells the two apart belongs in the artifact.
+            $lossLeash = [Math]::Sqrt([Math]::Pow([double]$wolf.x + 45, 2) + [Math]::Pow([double]$wolf.z - 22, 2))
             break
         }
         # Run north, perpendicular to the line back to the beast's post: the gap still opens, but
@@ -517,7 +522,7 @@ function Scenario-Hunt {
     Check 'the fleeing player breaks the wolf''s line of sight' ($lossGap -gt 12.5) `
         "gap=$([Math]::Round($lossGap, 2))"
     Check 'the wolf keeps hunting what it no longer sees' ($lossState -eq 'chasing') `
-        "state=$($lossState)"
+        "state=$($lossState) leash=$([Math]::Round($lossLeash, 2))m of 22m"
     Check 'it still remembers who it is after' ($lossTarget -eq 'Hunt Ada') "target=$($lossTarget)"
 
     # Leave the area entirely, otherwise a beast walking home would re-engage the player who is
