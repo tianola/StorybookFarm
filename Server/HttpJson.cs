@@ -1,6 +1,7 @@
 #nullable enable
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using StorybookFarm.Protocol;
 
 namespace StorybookFarm.Server;
@@ -10,8 +11,14 @@ namespace StorybookFarm.Server;
 internal static class HttpJson
 {
     public const int MaxBodyBytes = 4096;
-    public static readonly JsonSerializerOptions Replies = new() { IncludeFields = true };
-    private static readonly string[] JoinFields = { "name", "contentHash", "claim" };
+    // Nulls are left out of replies: Unity's JsonUtility treats a missing field exactly like a
+    // null one, and a trimmed snapshot is mostly absent fields, so omitting them is free wire.
+    public static readonly JsonSerializerOptions Replies = new()
+    {
+        IncludeFields = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+    private static readonly string[] JoinFields = { "name", "contentHash", "claim", "wantsCatalog" };
     private static readonly string[] MoveFields = { "x", "z" };
     private static readonly string[] ActionFields =
     {
@@ -34,7 +41,12 @@ internal static class HttpJson
                 return (400, "'contentHash' must be a string.", null);
             if (!TryText(fields, "claim", out var claim))
                 return (400, "'claim' must be a string.", null);
-            return (0, null, new JoinRequest { name = name, contentHash = contentHash, claim = claim });
+            if (!TryFlag(fields, "wantsCatalog", out var wantsCatalog))
+                return (400, "'wantsCatalog' must be true or false.", null);
+            return (0, null, new JoinRequest
+            {
+                name = name, contentHash = contentHash, claim = claim, wantsCatalog = wantsCatalog
+            });
         }
     }
 
@@ -110,6 +122,15 @@ internal static class HttpJson
         value = fallback;
         if (!fields.TryGetValue(name, out var element) || element.ValueKind == JsonValueKind.Null) return true;
         return TryFiniteSingle(element, out value);
+    }
+
+    private static bool TryFlag(Dictionary<string, JsonElement> fields, string name, out bool value)
+    {
+        value = false;
+        if (!fields.TryGetValue(name, out var element) || element.ValueKind == JsonValueKind.Null) return true;
+        if (element.ValueKind == JsonValueKind.True) value = true;
+        else if (element.ValueKind != JsonValueKind.False) return false;
+        return true;
     }
 
     private static bool TryText(Dictionary<string, JsonElement> fields, string name, out string? value)

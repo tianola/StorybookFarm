@@ -22,6 +22,10 @@ namespace StorybookFarm.Protocol
         // claims the profile, later joins must match. Empty means "old client" and is only
         // accepted while the name is unclaimed.
         public string claim;
+        // Ask for the authored world once, in the join reply, instead of in every snapshot. A
+        // client that sets this must keep the catalogue and fill it back into each snapshot; one
+        // that leaves it false keeps getting complete snapshots.
+        public bool wantsCatalog;
     }
 
     [Serializable]
@@ -32,6 +36,35 @@ namespace StorybookFarm.Protocol
         // The authoritative hash for this valley, so a client that joined blind can cache it.
         public string contentHash;
         public FarmSnapshot farm;
+        // Present only when the join asked for it: the parts of the world that never change
+        // while the content set does not. `farm` here is still complete, so a client can show
+        // the valley before it has merged anything.
+        public WorldCatalog catalog;
+    }
+
+    // The authored world, handed over once. Everything in it is a property of the content set,
+    // not of the session: labels, dialogue, room geometry and where things stand. The fields a
+    // catalogue entry leaves at zero (a node's countdown, an animal's position) are the state the
+    // snapshot keeps sending.
+    [Serializable]
+    public sealed class WorldCatalog
+    {
+        // The content hash these entries belong to. A client that reconnects to a valley with a
+        // different hash throws its copy away.
+        public string hash;
+        public NodeSnapshot[] nodes;
+        public WildlifeSnapshot[] wildlife;
+        public NpcSnapshot[] npcs;
+        public InteriorSnapshot[] interiors;
+    }
+
+    // What is left of a room once its geometry has been handed over: whether its door is open
+    // right now. The opening rule stays on the server, so the client never recomputes it.
+    [Serializable]
+    public sealed class InteriorStateSnapshot
+    {
+        public string id;
+        public bool open;
     }
 
     [Serializable]
@@ -92,6 +125,9 @@ namespace StorybookFarm.Protocol
         public VehicleSnapshot[] vehicles;
         public NpcSnapshot[] npcs;
         public InteriorSnapshot[] interiors;
+        // Sent instead of `interiors` to a client that took the catalogue: the door state of each
+        // room, by id. Null for a client that gets the rooms in full.
+        public InteriorStateSnapshot[] interiorStates;
         public ContainerSnapshot[] containers;
         public TradeSnapshot[] trades;
         public WorldSnapshot world;

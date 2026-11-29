@@ -30,6 +30,9 @@ public sealed class FarmService
     // content set moves. Only the arrays are shared; the DTOs are never mutated after building.
     private StaticView? staticView;
     private string staticKey = string.Empty;
+    // The authored world handed to clients that ask for it at join. It is a property of the
+    // content set, so it is built once and shared; nothing in it is ever mutated afterwards.
+    private WorldCatalog? catalog;
     // Once a world tick drives the simulation, polls stop stepping it: the valley moves at the
     // tick's pace whether one client polls ten times a second or nobody polls at all.
     private bool ticking;
@@ -120,7 +123,7 @@ public sealed class FarmService
             }
             if (sessions.Count >= PlayerSession.PlayerCapacity)
                 return ApiResult<JoinReply>.Failure(409, "The valley is full (4 players).");
-            var player = new PlayerSession(name, timestamp);
+            var player = new PlayerSession(name, timestamp) { HasCatalog = request?.wantsCatalog == true };
             // Joining is read-only: a profile is written the first time the player acts, so a
             // store fault can never keep somebody out of the valley.
             string token;
@@ -131,7 +134,10 @@ public sealed class FarmService
             JournalJoin(player);
             return ApiResult<JoinReply>.Success(new JoinReply
             {
-                token = token, playerId = player.Id, contentHash = contentHash ?? string.Empty, farm = Snapshot(player)
+                token = token, playerId = player.Id, contentHash = contentHash ?? string.Empty,
+                // The join reply carries the whole valley either way: the catalogue is what the
+                // client keeps, the complete snapshot is what it can draw immediately.
+                farm = Complete(player), catalog = player.HasCatalog ? Catalog() : null
             });
         }
     }
@@ -613,9 +619,85 @@ public sealed class FarmService
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var snapshot = BuildSnapshot(viewer);
+        // A client that took the catalogue at join already owns every label, every line of
+        // dialogue and every wall in the valley, so sending them again is wire cost for nothing.
+        if (viewer.HasCatalog) StateOnly(snapshot);
         diagnostics?.ObserveSnapshot(
             System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         return snapshot;
+    }
+
+    // The join reply, where even a catalogue client gets the whole valley: the first frame is
+    // drawn before anything has been merged, and a snapshot that arrives half-empty would show a
+    // valley with no rooms in it.
+    private FarmSnapshot Complete(PlayerSession viewer) => BuildSnapshot(viewer);
+
+    // Strips the authored world out of a snapshot, leaving the state the client cannot know:
+    // countdowns, positions, postures and door state. Every field cleared here is a field the
+    // catalogue carries, and the client fills it back in before anything else reads the snapshot.
+    private static void StateOnly(FarmSnapshot snapshot)
+    {
+        foreach (var node in snapshot.nodes)
+        {
+            node.kind = null;
+            node.label = null;
+            node.x = 0;
+            node.z = 0;
+        }
+        foreach (var animal in snapshot.wildlife)
+        {
+            animal.kind = null;
+            animal.name = null;
+            animal.gift = null;
+        }
+        // The villager views are the shared static cache, so they are copied rather than
+        // stripped: mutating them would empty the valley for everyone polling this hour. Quest
+        // lines stay on the wire because the steward's chore changes with the day.
+        snapshot.npcs = snapshot.npcs.Select(npc => new NpcSnapshot
+        {
+            id = npc.id, x = npc.x, z = npc.z, posture = npc.posture, activity = npc.activity,
+            hasQuest = npc.hasQuest, questId = npc.questId, questTitle = npc.questTitle,
+            questSummary = npc.questSummary, questObjective = npc.questObjective,
+            questReward = npc.questReward, prerequisiteId = npc.prerequisiteId,
+            prerequisiteTitle = npc.prerequisiteTitle
+        }).ToArray();
+        snapshot.interiorStates = snapshot.interiors
+            .Select(room => new InteriorStateSnapshot { id = room.id, open = room.open })
+            .ToArray();
+        snapshot.interiors = null;
+    }
+
+    // The authored world, built once per content set. Positions and countdowns are left at zero
+    // on purpose: those are state, and state keeps arriving in every snapshot.
+    private WorldCatalog Catalog()
+    {
+        if (catalog is not null) return catalog;
+        var time = WorldClock.At(state.WorldStartUnixMs, clock.GetUtcNow().ToUnixTimeMilliseconds());
+        var statics = StaticParts(time);
+        catalog = new WorldCatalog
+        {
+            hash = contentHash ?? string.Empty,
+            nodes = GameWorld.Nodes
+                .Select(def => new NodeSnapshot { id = def.Id, kind = def.Kind, x = def.X, z = def.Z, label = def.Label })
+                .ToArray(),
+            wildlife = WildlifeCatalog.All
+                .Select(def => new WildlifeSnapshot
+                {
+                    id = def.Id, kind = def.Kind, name = def.Label, gift = def.Gift ?? string.Empty
+                })
+                .ToArray(),
+            npcs = NpcCatalog.All
+                .Select(npc => new NpcSnapshot
+                {
+                    id = npc.Id, name = npc.Name, role = npc.Role, place = npc.Place,
+                    greeting = npc.Greeting, interiorId = npc.InteriorId ?? string.Empty
+                })
+                .ToArray(),
+            // Room geometry never moves; `open` and `hours` in this copy are the state at join
+            // and the snapshot's `interiorStates` is what the client follows afterwards.
+            interiors = statics.Interiors
+        };
+        return catalog;
     }
 
     private FarmSnapshot BuildSnapshot(PlayerSession viewer)

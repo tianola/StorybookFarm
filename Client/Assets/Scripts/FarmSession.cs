@@ -128,7 +128,13 @@ namespace StorybookFarm.Client
         }
 
         private JoinRequest JoinPayload =>
-            new JoinRequest { name = FarmerName, contentHash = ClientContent.Hash, claim = ClaimSecret };
+            new JoinRequest
+            {
+                name = FarmerName, contentHash = ClientContent.Hash, claim = ClaimSecret,
+                // Take the authored valley once and fill it back into every snapshot, instead of
+                // being sent the labels, dialogue and room geometry ten times a second.
+                wantsCatalog = true
+            };
 
         private IEnumerator Join()
         {
@@ -381,6 +387,9 @@ namespace StorybookFarm.Client
             // QA diagnostics: joins never logged their success, which hid double-join races
             // behind one-sided 409 refusals. Every adoption now names itself.
             Debug.Log("[StorybookFarm.Session] joined as " + FarmerName + " (player " + PlayerId + ")");
+            // Take the catalogue before the first snapshot is applied: from here on the server
+            // sends state only, and this is what fills the labels and rooms back in.
+            Store.Catalog.Take(reply.catalog);
             if (Accept(reply.farm, sent, true))
             {
                 retryOnFailure = true; // The session is real: from now on failures auto-recover.

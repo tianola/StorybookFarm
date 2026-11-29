@@ -143,8 +143,12 @@ function Stop-ScenarioServer {
 }
 
 function Join-Farmer {
-    param([string]$Name, [string]$Claim)
-    $reply = Invoke-Api 'Post' '/api/join' '' ([ordered]@{ name = $Name; contentHash = ''; claim = $Claim })
+    # -Catalog joins the way the Unity client does: take the authored valley once and be sent
+    # state alone afterwards. Scenarios that assert on labels and dialogue join without it.
+    param([string]$Name, [string]$Claim, [switch]$Catalog)
+    $reply = Invoke-Api 'Post' '/api/join' '' ([ordered]@{
+        name = $Name; contentHash = ''; claim = $Claim; wantsCatalog = [bool]$Catalog
+    })
     if ($reply.Status -ne 200) { throw "join $Name failed with $($reply.Status): $($reply.Body.message)" }
     return $reply.Body.token
 }
@@ -690,7 +694,9 @@ function Scenario-Profile {
     $names = @('Prof Ada', 'Prof Bram', 'Prof Cass', 'Prof Dora')
     $tokens = New-Object System.Collections.ArrayList
     for ($i = 0; $i -lt $names.Count; $i++) {
-        [void]$tokens.Add((Join-Farmer $names[$i] ('scenario-profile-' + $i)))
+        # The profile measures what the Unity client actually pays, so it joins the same way:
+        # with the catalogue taken once at join.
+        [void]$tokens.Add((Join-Farmer $names[$i] ('scenario-profile-' + $i) -Catalog))
     }
     [void](Get-Farm $tokens[0])
 

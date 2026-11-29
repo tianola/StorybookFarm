@@ -94,16 +94,114 @@ namespace StorybookFarm.Client
         }
     }
 
+    // The authored valley, taken once at join. Snapshots after that carry state only, and this
+    // puts the labels, dialogue and rooms back before anything else reads them, so every view
+    // keeps working on a complete snapshot and knows nothing about the arrangement.
+    public sealed class WorldCatalogStore
+    {
+        private readonly Dictionary<int, NodeSnapshot> nodes = new Dictionary<int, NodeSnapshot>();
+        private readonly Dictionary<int, WildlifeSnapshot> animals = new Dictionary<int, WildlifeSnapshot>();
+        private readonly Dictionary<string, NpcSnapshot> villagers = new Dictionary<string, NpcSnapshot>();
+        private InteriorSnapshot[] roomOrder;
+        public bool Ready { get; private set; }
+
+        public void Take(WorldCatalog catalog)
+        {
+            Clear();
+            if (catalog == null) return;
+            if (catalog.nodes != null) foreach (var node in catalog.nodes) nodes[node.id] = node;
+            if (catalog.wildlife != null) foreach (var animal in catalog.wildlife) animals[animal.id] = animal;
+            if (catalog.npcs != null)
+                foreach (var npc in catalog.npcs) if (!string.IsNullOrEmpty(npc.id)) villagers[npc.id] = npc;
+            roomOrder = catalog.interiors;
+            Ready = nodes.Count > 0 || animals.Count > 0 || villagers.Count > 0 ||
+                (roomOrder != null && roomOrder.Length > 0);
+        }
+
+        public void Clear()
+        {
+            nodes.Clear(); animals.Clear(); villagers.Clear();
+            roomOrder = null; Ready = false;
+        }
+
+        // A trimmed entry is recognised by the one field the server always sends in full and
+        // always clears when it trims: a node's kind, an animal's kind, a villager's name.
+        public void Fill(FarmSnapshot farm)
+        {
+            if (farm == null || !Ready) return;
+            if (farm.nodes != null)
+                foreach (var node in farm.nodes)
+                {
+                    if (!string.IsNullOrEmpty(node.kind)) continue;
+                    NodeSnapshot def;
+                    if (!nodes.TryGetValue(node.id, out def)) continue;
+                    node.kind = def.kind; node.label = def.label; node.x = def.x; node.z = def.z;
+                }
+            if (farm.wildlife != null)
+                foreach (var animal in farm.wildlife)
+                {
+                    if (!string.IsNullOrEmpty(animal.kind)) continue;
+                    WildlifeSnapshot def;
+                    if (!animals.TryGetValue(animal.id, out def)) continue;
+                    animal.kind = def.kind; animal.name = def.name; animal.gift = def.gift;
+                }
+            if (farm.npcs != null)
+                foreach (var npc in farm.npcs)
+                {
+                    if (!string.IsNullOrEmpty(npc.name) || string.IsNullOrEmpty(npc.id)) continue;
+                    NpcSnapshot def;
+                    if (!villagers.TryGetValue(npc.id, out def)) continue;
+                    npc.name = def.name; npc.role = def.role; npc.place = def.place;
+                    npc.greeting = def.greeting; npc.interiorId = def.interiorId;
+                }
+            if (farm.interiors == null && farm.interiorStates != null && roomOrder != null)
+            {
+                var filled = new InteriorSnapshot[roomOrder.Length];
+                for (var i = 0; i < roomOrder.Length; i++)
+                {
+                    var def = roomOrder[i];
+                    // The door state is the server's, never recomputed here: geometry comes from
+                    // the catalogue and `open` comes from this snapshot.
+                    filled[i] = Room(def, Open(farm.interiorStates, def.id, def.open));
+                }
+                farm.interiors = filled;
+            }
+        }
+
+        private static bool Open(InteriorStateSnapshot[] states, string id, bool fallback)
+        {
+            foreach (var state in states) if (state.id == id) return state.open;
+            return fallback;
+        }
+
+        // A copy per snapshot, because `open` is state and the catalogue entry must stay the
+        // authored one for the next snapshot to build on.
+        private static InteriorSnapshot Room(InteriorSnapshot def, bool open)
+        {
+            return new InteriorSnapshot
+            {
+                id = def.id, name = def.name, kind = def.kind, doorLabel = def.doorLabel,
+                doorX = def.doorX, doorZ = def.doorZ, doorRadius = def.doorRadius,
+                baseX = def.baseX, baseZ = def.baseZ, halfWidth = def.halfWidth, halfDepth = def.halfDepth,
+                spawnX = def.spawnX, spawnZ = def.spawnZ, openHour = def.openHour, closeHour = def.closeHour,
+                hours = def.hours, fixtures = def.fixtures, open = open
+            };
+        }
+    }
+
     public sealed class SnapshotStore
     {
         private readonly HashSet<string> present = new HashSet<string>();
         private readonly List<string> removed = new List<string>();
+        public WorldCatalogStore Catalog { get; } = new WorldCatalogStore();
         public FarmSnapshot Current { get; private set; }
         public PlayerSnapshot LocalPlayer { get; private set; }
         public Dictionary<string, RemotePlayer> Remotes { get; } = new Dictionary<string, RemotePlayer>();
         public bool Apply(FarmSnapshot snapshot, string localId)
         {
             if (snapshot == null || snapshot.players == null || snapshot.plots == null) return false;
+            // Before anything reads it: a state-only snapshot becomes a complete one again.
+            Catalog.Fill(snapshot);
             if (Current != null && (snapshot.revision < Current.revision ||
                 (snapshot.revision == Current.revision && snapshot.serverUnixMs < Current.serverUnixMs))) return false;
             Current = snapshot; LocalPlayer = null; present.Clear(); removed.Clear();

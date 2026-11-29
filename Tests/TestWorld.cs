@@ -54,7 +54,11 @@ public sealed class TestWorld
     // What the launcher does between sessions: a fresh service over the same save, so every
     // session is gone and every persisted byte must come back on its own.
     public void Restart() => Farm = new FarmService(Clock, Store, growSeconds, contentHash, journal: Journal);
-    public JoinReply Join(string name = "Farmer") => Good(Farm.Join(new JoinRequest { name = name }));
+    // `catalog: true` is the real client's join: it takes the authored world once and gets
+    // state-only snapshots afterwards. The default stays the old shape, so every other test
+    // keeps asserting on complete snapshots.
+    public JoinReply Join(string name = "Farmer", bool catalog = false) =>
+        Good(Farm.Join(new JoinRequest { name = name, wantsCatalog = catalog }));
     public FarmSnapshot Snapshot(string token) => Good(Farm.GetFarm(token));
     public ActionReply Act(string token, string action, int plot = 1, string? id = null) =>
         Act(token, new FarmAction { commandId = id ?? Guid.NewGuid().ToString(), action = action, plotId = plot });

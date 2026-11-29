@@ -34,6 +34,9 @@ public sealed class PlayerSession
     public float Z { get; private set; } = GameWorld.Spawn.Z;
     public float Yaw { get; private set; }
     public long LastActivity { get; set; }
+    // This client took the authored world in its join reply, so its snapshots carry state only.
+    // Decided once at join: a session cannot forget the catalogue half way through play.
+    public bool HasCatalog { get; init; }
     // Null while outdoors. Rooms are server-owned: the position is already in interior space.
     public string? InteriorId { get; private set; }
     private long lastMove;
