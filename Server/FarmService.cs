@@ -157,6 +157,9 @@ public sealed class FarmService
             if (request is null || !float.IsFinite(request.x) || !float.IsFinite(request.z))
                 return ApiResult<FarmSnapshot>.Failure(400, "Movement axes must be finite numbers.");
             var distance = session.Move(request, clock, clock.GetTimestamp());
+            // Wildlife reads this: a player who covered ground is walking, one who did not is
+            // standing still, whatever their client is sending ten times a second.
+            if (distance > 0.0001) session.MovedAtUnixMs = clock.GetUtcNow().ToUnixTimeMilliseconds();
             if (session.TransportMounted)
             {
                 var def = GameWorld.Vehicle(session.VehicleType);
@@ -644,6 +647,24 @@ public sealed class FarmService
                 ready = node.ReadyAtUnixMs <= now, secondsRemaining = remaining
             };
         }).ToArray();
+        var wildlife = state.Wildlife.Select(animal =>
+        {
+            var def = WildlifeCatalog.Find(animal.Id)!;
+            var seen = WildlifeCatalog.Where(def, state, time, now, sessions.Values);
+            var remaining = (int)Math.Max(0, Math.Ceiling((animal.ReadyAtUnixMs - now) / 1000.0));
+            return new WildlifeSnapshot
+            {
+                id = def.Id, kind = def.Kind, name = def.Label, place = def.Place,
+                x = seen.X, z = seen.Z,
+                posture = WildlifeCatalog.Posture(def, time, seen.Startled),
+                startled = seen.Startled,
+                ready = def.Gift is not null && animal.ReadyAtUnixMs <= now,
+                secondsToReady = def.Gift is null ? 0 : remaining,
+                gift = def.Gift ?? string.Empty,
+                giftName = def.Gift is null ? string.Empty : ItemCatalog.Get(def.Gift).Name,
+                note = def.Note
+            };
+        }).ToArray();
         var enemyViews = state.Enemies.Select(enemy =>
         {
             var def = GameWorld.Enemy(enemy.Id);
@@ -703,7 +724,7 @@ public sealed class FarmService
         {
             revision = state.Revision, serverUnixMs = now, coins = state.Coins, seeds = state.Seeds,
             harvest = state.Harvest, plots = plots, players = players.ToArray(),
-            nodes = nodes, enemies = enemyViews, vehicles = vehicles.ToArray(), npcs = npcs,
+            nodes = nodes, wildlife = wildlife, enemies = enemyViews, vehicles = vehicles.ToArray(), npcs = npcs,
             interiors = interiors, containers = containers, trades = trades.ToArray(),
             world = new WorldSnapshot
             {

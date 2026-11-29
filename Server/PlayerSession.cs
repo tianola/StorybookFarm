@@ -52,6 +52,10 @@ public sealed class PlayerSession
     public long EmoteAtUnixMs { get; private set; }
     // Presentation of the last beast bite and knock-down. Session state on purpose: the health
     // they cost is persisted in the profile, the flash that announces it is not.
+    // The last time this player actually covered ground, in server time. Wildlife minds a player
+    // who is walking and ignores one who has stopped, so "standing still" has to be a fact the
+    // rules can read, not a guess from the input axes.
+    public long MovedAtUnixMs { get; set; }
     public long HurtAtUnixMs { get; set; }
     public string HurtBy { get; set; } = string.Empty;
     public int HurtAmount { get; set; }

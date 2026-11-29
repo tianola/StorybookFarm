@@ -18,14 +18,15 @@ public static class GameRules
         "attack", "strike", "buyVehicle", "mount", "dismount", "refuel", "repair",
         "work", "payFine", "rob", "sellItem", "sellAll", "buyItem", "togglePvp",
         "acceptQuest", "turnInQuest", "enter", "exitInterior", "store", "takeItem",
-        "emote", "ping", "tradeOffer", "tradeAccept", "tradeDecline"
+        "emote", "ping", "tradeOffer", "tradeAccept", "tradeDecline", "coax"
     };
 
     // Outdoors-only verbs. Inside a room the server answers with a readable refusal instead of
     // silently doing something the player cannot see from there.
     private static readonly HashSet<string> IndoorForbidden = new(StringComparer.Ordinal)
     {
-        "gather", "attack", "strike", "rob", "buyVehicle", "mount", "refuel", "repair", "togglePvp"
+        "gather", "attack", "strike", "rob", "buyVehicle", "mount", "refuel", "repair", "togglePvp",
+        "coax"
     };
 
     private static readonly HashSet<string> WorldActions = new(KnownActions, StringComparer.Ordinal);
@@ -50,6 +51,8 @@ public static class GameRules
                 return string.IsNullOrWhiteSpace(request.item) ? "An item is required." : null;
             case "attack":
                 return request.enemyId >= 0 && request.enemyId < GameWorld.Enemies.Length ? null : "Unknown enemy.";
+            case "coax":
+                return WildlifeCatalog.Find(request.animalId) is null ? "Unknown animal." : null;
             case "strike":
                 return string.IsNullOrWhiteSpace(request.target) ? "A target player is required." : null;
             case "acceptQuest":
@@ -143,6 +146,9 @@ public static class GameRules
         {
             case "gather":
                 ok = Gather(ref profile, next, request, session, now, time, out message);
+                break;
+            case "coax":
+                ok = Coax(ref profile, next, request, session, sessions, now, time, out message);
                 break;
             case "craft":
                 ok = Craft(ref profile, request, session, now, out message);
@@ -322,6 +328,55 @@ public static class GameRules
         next.Nodes[Array.FindIndex(next.Nodes, entry => entry.Id == def.Id)] =
             node with { ReadyAtUnixMs = now + def.RespawnMs };
         message = "Gathered " + amount + " " + ItemCatalog.Get(def.Item).Name + ".";
+        return true;
+    }
+
+    // An animal gives nothing to somebody who chased it there. The player has to be within
+    // touching distance and standing still, which is also the only state in which the animal has
+    // not already backed away, so the rule and what the player sees agree.
+    private static bool Coax(ref ProfileData profile, FarmData next, FarmAction request,
+        PlayerSession session, IEnumerable<PlayerSession> sessions, long now, WorldTime time,
+        out string message)
+    {
+        var def = WildlifeCatalog.Find(request.animalId);
+        if (def is null) { message = "Unknown animal."; return false; }
+        var seen = WildlifeCatalog.Where(def, next, time, now, sessions);
+        // Being startled is named first: an animal that is giving ground is always out of reach
+        // too, and "stop walking" is the thing the player can act on.
+        if (seen.Startled)
+        {
+            message = def.Label + " backs away while you are moving. Stand still and wait.";
+            return false;
+        }
+        if (GameWorld.Distance(session.X, session.Z, seen.X, seen.Z) > WildlifeCatalog.CoaxRadius)
+        {
+            message = def.Label + " is out of reach. Walk nearer, then stop.";
+            return false;
+        }
+        if (def.Gift is null)
+        {
+            message = def.Label + " lets you near, and that is all it has for you.";
+            return false;
+        }
+        var animal = next.Wildlife.FirstOrDefault(entry => entry.Id == def.Id);
+        if (animal is null || animal.ReadyAtUnixMs > now)
+        {
+            message = def.Label + " has nothing to spare yet.";
+            return false;
+        }
+        var skill = ProfileRules.SkillLevel(profile, "gathering");
+        var amount = Math.Clamp(def.GiftMin + (skill - 1) / 5, def.GiftMin, def.GiftMax);
+        if (!ProfileRules.CanCarry(profile, def.Gift, amount))
+        {
+            message = "Your pack is full. Sell or craft something first.";
+            return false;
+        }
+        profile = profile with { Items = Inventory.Add(profile.Items, def.Gift, amount) };
+        profile = ProfileRules.AddXp(profile, "gathering", 10 + def.GiftMax * 2);
+        profile = QuestRules.Advance(profile, "gather", def.Gift, amount);
+        next.Wildlife[Array.FindIndex(next.Wildlife, entry => entry.Id == def.Id)] =
+            animal with { ReadyAtUnixMs = now + def.RestMs };
+        message = def.Label + " trusts you: " + amount + " " + ItemCatalog.Get(def.Gift).Name + ".";
         return true;
     }
 

@@ -35,6 +35,7 @@ public static class ItemCatalog
         new("crystal", "Cave crystal", "material", .3f, 18),
         new("hide", "Beast hide", "material", .5f, 6),
         new("relic", "Ruined relic", "material", .4f, 40),
+        new("wool", "Soft wool", "material", .2f, 5),
         // Food
         new("crop", "Garden produce", "food", .3f, 8, Nutrition: 15),
         new("berry", "Wild berries", "food", .1f, 2, Nutrition: 8, Hydration: 4),
@@ -44,6 +45,9 @@ public static class ItemCatalog
         new("stew", "Hearth stew", "food", .4f, 18, Nutrition: 70, Hydration: 15),
         new("grilledFish", "Grilled fish", "food", .4f, 12, Nutrition: 40),
         new("tea", "Herbal tea", "food", .3f, 6, Hydration: 35),
+        new("egg", "Fresh egg", "food", .1f, 4, Nutrition: 12),
+        new("honey", "Wild honey", "food", .2f, 9, Nutrition: 18, Hydration: 6),
+        new("omelette", "Field omelette", "food", .3f, 16, Nutrition: 55),
         // Tools and weapons
         new("axe", "Wood axe", "tool", 1.5f, 25, ToolPower: 1, Tool: "tree"),
         new("pickaxe", "Iron pickaxe", "tool", 1.8f, 28, ToolPower: 1, Tool: "ore"),
@@ -53,6 +57,7 @@ public static class ItemCatalog
         new("greatsword", "Greatsword", "weapon", 4f, 90, Damage: 24),
         new("bow", "Hunting bow", "weapon", 1.2f, 60, Damage: 14),
         new("leatherVest", "Explorer vest", "armor", 3f, 55, Armor: .18f),
+        new("woolCoat", "Woollen coat", "armor", 2.2f, 48, Armor: .1f),
         new("plateArmor", "Knight plate", "armor", 9f, 160, Armor: .45f),
         new("shield", "Heraldic shield", "armor", 3.5f, 80, Armor: .12f),
         // Medical
@@ -250,7 +255,9 @@ public static class RecipeCatalog
         Recipe("bread", "Baked bread", "bread", 1, "hand", .2f, ("crop", 2)),
         Recipe("stew", "Hearth stew", "stew", 1, "hand", .45f, ("crop", 2), ("mushroom", 1), ("fish", 1)),
         Recipe("grilledFish", "Grilled fish", "grilledFish", 1, "hand", .2f, ("fish", 1), ("wood", 1)),
-        Recipe("tea", "Herbal tea", "tea", 1, "hand", .2f, ("berry", 3))
+        Recipe("tea", "Herbal tea", "tea", 1, "hand", .2f, ("berry", 3)),
+        Recipe("omelette", "Field omelette", "omelette", 1, "hand", .3f, ("egg", 2), ("mushroom", 1)),
+        Recipe("woolCoat", "Woollen coat", "woolCoat", 1, "workbench", .5f, ("wool", 4), ("fiber", 2))
     };
 
     private static readonly Dictionary<string, RecipeDef> Index =

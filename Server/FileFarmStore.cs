@@ -174,6 +174,13 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
                         progress.Counts is null || progress.Counts.Values.Any(count => count < 0)))))
                 throw new InvalidDataException("Farm save has an invalid player profile.");
         }
+        if (data.Version >= 6)
+        {
+            if (data.Wildlife is null || data.Wildlife.Length != WildlifeCatalog.All.Length ||
+                data.Wildlife.Any(animal => animal is null || WildlifeCatalog.Find(animal.Id) is null ||
+                    animal.ReadyAtUnixMs < 0))
+                throw new InvalidDataException("Farm save has unknown or invalid wildlife.");
+        }
         if (data.Version >= 3)
         {
             if (data.Containers is null)

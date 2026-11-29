@@ -177,7 +177,14 @@ public sealed class TradeFuzzTests
             SeedTraders(world);
             var tokenA = world.Player(A).token;
             var tokenB = world.Player(B).token;
-            var items = ItemCatalog.All.Select(item => item.Id).Concat(new[] { "", "unobtainium" }).ToArray();
+            // Half the draws are stacks the traders were actually seeded with, so the barter paths
+            // keep being exercised as the item catalog grows; the rest is the whole catalog plus
+            // two impossible ids, which is what makes it a fuzz.
+            var held = new[] { "fiber", "crop", "wood", "berry", "stone", "hide", "bread" };
+            var items = ItemCatalog.All.Select(item => item.Id)
+                .Concat(new[] { "", "unobtainium" })
+                .Concat(Enumerable.Repeat(held, Math.Max(1, ItemCatalog.All.Length / held.Length)).SelectMany(ids => ids))
+                .ToArray();
             FarmAction? previous = null;
             var offers = 0;
             var trades = 0;

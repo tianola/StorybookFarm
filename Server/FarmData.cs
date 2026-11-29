@@ -26,6 +26,14 @@ public sealed record EnemyData
     public long RespawnAtUnixMs { get; init; }
 }
 
+// When each wild animal will have something to give again. Nothing else about wildlife is
+// stored: where they are is a function of the clock and the players (see WildlifeCatalog).
+public sealed record WildlifeData
+{
+    [JsonRequired] public int Id { get; init; }
+    public long ReadyAtUnixMs { get; init; }
+}
+
 // One storage unit the world owns: an interior chest or a vehicle trunk. Keys are item ids, the
 // same vocabulary the profile uses, so a transfer is a plain move between two dictionaries.
 public sealed record ContainerData
@@ -48,7 +56,7 @@ public sealed record ContainerData
 // progression lives in Profiles keyed by name so it survives a reconnect.
 public sealed record FarmData
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
     [JsonRequired] public int Version { get; init; } = CurrentVersion;
     [JsonRequired] public long Revision { get; init; }
     [JsonRequired] public int Coins { get; init; } = FarmRules.StartingCoins;
@@ -62,6 +70,8 @@ public sealed record FarmData
         .Select(node => new NodeData { Id = node.Id }).ToArray();
     public EnemyData[] Enemies { get; init; } = GameWorld.Enemies
         .Select(enemy => new EnemyData { Id = enemy.Id, Health = enemy.Health }).ToArray();
+    public WildlifeData[] Wildlife { get; init; } = WildlifeCatalog.All
+        .Select(animal => new WildlifeData { Id = animal.Id }).ToArray();
     public long WorldStartUnixMs { get; init; }
     public Dictionary<string, ContainerData> Containers { get; init; } = new(StringComparer.Ordinal);
 
@@ -70,6 +80,7 @@ public sealed record FarmData
         Plots = Plots.Select(plot => plot with { }).ToArray(),
         Nodes = Nodes.Select(node => node with { }).ToArray(),
         Enemies = Enemies.Select(enemy => enemy with { }).ToArray(),
+        Wildlife = (Wildlife ?? Array.Empty<WildlifeData>()).Select(animal => animal with { }).ToArray(),
         Containers = (Containers ?? new Dictionary<string, ContainerData>(StringComparer.Ordinal))
             .ToDictionary(pair => pair.Key, pair => pair.Value.Copy(), StringComparer.Ordinal),
         Profiles = Profiles.ToDictionary(
@@ -99,6 +110,11 @@ public sealed record FarmData
             var saved = Enemies?.FirstOrDefault(enemy => enemy.Id == def.Id);
             return saved ?? new EnemyData { Id = def.Id, Health = def.Health };
         }).ToArray();
+        var wildlife = WildlifeCatalog.All.Select(def =>
+        {
+            var saved = Wildlife?.FirstOrDefault(animal => animal.Id == def.Id);
+            return saved ?? new WildlifeData { Id = def.Id };
+        }).ToArray();
         var profiles = Profiles is null
             ? new Dictionary<string, ProfileData>(StringComparer.Ordinal)
             : Profiles.ToDictionary(pair => pair.Key, pair => pair.Value.Copy(), StringComparer.Ordinal);
@@ -122,6 +138,7 @@ public sealed record FarmData
             Plots = plots,
             Nodes = nodes,
             Enemies = enemies,
+            Wildlife = wildlife,
             Profiles = profiles,
             Containers = containers,
             // A fresh valley wakes at 10:00 rather than the raw boot instant, so the very first

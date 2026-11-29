@@ -15,7 +15,7 @@ internal static class HttpJson
     private static readonly string[] MoveFields = { "x", "z" };
     private static readonly string[] ActionFields =
     {
-        "commandId", "action", "plotId", "plotX", "plotZ", "item", "recipe", "nodeId", "enemyId",
+        "commandId", "action", "plotId", "plotX", "plotZ", "item", "recipe", "nodeId", "enemyId", "animalId",
         "target", "vehicle", "questId", "amount", "precision", "interiorId", "containerId",
         "wantItem", "wantAmount", "emote"
     };
@@ -72,6 +72,7 @@ internal static class HttpJson
             if (!TryFloat(fields, "plotZ", 0f, out var plotZ)) return (400, "'plotZ' must be a finite number.", null);
             if (!TryInt(fields, "nodeId", -1, out var nodeId)) return (400, "'nodeId' must be a whole number.", null);
             if (!TryInt(fields, "enemyId", -1, out var enemyId)) return (400, "'enemyId' must be a whole number.", null);
+            if (!TryInt(fields, "animalId", -1, out var animalId)) return (400, "'animalId' must be a whole number.", null);
             if (!TryInt(fields, "amount", 0, out var amount)) return (400, "'amount' must be a whole number.", null);
             if (!TryFloat(fields, "precision", -1f, out var precision)) return (400, "'precision' must be a number.", null);
             if (!TryText(fields, "item", out var item)) return (400, "'item' must be a string.", null);
@@ -88,7 +89,8 @@ internal static class HttpJson
             {
                 commandId = commandId, action = action, plotId = plotId,
                 plotX = plotX, plotZ = plotZ,
-                item = item, recipe = recipe, nodeId = nodeId, enemyId = enemyId, target = target,
+                item = item, recipe = recipe, nodeId = nodeId, enemyId = enemyId, animalId = animalId,
+                target = target,
                 vehicle = vehicle, questId = questId, amount = amount, precision = precision,
                 interiorId = interiorId, containerId = containerId,
                 wantItem = wantItem, wantAmount = wantAmount, emote = emote

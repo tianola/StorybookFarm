@@ -53,6 +53,7 @@ namespace StorybookFarm.Protocol
         public string recipe;
         public int nodeId = -1;
         public int enemyId = -1;
+        public int animalId = -1;
         public string target;
         public string vehicle;
         public string questId;
@@ -84,6 +85,7 @@ namespace StorybookFarm.Protocol
         public PlotSnapshot[] plots;
         public PlayerSnapshot[] players;
         public NodeSnapshot[] nodes;
+        public WildlifeSnapshot[] wildlife;
         public EnemySnapshot[] enemies;
         public VehicleSnapshot[] vehicles;
         public NpcSnapshot[] npcs;
@@ -309,6 +311,27 @@ namespace StorybookFarm.Protocol
         public bool hasGuideTarget;
         public float guideX;
         public float guideZ;
+    }
+
+    // An animal that is not an enemy. Position comes from the server every snapshot; `startled`
+    // says it is keeping its distance from somebody walking, and `ready` that it has something to
+    // give to whoever stands still beside it.
+    [Serializable]
+    public sealed class WildlifeSnapshot
+    {
+        public int id;
+        public string kind;
+        public string name;
+        public string place;
+        public float x;
+        public float z;
+        public string posture;
+        public bool startled;
+        public bool ready;
+        public int secondsToReady;
+        public string gift;
+        public string giftName;
+        public string note;
     }
 
     [Serializable]
