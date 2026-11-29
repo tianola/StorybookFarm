@@ -76,7 +76,7 @@ request p50 0.334 / p95 1.496 / p99 10.540 ms, snapshot p95 0.117 ms and save p9
 and the save tail moves by 2–3× with machine load. Compare two runs on the same machine and window,
 and prefer the trend across the sample series in `profile.json` over one final number.
 
-## 4. Next candidate (not done)
+## 4. Candidate, done on 2026-11-29 — the measurement is in section 6
 
 Rotate the backup with the single atomic replace that already exists:
 `File.Replace(temp, save, backup)` moves the old committed file to `.bak` as part of the same
@@ -94,3 +94,37 @@ promote the corrupt file. Target: save p50 near the cost of one fsync (~3 ms), m
   `-SoakIdlePrune`), not a multi-hour session.
 - Release build and CI hardware: the baseline is a Debug build on one dev machine. Re-run the same
   command elsewhere before comparing across machines.
+
+## 6. Baseline — 2026-11-29, after the save change and the 600 m valley
+
+Dev box, Windows, `net8.0`, Debug build, four players, 30 s window, 67 ticks, 268 moves, 268 polls,
+22 committed commands, 27 saves, 555 snapshots. A review player was running on the same machine, so
+these are loaded-machine numbers. Artifact `Artifacts/scenarios/run-20261129-193448/profile/profile.json`.
+
+| Measure | p50 | p95 | p99 | max |
+| --- | --- | --- | --- | --- |
+| HTTP request | 0.341 ms | 3.171 ms | 4.808 ms | 53.178 ms |
+| Snapshot build | 0.089 ms | 0.130 ms | 0.160 ms | 15.282 ms |
+| Save (persist before publish) | 3.283 ms | 8.876 ms | 15.043 ms | 15.043 ms |
+
+### What changed
+
+- **The save prediction held.** Section 4 expected one fsync, ~3 ms. Save p50 went 9.499 → 3.283 ms
+  and the save p95 went 11.6 ms (and 29.5 ms in the loaded gate run) → 8.876 ms. The request tail
+  follows it down, 8.995 → 3.171 ms p95, because the world lock is held across the save.
+- **The snapshot is now the number to watch.** The payload grew 19.3 KB → 25.1 KB when the valley
+  opened to 600 m and gained its animals. Assembly is still 0.089 ms p50, so this is wire cost, not
+  CPU: the authored catalogue is re-sent on every poll. The fix is to hand it over once at join —
+  `Docs/OPEN_WORK.md` §1.F. `SnapshotBudgetTests` holds a 30 KB ceiling meanwhile.
+- **Still a single-client measurement.** 18.3 req/s is the harness driving requests sequentially,
+  not a capacity figure.
+
+### Running it while something else holds `Server/bin`
+
+`Tools/scenarios.ps1` takes `-ServerDll <path>`, so a build that had to land elsewhere can still be
+profiled:
+
+```bash
+dotnet build Server/StorybookFarm.Server.csproj -p:BaseOutputPath=Artifacts/overhaul/profileout/
+powershell.exe -NoProfile -File Tools/scenarios.ps1 -Scenario profile -ServerDll Artifacts/overhaul/profileout/Debug/net8.0/StorybookFarm.Server.dll
+```

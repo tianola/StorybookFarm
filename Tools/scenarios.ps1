@@ -20,11 +20,15 @@ param(
     [switch]$SoakIdlePrune,
     # Load window of the performance profile. Longer windows smooth out the percentile noise but
     # cost the same time in the gate, so the default stays inside the minutes range.
-    [int]$ProfileSeconds = 30
+    [int]$ProfileSeconds = 30,
+    # Server build to drive. Defaults to the usual Debug output; point it elsewhere when another
+    # process (a review player, an open Editor) is holding Server/bin and the build had to land
+    # in its own directory.
+    [string]$ServerDll = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$dll = Join-Path $root 'Server\bin\Debug\net8.0\StorybookFarm.Server.dll'
+$dll = if ($ServerDll) { $ServerDll } else { Join-Path $root 'Server\bin\Debug\net8.0\StorybookFarm.Server.dll' }
 $artifacts = Join-Path $root 'Artifacts\scenarios'
 $runId = Get-Date -Format 'yyyyMMdd-HHmmss'
 $runDir = Join-Path $artifacts ('run-' + $runId)
