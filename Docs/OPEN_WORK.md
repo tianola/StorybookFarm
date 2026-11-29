@@ -59,6 +59,15 @@ assemblies, not yet seen in a running player. Alert icon and hunting line are st
 "!" alert indicator, and a hunting line would make the AI legible. Requires Unity; cannot be
 verified in this checkout.
 
+### E. Newcomer guide — DONE (2026-11-29)
+`Server/Guide.cs`: nine goals (sow, tend, forage, make, reap, sell, meet Mira, finish a favour,
+grow the farm). Each is met by the action that names it, in any order, pays 10 XP, and is saved
+with that action on `ProfileData.Guide`. A profile saved before the guide with XP or quests skips
+it. Snapshots carry `guideStep/guideText/guideIndex/guideCount/hasGuideTarget/guideX/guideZ`; the
+client shows the goal under the clock and a gold waypoint at the target. Proven by
+`Tests/GuideTests.cs` and `FarmFocusTests.GoalLine...`. **Not yet seen in a running player**, and
+the goal order has not been play-tested for pacing.
+
 ## 2. Hardening backlog
 
 | Item | Evidence it is missing | Suggested proof |
@@ -89,7 +98,7 @@ verified in this checkout.
 | `CrimeService.cs` | uses `DateTime.UtcNow` and its own in-memory wanted map, while gameplay law uses `ProfileRules.WantedStars` | **confirmed unused**: a repo-wide grep finds only the class definition, no call sites. Safe to delete (with its tests, if any) rather than wire up. |
 | `VehicleService.cs` | legacy in-memory vehicle spawner disconnected from the profile/session model | **confirmed unused** for the same reason; the shipped vehicle model is `ProfileData.Vehicle` + `PlayerSession` state. Safe to delete. |
 | `FarmService.GrantProbeVehicle` | dev-only grant keyed on a name prefix (`Probe `) | documented feature, but any player could name themselves `Probe X` on a server launched with the flag; only safe because it is a dev flag |
-| Static view cache | key is `contentHash|day|hour|night` | NPC posts that change within an hour will be stale |
+| ~~Static view cache~~ **fixed 2026-11-29** | key is `contentHash|day|hour|night` | while any villager walks between posts the bucket is a quarter game-minute (`Rhythm.AnyoneWalking`) |
 | Enemy `dt` on first tick | `lastStepUnixMs == 0` makes the first tick `dt = 0` | intentional (no teleport on boot), but a test that expects movement from the very first poll will fail |
 | `searching` | a hunt cut short by the leash returns without quartering the ground | see §1.A |
 
