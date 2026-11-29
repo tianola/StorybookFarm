@@ -151,8 +151,11 @@ namespace StorybookFarm.Client.Tests
         {
             var moved = PlayerMotion.Predict(new Vector2(0, -8), new Vector2(1, 1), 1, true);
             Assert.That(Vector2.Distance(moved, new Vector2(0, -8)), Is.EqualTo(3.5f).Within(0.001));
-            Assert.That(PlayerMotion.Predict(new Vector2(159.9f, 159.9f), Vector2.one, 1, true), Is.EqualTo(new Vector2(WorldBounds.Half, WorldBounds.Half)));
-            Assert.That(PlayerMotion.Predict(new Vector2(-159.9f, -159.9f), -Vector2.one, 1, true), Is.EqualTo(new Vector2(-WorldBounds.Half, -WorldBounds.Half)));
+            // Start less than a second's walk from the edge, so the push runs into the wall
+            // however wide the valley has grown.
+            float edge = WorldBounds.Half - .1f;
+            Assert.That(PlayerMotion.Predict(new Vector2(edge, edge), Vector2.one, 1, true), Is.EqualTo(new Vector2(WorldBounds.Half, WorldBounds.Half)));
+            Assert.That(PlayerMotion.Predict(new Vector2(-edge, -edge), -Vector2.one, 1, true), Is.EqualTo(new Vector2(-WorldBounds.Half, -WorldBounds.Half)));
         }
 
         [Test] public void DisabledInputCannotPredictMovement()
