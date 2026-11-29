@@ -27,6 +27,8 @@ namespace StorybookFarm.Client
         private readonly Dictionary<string, PingMarker> pings = new Dictionary<string, PingMarker>();
         private static readonly Color LocalPing = new Color(1f, .84f, .35f, 1f);
         private static readonly Color RemotePing = new Color(.45f, .88f, 1f, 1f);
+        private static readonly Color GuideGold = new Color(1f, .7f, .25f, 1f);
+        private PingMarker guideMark;
         private readonly AudioDirector audio;
         private readonly Atmosphere atmosphere;
         private readonly Dictionary<string, EmoteBubble> bubbles = new Dictionary<string, EmoteBubble>();
@@ -248,6 +250,7 @@ namespace StorybookFarm.Client
             var focusForUi = buildMode ? BuildFocus() : focus;
             ui.SetFocus(focusForUi, countdown);
             ui.SetProfile(local, farm?.world, farm);
+            ui.SetGoal(HudText.Goal(local, predicted.x, predicted.y));
             ui.RefreshContainer(farm, local);
             ui.SetQuickState(session.Connected, local != null && local.mounted, local != null && local.pvp);
             var targetLine = buildMode
@@ -573,10 +576,23 @@ namespace StorybookFarm.Client
 
         // Waypoints are visible while the server publishes them; indoors the room has its own
         // coordinate space, so an outdoor ping would be drawn in the wrong place.
+        // The guide's goal gets a waypoint of its own, in gold, for as long as it has a place and
+        // the player is not already there.
+        private void TickGuideMark(PlayerSnapshot local, long now)
+        {
+            var show = local != null && !string.IsNullOrEmpty(local.guideStep) && local.hasGuideTarget &&
+                       (new Vector2(local.guideX - predicted.x, local.guideZ - predicted.y)).magnitude >= HudText.GoalReach;
+            if (!show) { guideMark?.Hide(); return; }
+            if (guideMark == null) guideMark = new PingMarker(pingRoot, "guide", GuideGold);
+            guideMark.Show(local.guideX, local.guideZ, long.MaxValue);
+            guideMark.Tick(now, Time.time);
+        }
+
         private void TickPings(FarmSnapshot farm)
         {
             if (farm?.players == null || Inside)
             {
+                guideMark?.Hide();
                 // No snapshot or a room of our own: an outdoor waypoint would be drawn at the
                 // wrong place in interior space, so nothing is shown until we step outside.
                 foreach (var pair in pings) pair.Value.Hide();
@@ -584,6 +600,7 @@ namespace StorybookFarm.Client
             }
             foreach (var pair in pings) pair.Value.Tick(farm.serverUnixMs, Time.time);
             var local = session.Store.LocalPlayer;
+            TickGuideMark(local, farm.serverUnixMs);
             foreach (var player in farm.players)
             {
                 if (player.pingAtUnixMs <= 0) continue;

@@ -449,6 +449,21 @@ namespace StorybookFarm.Client
         public static string Target(FarmFocus focus) => focus == null ? "No target" :
             focus.isMarket ? focus.title + "  ·  Y Browse" : focus.title;
 
+        // The newcomer guide's current goal, with how far away it is once the player is not
+        // already standing at it. Empty when the server has no guide or every goal is met.
+        public static string Goal(PlayerSnapshot local, float x, float z)
+        {
+            if (local == null || local.guideCount <= 0 || string.IsNullOrEmpty(local.guideStep)) return "";
+            var line = "Goal " + (local.guideIndex + 1) + "/" + local.guideCount + "  ·  " + local.guideText;
+            if (!local.hasGuideTarget) return line;
+            var dx = local.guideX - x;
+            var dz = local.guideZ - z;
+            var distance = Mathf.Sqrt(dx * dx + dz * dz);
+            return distance < GoalReach ? line : line + "  ·  " + Mathf.RoundToInt(distance) + " m";
+        }
+
+        public const float GoalReach = 3f;
+
         public static string Inventory(FarmSnapshot farm)
         {
             if (farm == null) return "";

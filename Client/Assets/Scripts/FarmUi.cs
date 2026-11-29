@@ -27,6 +27,9 @@ namespace StorybookFarm.Client
         private Font font; private Sprite pill, circle;
         private Text inventoryText, targetText, statusText, connText, actLabel, zoneText, modeText;
         private Text clockText;
+        private Text goalText;
+        private GameObject goalPlate;
+        private string lastGoal = "!";
         private Text feedbackText;
         private float feedbackUntil;
         private Image actImage, connImage;
@@ -182,6 +185,13 @@ namespace StorybookFarm.Client
             var clock = Pill("Clock plate", safeRoot, new Vector2(1f, 1f), new Vector2(250, 28), new Vector2(-140, -52),
                 new Color(1f, .95f, .85f, .62f));
             clockText = Text(clock, "", 15, Ink);
+            // The newcomer's goal sits under the clock: present, but out of the way of the
+            // action plates in the middle.
+            goalPlate = Pill("Goal plate", safeRoot, new Vector2(1f, 1f), new Vector2(420, 48), new Vector2(-226, -92),
+                new Color(1f, .95f, .85f, .78f));
+            goalText = Text(goalPlate, "", 15, Ink);
+            ((RectTransform)goalText.transform).sizeDelta = new Vector2(396, 44);
+            goalPlate.SetActive(false);
             var conn = Pill("Connection", safeRoot, new Vector2(1f, 1f), new Vector2(170, 32), new Vector2(-100, -16), Moss);
             connImage = conn.GetComponent<Image>(); connText = Text(conn, "Offline", 16, Color.white);
             var status = Pill("Status", safeRoot, new Vector2(.5f, 0f), new Vector2(520, 30), new Vector2(0, 22), Panel);
@@ -1234,6 +1244,14 @@ namespace StorybookFarm.Client
                                    "\n\nSKILLS\n" + HudText.Skills(local) + "\n\n" + HudText.Journal(local);
             }
             Set(ref lastClock, clockText, HudText.Clock(world));
+        }
+
+        public void SetGoal(string line)
+        {
+            if (goalPlate == null || line == null || line == lastGoal) return;
+            lastGoal = line;
+            goalText.text = line;
+            goalPlate.SetActive(line.Length > 0);
         }
 
         public void SetFocus(FarmFocus focus, int countdown)

@@ -126,6 +126,23 @@ namespace StorybookFarm.Client.Tests
         }
 
         [Test]
+        public void GoalLineCountsStepsAndDistanceUntilThePlayerArrives()
+        {
+            var local = new PlayerSnapshot
+            {
+                guideStep = "sell", guideText = "Sell it.", guideIndex = 5, guideCount = 9,
+                hasGuideTarget = true, guideX = 6, guideZ = -3
+            };
+            Assert.That(HudText.Goal(local, 6, 9), Is.EqualTo("Goal 6/9  ·  Sell it.  ·  12 m"));
+            Assert.That(HudText.Goal(local, 6, -2), Is.EqualTo("Goal 6/9  ·  Sell it."));
+            local.guideStep = "";
+            Assert.That(HudText.Goal(local, 0, 0), Is.Empty);
+            // An older server sends no guide at all.
+            Assert.That(HudText.Goal(new PlayerSnapshot(), 0, 0), Is.Empty);
+            Assert.That(HudText.Goal(null, 0, 0), Is.Empty);
+        }
+
+        [Test]
         public void InventoryLineShowsAllThreeCounters()
         {
             Assert.That(HudText.Inventory(null), Is.EqualTo(""));
