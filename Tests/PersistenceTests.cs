@@ -242,6 +242,21 @@ public sealed class PersistenceTests
     }
 
     [Fact]
+    public void Rotating_the_backup_leaves_no_second_temporary_file_behind()
+    {
+        // The backup used to be a copy through <save>.bak.tmp, which cost a second durable write
+        // per save. The commit swap rotates the generation itself, so neither temp file survives.
+        using var temp = new TempSave();
+        using var store = new FileFarmStore(temp.SavePath);
+        store.Save(new FarmData { Coins = 11, Revision = 1 });
+        store.Save(new FarmData { Coins = 22, Revision = 2 });
+        Assert.False(File.Exists(temp.SavePath + ".bak.tmp"));
+        Assert.False(File.Exists(temp.SavePath + ".tmp"));
+        Assert.Equal(new[] { "farm.json", "farm.json.bak", "farm.json.lock" },
+            Directory.GetFiles(temp.DirectoryPath).Select(Path.GetFileName).OrderBy(name => name, StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Corrupt_save_is_recovered_from_the_backup_and_the_corrupt_bytes_are_kept()
     {
         using var temp = new TempSave();
