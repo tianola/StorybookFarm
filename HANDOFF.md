@@ -2,7 +2,7 @@
 
 > Read this file first. It is the entry point for any engineer or AI agent taking over the
 > project. The stable architecture notes remain useful; verification rows below reflect the live 2026-12-03 worktree.
-> Detailed companion documents are listed at the end.
+> Detailed companion documents are listed at the end. For what changed day by day, see `Docs/CHANGELOG.md`.
 
 ---
 

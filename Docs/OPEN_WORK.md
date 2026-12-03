@@ -135,7 +135,9 @@ What is left in those 14.4 KB is per-player state and quest lines, which change 
 - `Docs/FULL_GAME_PLAN.md` and the two GDDs describe ambition, not implementation. Do not plan work
   from them without checking `GAMEPLAY_SYSTEMS.md` first.
 - `HANDOVER_2026-10-23.md` is a stale snapshot; keep it for history, not as truth.
-- There is no `README.md` at the root; `HANDOFF.md` serves that purpose.
+- `README.md` at the root is an orientation page only (what the project is, how to build, test and
+  play it). `HANDOFF.md` remains the entry point for verified state and the next action.
+- The day-by-day record of what changed lives in `Docs/CHANGELOG.md`; `2026-12-03` is its first entry.
 - No license file and no contribution guide exist.
 
 ## 4. Known bugs / sharp edges (not yet fixed)
