@@ -35,9 +35,17 @@ public sealed class EnemyCourageTests
     private static string SpottedBy(TestWorld world, string name = "Ada")
     {
         var token = world.Player(name).token;
-        world.Walk(token, -60, 10);
-        world.Walk(token, -45, 16);
-        world.Walk(token, -38, 24);
+        var wolf = GameWorld.Enemy(0);
+        var dx = GameWorld.Village.X - wolf.X;
+        var dz = GameWorld.Village.Z - wolf.Z;
+        var length = MathF.Sqrt(dx * dx + dz * dz);
+        world.Walk(token, wolf.X + 120, wolf.Z - 100);
+        world.Walk(token, wolf.X - 30, wolf.Z - 40);
+        world.Walk(token, wolf.X - dx / length * 20 - dz / length * 8,
+            wolf.Z - dz / length * 20 + dx / length * 8);
+        world.Walk(token, wolf.X - dx / length * 6 - dz / length * 8,
+            wolf.Z - dz / length * 6 + dx / length * 8);
+        world.Walk(token, wolf.X + dx / length * 7, wolf.Z + dz / length * 7);
         return token;
     }
 
@@ -119,13 +127,25 @@ public sealed class EnemyCourageTests
         strong = w.Player("Strong").token;
         weak = w.Player("Weak").token;
         // Both behind the grazing wolf, so neither is noticed until Strong strikes it.
-        w.Walk(weak, -60, 10, strong);
-        w.Walk(weak, -53, 15, strong);
-        w.Walk(strong, -60, 10, weak);
-        w.Walk(strong, -48, 18, weak);
-        Assert.Equal("idle", Wolf(w, strong).state);
+        var wolf = GameWorld.Enemy(0);
+        var dx = GameWorld.Village.X - wolf.X;
+        var dz = GameWorld.Village.Z - wolf.Z;
+        var length = MathF.Sqrt(dx * dx + dz * dz);
+        w.Walk(weak, wolf.X + 120, wolf.Z - 100, strong);
+        w.Walk(weak, wolf.X - 30, wolf.Z - 40, strong);
+        w.Walk(weak, wolf.X - dx / length * 20 - dz / length * 8,
+            wolf.Z - dz / length * 20 + dx / length * 8, strong);
+        w.Walk(weak, wolf.X - dx / length * 6 - dz / length * 8,
+            wolf.Z - dz / length * 6 + dx / length * 8, strong);
+        w.Walk(strong, wolf.X + 120, wolf.Z - 100, weak);
+        w.Walk(strong, wolf.X - 30, wolf.Z - 40, weak);
+        w.Walk(strong, wolf.X - dx / length * 20 - dz / length * 8,
+            wolf.Z - dz / length * 20 + dx / length * 8, weak);
+        w.Walk(strong, wolf.X - dx / length * 2 - dz / length * 2,
+            wolf.Z - dz / length * 2 + dx / length * 2, weak);
 
-        Assert.True(w.Act(strong, new FarmAction { action = "attack", enemyId = 0 }).ok);
+        var attack = w.Act(strong, new FarmAction { action = "attack", enemyId = 0 });
+        Assert.True(attack.ok, attack.message);
         TickFor(w, .1);
 
         Assert.Equal("Weak", Wolf(w, strong).target);

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using StorybookFarm.Client.World;
+using StorybookFarm.Protocol;
 using UnityEngine;
 
 namespace StorybookFarm.Client.Tests
@@ -63,6 +64,47 @@ namespace StorybookFarm.Client.Tests
                             Is.GreaterThan(sites[i].Radius + sites[j].Radius),
                             sites[i].Biome + " overlaps " + sites[j].Biome + " at seed " + seed);
             }
+        }
+
+        [Test]
+        public void SeededRegionCentersStayNearTheirSharedGameplayAnchors()
+        {
+            for (int seed = 0; seed < 128; seed++)
+            {
+                foreach (var anchor in WorldRegionAnchors.All)
+                {
+                    var site = WorldGen.Site(seed, (BiomeId)System.Enum.Parse(typeof(BiomeId), anchor.Id));
+                    var nominal = new Vector2(anchor.X, anchor.Z);
+                    Assert.That((site.Center - nominal).magnitude, Is.LessThanOrEqualTo(45f),
+                        anchor.Id + " scenery detached from its gameplay anchor at seed " + seed);
+                }
+            }
+        }
+
+        [Test]
+        public void QuestPostsAndRareResourcesStayInsideTheirNamedRegions()
+        {
+            var content = new[]
+            {
+                (BiomeId.Wood, new Vector2(-177, -89)),
+                (BiomeId.Grotto, new Vector2(110, 172)),
+                (BiomeId.Coast, new Vector2(149, -138)),
+                (BiomeId.Meadow, new Vector2(-96, 169)),
+                (BiomeId.Highlands, new Vector2(-8, -222)),
+                (BiomeId.Ruins, new Vector2(210, 29)),
+                (BiomeId.Pinewood, new Vector2(-34, 220)),
+                (BiomeId.Marsh, new Vector2(214, 126)),
+                (BiomeId.Badlands, new Vector2(204, -162)),
+                // The four regional quest givers added for the regions that had none.
+                (BiomeId.Coast, new Vector2(145, -141)),
+                (BiomeId.Meadow, new Vector2(-94, 171)),
+                (BiomeId.Highlands, new Vector2(-4, -220)),
+                (BiomeId.Grotto, new Vector2(113, 176))
+            };
+            for (int seed = 0; seed < 128; seed++)
+                foreach (var point in content)
+                    Assert.That(WorldGen.BiomeAt(seed, point.Item2), Is.EqualTo(point.Item1),
+                        point.Item1 + " content detached from scenery at seed " + seed + " position " + point.Item2);
         }
 
         [Test]

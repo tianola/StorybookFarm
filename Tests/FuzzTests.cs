@@ -141,7 +141,7 @@ public sealed class FarmRulesFuzzTests
     private static readonly string[] Verbs =
     {
         "plant", "plant", "water", "water", "harvest", "harvest",
-        "sell", "buySeeds", "buildPlot"
+        "tend", "sell", "buySeeds", "buildPlot"
     };
 
     [Fact]
@@ -209,22 +209,45 @@ public sealed class FarmRulesFuzzTests
 
         var plantedBefore = before.plots.Count(plot => plot.stage != "empty");
         var plantedAfter = after.plots.Count(plot => plot.stage != "empty");
+        // Produce is priced at what the market would actually pay for it, quality bonus included,
+        // so selling is an exact transfer inside the ledger instead of an approximate one.
         long Value(FarmSnapshot farm, int planted) =>
-            farm.coins + 3L * farm.seeds + 8L * farm.harvest + 3L * planted;
+            farm.coins + 3L * farm.seeds + farm.harvestValue + 3L * planted;
         var delta = Value(after, plantedAfter) - Value(before, plantedBefore);
-
-        // Value only ever appears from a ripe bed (a seeded bed is worth 3, its produce 8 x yield)
-        // and only ever leaves as land. Every other command is a transfer inside the ledger.
-        var allowed = new HashSet<long> { 0 };
-        for (var yield = 1; yield <= 3; yield++) allowed.Add(8L * yield - 3);
-        if (after.plots.Length > before.plots.Length)
-            allowed.Add(-FarmRules.PlotBuildCost(before.plots.Length));
-        Assert.True(allowed.Contains(delta),
-            $"{where}: farm value moved by {delta} (allowed: {string.Join(", ", allowed.OrderBy(value => value))}).");
 
         var coins = after.coins - before.coins;
         var seeds = after.seeds - before.seeds;
         var harvest = after.harvest - before.harvest;
+
+        if (harvest > 0)
+        {
+            // Value only ever appears from a ripe bed: a seeded bed is worth 3, and its crates are
+            // worth the flat 8 plus up to 10 each for what the soil gave.
+            var yield = after.world.harvestYield;
+            Assert.Equal(yield, harvest);
+            Assert.Equal(before.coins, after.coins); // harvesting never pays directly
+            Assert.InRange(delta, 8L * yield - 3, 18L * yield - 3);
+        }
+        else if (harvest < 0 && coins == 0)
+        {
+            // Composting spends a crate on the ground. The ledger does not price soil, so the
+            // invested crate reads as value leaving: one crate, never more.
+            Assert.Equal(-1, harvest);
+            Assert.InRange(delta, -18, -8);
+            Assert.True(after.plots.Any(plot =>
+                    plot.richness > before.plots.Single(entry => entry.id == plot.id).richness),
+                $"{where}: a crate was composted but no bed got richer.");
+        }
+        else
+        {
+            // Everything else is a transfer inside the ledger, or land bought with coins.
+            var allowed = new HashSet<long> { 0 };
+            if (after.plots.Length > before.plots.Length)
+                allowed.Add(-FarmRules.PlotBuildCost(before.plots.Length));
+            Assert.True(allowed.Contains(delta),
+                $"{where}: farm value moved by {delta} (allowed: {string.Join(", ", allowed.OrderBy(value => value))}).");
+        }
+
         if (coins < 0)
         {
             Assert.True(seeds > 0 || after.plots.Length > before.plots.Length,
@@ -235,14 +258,10 @@ public sealed class FarmRulesFuzzTests
         if (coins > 0)
         {
             Assert.Equal(0, after.harvest); // selling empties the crate
-            Assert.Equal(8L * before.harvest, coins);
-        }
-        if (harvest > 0)
-        {
-            Assert.Equal(before.coins, after.coins); // harvesting never pays directly
-            Assert.Equal(after.world.harvestYield, harvest);
+            Assert.Equal(before.harvestValue, coins);
         }
         Assert.True(after.coins >= 0 && after.seeds >= 0 && after.harvest >= 0);
+        Assert.All(after.plots, plot => Assert.InRange(plot.richness, 0, FarmRules.MaxRichness));
     }
 
     private static FarmAction NextCommand(TestWorld world, Random rng, string token, FarmSnapshot farm)

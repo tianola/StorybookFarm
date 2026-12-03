@@ -14,7 +14,7 @@ Line counts change; the responsibilities do not.
 | `Program.cs` | process entry | `AppHost.Build(args).Run()` |
 | `AppHost.cs` | HTTP host: endpoint mapping, method guards, rate limiting, loopback guards, diagnostics endpoint, content bootstrap, config parsing (`Farm:SavePath`, `Farm:GrowSeconds`, `Farm:ModsPath`, `Farm:DiagnosticsToken`, `Farm:JournalPath`, `Farm:ProbeVehicle`), shutdown summary | `Build`, `ResolveUrls`, `GuardAgainstPublicExposure`, `ReadGrowSeconds` |
 | `FarmService.cs` | the single world instance: sessions, `gate` lock, join/leave/reclaim, transaction on `Act`, snapshot assembly, static view cache, quest sharing, claim hashing, vehicle persistence, probe grant | `Join`, `GetFarm`, `Move`, `Act`, `Leave`, `BuildSnapshot`, `Snapshot` |
-| `FarmData.cs` | persisted world document (version 5) + normalization/migration | `FarmData`, `Normalize`, `Copy`, `FarmData.CurrentVersion` |
+| `FarmData.cs` | persisted world document (version 7) + normalization/migration | `FarmData`, `Normalize`, `Copy`, `FarmData.CurrentVersion` |
 | `FileFarmStore.cs` | atomic JSON persistence, 1 MiB limit, exclusive lock file, validation | `Load`, `Save`, `Validate`, `IFarmStore` |
 | `AtomicFile.cs` | durable write helper (temp + flush + replace/rotate) | `Write`, used by the store and logs |
 | `ApiResult.cs` | `(status, value, error)` result carrier | `Success`, `Failure` |
@@ -31,7 +31,7 @@ Line counts change; the responsibilities do not.
 | `Items.cs` | item and recipe catalogs, shop stock, inventory helpers, tool/quality stats | `ItemCatalog`, `RecipeCatalog`, `Inventory` |
 | `Npcs.cs` | villagers and quest catalog/definitions | `NpcCatalog`, `QuestCatalog` |
 | `Rhythm.cs` | daily schedule: shop/shift hours, villager posts, daily chore rotation | `Stage`, `DailyQuest`, hour constants |
-| `GameWorld.cs` | authored layout: nodes, enemies, POIs, vehicles, village/spawn, bounds, clock | `WorldClock.At`, `Node`, `Enemy`, `Vehicle`, `InSafeZone` |
+| `GameWorld.cs` | authored layout: nodes, enemies, POIs, vehicles, village/spawn, bounds, clock; regional content must align to shared anchors | `WorldClock.At`, `Node`, `Enemy`, `Vehicle`, `InSafeZone` |
 | `Trades.cs` | per-session barter offers, expiry, atomic exchange | `TradeRules`, `TradeOffer` |
 | `Pings.cs` | waypoint lifetime/cooldown and visibility rule | `PingRules` |
 | `Emotes.cs` | emote catalog and display window | `EmoteCatalog` |
@@ -55,10 +55,11 @@ Line counts change; the responsibilities do not.
 | File | Responsibility |
 | --- | --- |
 | `Shared/Runtime/Contracts.cs` | every wire DTO + `WorldBounds`. Plain `[Serializable]` classes, public fields — Unity `JsonUtility` compatible. **Additive changes only.** |
+| `Shared/Runtime/WorldRegionAnchors.cs` | shared nominal biome bearings, reaches and radii used by `WorldGen` and server content alignment; not wire data |
 | `Shared/Runtime/StorybookFarm.Protocol.asmdef` | Unity assembly definition so the client sees the contracts as a package |
 | `Shared/package.json` | package id `com.storybookfarm.protocol` |
 
-## Tests (`Tests/`, xUnit, 289 tests)
+## Tests (`Tests/`, xUnit; 348 pass as of 2026-12-03)
 
 | File | Covers |
 | --- | --- |

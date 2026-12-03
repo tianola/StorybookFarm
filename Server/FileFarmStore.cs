@@ -187,6 +187,13 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
                     animal.ReadyAtUnixMs < 0))
                 throw new InvalidDataException("Farm save has unknown or invalid wildlife.");
         }
+        if (data.Version >= 7)
+        {
+            if (data.HarvestPoints < 0 || data.HarvestPoints > (long)data.Harvest * FarmRules.MaxRichness)
+                throw new InvalidDataException("Farm save has an impossible produce quality.");
+            if (data.Plots.Any(plot => plot.Richness is < 0 or > FarmRules.MaxRichness || plot.RichnessAtUnixMs < 0))
+                throw new InvalidDataException("Farm save has invalid soil.");
+        }
         if (data.Version >= 3)
         {
             if (data.Containers is null)

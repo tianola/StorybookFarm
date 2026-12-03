@@ -19,6 +19,22 @@ public static class FarmRules
     public const int SeedPrice = 3;
     public const int HarvestPrice = 8;
     public const double DefaultGrowSeconds = 60;
+    // ---- soil ----
+    // A bed is not an infinite tap. Every harvest takes something out of the ground, a bare bed
+    // recovers slowly on its own, and composting a crate of your own produce puts it back at
+    // once. The market pays for what the soil gave, so the farm that is worked thoughtfully is
+    // worth more than the one that is strip-mined — and the choice is a real one, because the
+    // crate that feeds the soil is the crate you did not sell.
+    public const int MaxRichness = 100;
+    public const int StartingRichness = 55;
+    public const int HarvestDrain = 14;
+    public const int CompostRichness = 20;
+    public const int FallowRichnessPerMinute = 5;
+    // Below this the ground is worth feeding before sowing again; the client offers composting
+    // instead of planting on a bed this thin.
+    public const int PoorSoil = 40;
+    // What a crate of top-quality produce is worth over the flat price, at full richness.
+    public const int QualityBonusDivisor = 10;
     public const double PlotRadius = 2.6;
     public const double MarketRadius = 3;
     public const float MarketX = 6;
@@ -76,13 +92,46 @@ public static class FarmRules
     public static string Stage(PlotData plot, long now) =>
         plot.Stage == "watered" && now >= plot.ReadyAtUnixMs ? "ready" : plot.Stage;
 
+    // The live standing of the soil: what was last written down, plus whatever a bare bed has
+    // recovered since. A planted bed holds its value, so resting the ground is a choice between
+    // sowing now and sowing better later.
+    public static int Richness(PlotData plot, long now)
+    {
+        var value = plot.Richness;
+        if (plot.Stage == "empty" && plot.RichnessAtUnixMs > 0 && now > plot.RichnessAtUnixMs)
+            value += (int)Math.Min(MaxRichness, (now - plot.RichnessAtUnixMs) / 60_000 * FallowRichnessPerMinute);
+        return Math.Clamp(value, 0, MaxRichness);
+    }
+
+    // Writes the recovered value down, so every later reading counts from this instant. Called
+    // on any change to a bed: the recovery must never be banked twice.
+    public static PlotData Settle(PlotData plot, long now) =>
+        plot with { Richness = Richness(plot, now), RichnessAtUnixMs = now };
+
+    public static string SoilName(int richness) => richness switch
+    {
+        < 25 => "spent",
+        < 50 => "thin",
+        < 75 => "good",
+        _ => "rich"
+    };
+
+    // The average quality behind the stored produce, and the word the market uses for it.
+    public static int HarvestQuality(FarmData farm) =>
+        farm.Harvest <= 0 ? 0 : Math.Clamp(farm.HarvestPoints / farm.Harvest, 0, MaxRichness);
+
+    // Flat price per crate plus a bonus for what the soil gave. Integer throughout: the sum of
+    // the crates' quality is stored, so the payout never depends on rounding an average.
+    public static int HarvestValue(FarmData farm) =>
+        farm.Harvest * HarvestPrice + Math.Max(0, farm.HarvestPoints) / QualityBonusDivisor;
+
     public static string? Validate(FarmAction? request)
     {
         if (request is null || !Guid.TryParse(request.commandId, out var id) || id == Guid.Empty)
             return "A nonempty GUID commandId is required.";
-        if (request.action is not ("plant" or "water" or "harvest" or "sell" or "buySeeds" or "buildPlot"))
+        if (request.action is not ("plant" or "water" or "harvest" or "tend" or "sell" or "buySeeds" or "buildPlot"))
             return "Unknown action.";
-        if (request.action is "plant" or "water" or "harvest" && request.plotId < 0)
+        if (request.action is "plant" or "water" or "harvest" or "tend" && request.plotId < 0)
             return "Unknown plot ID.";
         if (request.action == "buildPlot" && (!float.IsFinite(request.plotX) || !float.IsFinite(request.plotZ)))
             return "Plot placement must use finite coordinates.";
@@ -97,9 +146,9 @@ public static class FarmRules
         var marketAction = request.action is "sell" or "buySeeds";
         if (request.action == "buildPlot")
             return BuildPlot(current, request, x, z, out candidate);
-        var plotIndex = request.action is "plant" or "water" or "harvest"
+        var plotIndex = request.action is "plant" or "water" or "harvest" or "tend"
             ? Array.FindIndex(current.Plots, plot => plot.Id == request.plotId) : -1;
-        if (request.action is "plant" or "water" or "harvest" && plotIndex < 0)
+        if (request.action is "plant" or "water" or "harvest" or "tend" && plotIndex < 0)
             return new(false, "That plot no longer exists.");
         var target = marketAction ? (MarketX, MarketZ) : PlotPosition(current.Plots[Math.Max(0, plotIndex)]);
         var radius = marketAction ? MarketRadius : PlotRadius;
@@ -111,6 +160,7 @@ public static class FarmRules
             return new(false, "The market stall is closed; it trades " + Rhythm.MarketHoursLabel + ".");
 
         var plot = marketAction ? null : current.Plots[plotIndex];
+        string message;
         switch (request.action)
         {
             case "plant":
@@ -118,7 +168,9 @@ public static class FarmRules
                 if (current.Seeds < 1) return new(false, "No seeds left. Buy seeds at the market.");
                 // mutate only after Copy() invariant
                 candidate = current.Copy() with { Seeds = checked(current.Seeds - 1) };
-                candidate.Plots[plotIndex] = plot with { Stage = "planted", ReadyAtUnixMs = 0 };
+                var sown = Settle(plot, now);
+                candidate.Plots[plotIndex] = sown with { Stage = "planted", ReadyAtUnixMs = 0 };
+                message = "Seed planted in " + SoilName(sown.Richness) + " soil.";
                 break;
             case "water":
                 if (plot!.Stage != "planted") return new(false, "Only a planted crop needs water.");
@@ -128,31 +180,69 @@ public static class FarmRules
                     Stage = "watered",
                     ReadyAtUnixMs = checked(now + GrowMilliseconds(growMilliseconds, season))
                 };
+                message = "Crop watered. Ready in " +
+                          Math.Max(1, (int)Math.Round(GrowMilliseconds(growMilliseconds, season) / 1000.0)) +
+                          "s (" + farming.Label + ").";
                 break;
             case "harvest":
                 if (Stage(plot!, now) != "ready") return new(false, "This crop is not ready.");
-                candidate = current.Copy() with { Harvest = checked(current.Harvest + farming.HarvestYield) };
-                candidate.Plots[plotIndex] = plot! with { Stage = "empty", ReadyAtUnixMs = 0 };
+                // What the ground gave travels with the crates: the market pays for it, and the
+                // bed is poorer for it until it is fed or rested.
+                var gave = Richness(plot!, now);
+                candidate = current.Copy() with
+                {
+                    Harvest = checked(current.Harvest + farming.HarvestYield),
+                    HarvestPoints = checked(current.HarvestPoints + farming.HarvestYield * gave)
+                };
+                candidate.Plots[plotIndex] = plot! with
+                {
+                    Stage = "empty",
+                    ReadyAtUnixMs = 0,
+                    Richness = Math.Max(0, gave - HarvestDrain),
+                    RichnessAtUnixMs = now
+                };
+                message = "Harvest collected: " + farming.HarvestYield + " produce from " + SoilName(gave) +
+                          " soil (" + farming.Label + "). The bed is " +
+                          SoilName(Math.Max(0, gave - HarvestDrain)) + " now.";
+                break;
+            case "tend":
+                if (plot!.Stage != "empty") return new(false, "Compost goes into a bare bed.");
+                if (current.Harvest < 1) return new(false, "You need a crate of produce to compost.");
+                var fed = Settle(plot, now);
+                if (fed.Richness >= MaxRichness) return new(false, "This bed is already in the best heart it can be.");
+                // One crate of your own produce, of the barn's average quality, goes back into
+                // the ground. Spending the average leaves what is left worth the same per crate.
+                var spent = HarvestQuality(current);
+                candidate = current.Copy() with
+                {
+                    Harvest = current.Harvest - 1,
+                    HarvestPoints = Math.Max(0, current.HarvestPoints - spent)
+                };
+                var richer = Math.Min(MaxRichness, fed.Richness + CompostRichness);
+                candidate.Plots[plotIndex] = fed with { Richness = richer };
+                message = "Composted a crate into the bed: soil is " + SoilName(richer) + " (" + richer + "/100).";
                 break;
             case "sell":
                 if (current.Harvest == 0) return new(false, "There is no harvest to sell.");
-                candidate = current with { Coins = checked(current.Coins + current.Harvest * HarvestPrice), Harvest = 0 };
+                var paid = HarvestValue(current);
+                var quality = HarvestQuality(current);
+                candidate = current with
+                {
+                    Coins = checked(current.Coins + paid),
+                    Harvest = 0,
+                    HarvestPoints = 0
+                };
+                message = "Sold " + current.Harvest + " crates of " + SoilName(quality) + "-soil produce for " +
+                          paid + " coins.";
                 break;
-            case "buySeeds":
+            default:
                 if (current.Coins < SeedPrice) return new(false, "Not enough coins for a seed.");
                 candidate = current with { Coins = current.Coins - SeedPrice, Seeds = checked(current.Seeds + 1) };
+                message = "Seed purchased.";
                 break;
         }
         candidate = candidate with { Revision = checked(current.Revision + 1) };
-        return new(true, request.action switch
-        {
-            "plant" => "Seed planted.",
-            "water" => "Crop watered. Ready in " +
-                       Math.Max(1, (int)Math.Round(GrowMilliseconds(growMilliseconds, season) / 1000.0)) +
-                       "s (" + farming.Label + ").",
-            "harvest" => "Harvest collected: " + farming.HarvestYield + " produce (" + farming.Label + ").",
-            "sell" => "Harvest sold.", _ => "Seed purchased."
-        });
+        return new(true, message);
     }
 
     private static CommandOutcome BuildPlot(FarmData current, FarmAction request, float x, float z, out FarmData candidate)

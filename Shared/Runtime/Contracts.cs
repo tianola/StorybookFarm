@@ -117,6 +117,14 @@ namespace StorybookFarm.Protocol
         public int coins;
         public int seeds;
         public int harvest;
+        // The average soil quality behind the produce in the barn, 0-100, and the word for it.
+        // It is what the market pays a bonus on, so two farms with the same crate count can be
+        // worth very different money.
+        public int harvestQuality;
+        public string harvestQualityName;
+        // What the market would pay for the whole barn right now: the flat price per crate plus
+        // the quality bonus. Sent rather than derived, so the HUD and the ledger agree exactly.
+        public int harvestValue;
         public PlotSnapshot[] plots;
         public PlayerSnapshot[] players;
         public NodeSnapshot[] nodes;
@@ -270,6 +278,10 @@ namespace StorybookFarm.Protocol
         public float z;
         public string stage;
         public long readyAtUnixMs;
+        // How much the soil of this bed has left to give, 0-100, and the word for it. Harvesting
+        // takes from it, composting puts back, and a bed left bare recovers on its own.
+        public int richness;
+        public string soil;
     }
 
     [Serializable]

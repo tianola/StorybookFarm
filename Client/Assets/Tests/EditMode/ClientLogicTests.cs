@@ -71,6 +71,19 @@ namespace StorybookFarm.Client.Tests
             Assert.That(FarmRules.ContextAction(Farm(), new Vector2(0, -8), true), Is.Null);
         }
 
+        // Tired ground changes the one context action from sowing to feeding, but only when
+        // there is a crate to feed it with — otherwise the prompt would offer nothing to do.
+        [TestCase(20, 2, "tend")]
+        [TestCase(20, 0, "plant")]
+        [TestCase(80, 2, "plant")]
+        public void SpentSoilOffersCompostingBeforeSowing(int richness, int harvest, string expected)
+        {
+            var farm = Farm();
+            farm.harvest = harvest;
+            farm.plots[0].richness = richness;
+            Assert.That(FarmRules.ContextAction(farm, Vector2.zero, true), Is.EqualTo(expected));
+        }
+
         [Test] public void EmptySeedInventoryDisablesPlant()
         {
             var farm = Farm(); farm.seeds = 0;
@@ -127,6 +140,20 @@ namespace StorybookFarm.Client.Tests
             Assert.That(store.Apply(Farm(5, 199000), "me"), Is.False);
             Assert.That(store.Current.serverUnixMs, Is.EqualTo(200000));
             Assert.That(store.Apply(Farm(5, 201000), "me"), Is.True);
+        }
+
+        [Test] public void RejoinRebasesTheGateWhenTheWorldRolledBack()
+        {
+            var store = new SnapshotStore();
+            Assert.That(store.Apply(Farm(9, 200000), "me"), Is.True);
+            // A restart on a fresh save or the recovered backup answers with a lower revision.
+            Assert.That(store.NeedsRebase(3), Is.True, "a join must notice the world moved back");
+            Assert.That(store.Apply(Farm(3, 100000), "me"), Is.False,
+                "the poll guard still drops older replies while a session is live");
+            store.Reset(); // what the join does once it sees the rewind
+            Assert.That(store.Apply(Farm(3, 100000), "me"), Is.True, "the rebased session accepts its world");
+            Assert.That(store.NeedsRebase(10), Is.False);
+            Assert.That(store.Apply(Farm(10, 101000), "me"), Is.True);
         }
 
         [Test] public void RemoteUpdatesRetainStableIdentityAndRemoveMissingPlayers()

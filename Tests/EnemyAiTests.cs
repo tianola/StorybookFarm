@@ -19,12 +19,31 @@ public sealed class EnemyAiTests
     private static double Gap(EnemySnapshot enemy, PlayerSnapshot player) =>
         Math.Sqrt(Math.Pow(enemy.x - player.x, 2) + Math.Pow(enemy.z - player.z, 2));
 
-    // The wolf at (-45, 22) watches the village road, so its back is to the west. Any point west
-    // or south of it is inside its sight radius but outside its vision cone.
+    private static EnemyDef WolfDef => GameWorld.Enemy(0);
+    private static (float X, float Z) Behind(float distance, float side = 8f)
+    {
+        var dx = GameWorld.Village.X - WolfDef.X;
+        var dz = GameWorld.Village.Z - WolfDef.Z;
+        var length = MathF.Sqrt(dx * dx + dz * dz);
+        return (WolfDef.X - dx / length * distance - dz / length * side,
+            WolfDef.Z - dz / length * distance + dx / length * side);
+    }
+    private static (float X, float Z) Ahead(float distance)
+    {
+        var dx = GameWorld.Village.X - WolfDef.X;
+        var dz = GameWorld.Village.Z - WolfDef.Z;
+        var length = MathF.Sqrt(dx * dx + dz * dz);
+        return (WolfDef.X + dx / length * distance, WolfDef.Z + dz / length * distance);
+    }
+
     private static void ApproachFromBehind(TestWorld world, string token, params string[] keepAlive)
     {
-        world.Walk(token, -60, 10, keepAlive);
-        world.Walk(token, -45, 16, keepAlive);
+        world.Walk(token, WolfDef.X + 120, WolfDef.Z - 100, keepAlive);
+        world.Walk(token, WolfDef.X - 30, WolfDef.Z - 40, keepAlive);
+        var far = Behind(20);
+        var near = Behind(6);
+        world.Walk(token, far.X, far.Z, keepAlive);
+        world.Walk(token, near.X, near.Z, keepAlive);
     }
 
     [Fact]
@@ -40,8 +59,8 @@ public sealed class EnemyAiTests
             $"the player is {Gap(wolf, me):F1} m away, so only the vision cone can explain the wolf.");
         Assert.Equal("idle", wolf.state);
         Assert.Equal(string.Empty, wolf.target);
-        Assert.Equal(-45, wolf.x, 2);
-        Assert.Equal(22, wolf.z, 2);
+        Assert.Equal(WolfDef.X, wolf.x, 2);
+        Assert.Equal(WolfDef.Z, wolf.z, 2);
     }
 
     [Fact]
@@ -53,11 +72,12 @@ public sealed class EnemyAiTests
         Assert.Equal("idle", Beast(w, token, 0).state);
 
         // Step into the cone: the same radius, now inside its field of view.
-        w.Walk(token, -38, 24);
+        var spottedPoint = Ahead(7);
+        w.Walk(token, spottedPoint.X, spottedPoint.Z);
         var spotted = Beast(w, token, 0);
         Assert.Equal("chasing", spotted.state);
         Assert.Equal("Ada", spotted.target);
-        Assert.True(GameWorld.Distance(spotted.x, spotted.z, -45, 22) > .5,
+        Assert.True(GameWorld.Distance(spotted.x, spotted.z, WolfDef.X, WolfDef.Z) > .5,
             "a wolf that noticed the player must leave its post.");
 
         var before = Gap(spotted, Player(w, token));
@@ -75,7 +95,8 @@ public sealed class EnemyAiTests
         var hunter = w.Player("Ada").token;
         var watcher = w.Player("Watch").token;
         ApproachFromBehind(w, hunter, watcher);
-        w.Walk(hunter, -38, 24, watcher);
+        var spottedPoint = Ahead(7);
+        w.Walk(hunter, spottedPoint.X, spottedPoint.Z, watcher);
         w.Advance(1, hunter, watcher);
         Assert.Equal("chasing", Beast(w, watcher, 0).state);
 
@@ -95,8 +116,8 @@ public sealed class EnemyAiTests
         var home = Beast(w, watcher, 0);
         Assert.Equal("idle", home.state);
         Assert.Equal(string.Empty, home.target);
-        Assert.Equal(-45, home.x, 2);
-        Assert.Equal(22, home.z, 2);
+        Assert.Equal(WolfDef.X, home.x, 2);
+        Assert.Equal(WolfDef.Z, home.z, 2);
     }
 
     // Losing the trail is not the same as giving up on it. A beast that cannot see the prey any
@@ -109,7 +130,8 @@ public sealed class EnemyAiTests
         var hunter = w.Player("Ada").token;
         var watcher = w.Player("Watch").token;
         ApproachFromBehind(w, hunter, watcher);
-        w.Walk(hunter, -38, 24, watcher);
+        var spottedPoint = Ahead(7);
+        w.Walk(hunter, spottedPoint.X, spottedPoint.Z, watcher);
         w.Advance(1, hunter, watcher);
         Assert.Equal("chasing", Beast(w, watcher, 0).state);
 
@@ -153,21 +175,23 @@ public sealed class EnemyAiTests
         var hunter = w.Player("Ada").token;
         var watcher = w.Player("Watch").token;
         ApproachFromBehind(w, hunter, watcher);
-        w.Walk(hunter, -38, 24, watcher);
+        var spottedPoint = Ahead(7);
+        w.Walk(hunter, spottedPoint.X, spottedPoint.Z, watcher);
         Assert.Equal("chasing", Beast(w, watcher, 0).state);
 
         // Lead it east, off its own ground, in short hops so it keeps the prey in sight.
         EnemySnapshot wolf = Beast(w, watcher, 0);
-        for (var x = -36f; x <= -14f && wolf.state == "chasing"; x += 2f)
+        for (var distance = 8f; distance <= 34f && wolf.state == "chasing"; distance += 2f)
         {
-            w.Walk(hunter, x, 24, watcher);
+            var point = Ahead(distance);
+            w.Walk(hunter, point.X, point.Z, watcher);
             w.Advance(.5, hunter, watcher);
             wolf = Beast(w, watcher, 0);
         }
 
         Assert.Equal("searching", wolf.state);
         var stopped = (wolf.x, wolf.z);
-        var tether = GameWorld.Distance(wolf.x, wolf.z, -45, 22);
+        var tether = GameWorld.Distance(wolf.x, wolf.z, WolfDef.X, WolfDef.Z);
         Assert.True(tether >= EnemyAi.LeashRadius - 3,
             $"the hunt should have run to the tether, but the wolf is only {tether:F1} m from its post.");
         var me = w.Me(hunter);
@@ -189,7 +213,7 @@ public sealed class EnemyAiTests
         Assert.True(returned, "the tethered sweep must end in the walk home.");
         Assert.All(swept, point =>
         {
-            var leash = GameWorld.Distance(point.X, point.Z, -45, 22);
+            var leash = GameWorld.Distance(point.X, point.Z, WolfDef.X, WolfDef.Z);
             Assert.True(leash <= EnemyAi.LeashRadius + EnemyAi.SearchPointRadius + .5,
                 $"the sweep walked {leash:F1} m from the post, past the {EnemyAi.LeashRadius} m tether.");
             var drift = GameWorld.Distance(point.X, point.Z, stopped.x, stopped.z);
@@ -214,7 +238,8 @@ public sealed class EnemyAiTests
         var w = new TestWorld();
         var token = w.Player("Ada").token;
         ApproachFromBehind(w, token);
-        w.Walk(token, -45, 17);
+        var behind = Behind(2, 2);
+        w.Walk(token, behind.X, behind.Z);
         Assert.Equal("idle", Beast(w, token, 0).state);
 
         // A blow from behind turns the wolf onto the attacker, and the howl carries to its mate.
@@ -240,9 +265,11 @@ public sealed class EnemyAiTests
             var w = new TestWorld();
             var token = w.Player("Ada").token;
             ApproachFromBehind(w, token);
-            w.Walk(token, -38, 24);
+            var spottedPoint = Ahead(7);
+            w.Walk(token, spottedPoint.X, spottedPoint.Z);
             w.Advance(2, token);
-            w.Walk(token, -30, 20);
+            var lostPoint = Ahead(14);
+            w.Walk(token, lostPoint.X, lostPoint.Z);
             w.Advance(3, token);
             return w.Snapshot(token).enemies.Select(enemy => (enemy.state, enemy.target, enemy.x, enemy.z)).ToArray();
         }

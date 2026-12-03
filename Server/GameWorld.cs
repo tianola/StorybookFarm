@@ -65,24 +65,24 @@ public static class GameWorld
         new(6, "berry", -8f, 28f, "berry", 2, 3, null, 45_000, "Village berries"),
         new(7, "tree", -14f, 40f, "wood", 2, 3, "tree", 60_000, "Village oak"),
         new(8, "rock", 12f, 38f, "stone", 2, 3, null, 60_000, "Village quarry stone"),
-        new(9, "tree", -45f, 20f, "wood", 3, 4, "tree", 75_000, "Whisperwood pine"),
-        new(10, "tree", -50f, 25f, "wood", 3, 4, "tree", 75_000, "Whisperwood pine"),
-        new(11, "mushroom", -40f, 30f, "mushroom", 2, 3, null, 90_000, "Forest mushrooms"),
-        new(12, "ore", -30f, 45f, "ironOre", 1, 2, "ore", 120_000, "Iron seam"),
-        new(13, "crystal", 35f, 55f, "crystal", 1, 2, "ore", 180_000, "Grotto crystal"),
-        new(14, "crystal", 40f, 50f, "crystal", 1, 2, "ore", 180_000, "Grotto crystal"),
-        new(15, "ore", 48f, 20f, "ironOre", 1, 2, "ore", 120_000, "Mountain iron"),
-        new(16, "fish", 20f, 60f, "fish", 1, 2, "fish", 75_000, "Tideflats fishing spot"),
-        new(17, "fish", -20f, 55f, "fish", 1, 2, "fish", 75_000, "River bend"),
-        new(18, "rock", 55f, 10f, "stone", 2, 3, null, 60_000, "Highland boulder"),
-        new(19, "tree", 60f, 20f, "wood", 3, 4, "tree", 75_000, "Highland pine"),
-        new(20, "mushroom", 65f, 5f, "mushroom", 2, 3, null, 90_000, "Highland fungus"),
-        new(21, "berry", 45f, 40f, "berry", 2, 3, null, 45_000, "Meadow berries"),
-        new(22, "fiber", -55f, 55f, "fiber", 2, 3, null, 45_000, "Ruined flax"),
-        new(23, "ore", 10f, 68f, "ironOre", 1, 2, "ore", 120_000, "Ruined mine seam"),
-        new(24, "tree", -60f, -20f, "wood", 3, 4, "tree", 75_000, "Old growth"),
-        new(25, "crystal", -30f, -50f, "crystal", 1, 2, "ore", 180_000, "Sunken crystal"),
-        new(26, "rock", 30f, -40f, "stone", 2, 3, null, 60_000, "Roadside stone"),
+        new(9, "tree", -178f, -88f, "wood", 3, 4, "tree", 75_000, "Whisperwood pine"),
+        new(10, "tree", -173f, -96f, "wood", 3, 4, "tree", 75_000, "Whisperwood pine"),
+        new(11, "mushroom", -168f, -83f, "mushroom", 2, 3, null, 90_000, "Forest mushrooms"),
+        new(12, "ore", -184f, -91f, "ironOre", 1, 2, "ore", 120_000, "Iron seam"),
+        new(13, "crystal", 110f, 172f, "crystal", 1, 2, "ore", 180_000, "Grotto crystal"),
+        new(14, "crystal", 116f, 178f, "crystal", 1, 2, "ore", 180_000, "Grotto crystal"),
+        new(15, "ore", -6f, -220f, "ironOre", 1, 2, "ore", 120_000, "Mountain iron"),
+        new(16, "fish", 141f, -143f, "fish", 1, 2, "fish", 75_000, "Tideflats fishing spot"),
+        new(17, "fish", 149f, -138f, "fish", 1, 2, "fish", 75_000, "River bend"),
+        new(18, "rock", -1f, -226f, "stone", 2, 3, null, 60_000, "Highland boulder"),
+        new(19, "tree", -13f, -218f, "wood", 3, 4, "tree", 75_000, "Highland pine"),
+        new(20, "mushroom", 4f, -217f, "mushroom", 2, 3, null, 90_000, "Highland fungus"),
+        new(21, "berry", -96f, 169f, "berry", 2, 3, null, 45_000, "Meadow berries"),
+        new(22, "fiber", 205f, 31f, "fiber", 2, 3, null, 45_000, "Ruined flax"),
+        new(23, "ore", 213f, 26f, "ironOre", 1, 2, "ore", 120_000, "Ruined mine seam"),
+        new(24, "tree", -181f, -101f, "wood", 3, 4, "tree", 75_000, "Old growth"),
+        new(25, "crystal", 104f, 180f, "crystal", 1, 2, "ore", 180_000, "Sunken crystal"),
+        new(26, "rock", -88f, 178f, "stone", 2, 3, null, 60_000, "Roadside stone"),
         new(27, "berry", 2.5f, -5.5f, "berry", 2, 3, null, 45_000, "Arrival berries"),
         // The far regions, 2026-11-29. They are a walk from the village and they pay for it: the
         // yields are the best in the valley and the respawns are the slowest, so a trip out here
@@ -111,14 +111,14 @@ public static class GameWorld
 
     public static readonly EnemyDef[] Enemies =
     {
-        new(0, "wolf", "Grey wolf", -45f, 22f, 60, 8, 90_000, "hide", 2, 6, 25, false, 3.2f),
-        new(1, "wolf", "Grey wolf", -52f, 30f, 60, 8, 90_000, "hide", 2, 6, 25, false, 3.2f),
+        new(0, "wolf", "Grey wolf", -177f, -89f, 60, 8, 90_000, "hide", 2, 6, 25, false, 3.2f),
+        new(1, "wolf", "Grey wolf", -164f, -82f, 60, 8, 90_000, "hide", 2, 6, 25, false, 3.2f),
         new(2, "bandit", "Roadside bandit", 30f, 50f, 90, 12, 120_000, "ironOre", 1, 18, 40, false, 3.4f),
         new(3, "bandit", "Roadside bandit", 55f, 15f, 90, 12, 120_000, "ironOre", 1, 18, 40, false, 3.4f),
-        new(4, "golem", "Crystal golem", 35f, 55f, 160, 20, 180_000, "crystal", 2, 30, 70, false, 3.8f),
-        new(5, "wolf", "Highland wolf", 60f, 25f, 70, 9, 90_000, "hide", 2, 8, 28, false, 3.2f),
-        new(6, "boar", "Wild boar", 45f, 40f, 80, 10, 100_000, "hide", 3, 10, 30, false, 3.4f),
-        new(7, "warden", "The Ruined Warden", 10f, 68f, 420, 28, 240_000, "relic", 3, 120, 220, true, 4.5f)
+        new(4, "golem", "Crystal golem", 112f, 175f, 160, 20, 180_000, "crystal", 2, 30, 70, false, 3.8f),
+        new(5, "wolf", "Highland wolf", -8f, -222f, 70, 9, 90_000, "hide", 2, 8, 28, false, 3.2f),
+        new(6, "boar", "Wild boar", -92f, 166f, 80, 10, 100_000, "hide", 3, 10, 30, false, 3.4f),
+        new(7, "warden", "The Ruined Warden", 210f, 29f, 420, 28, 240_000, "relic", 3, 120, 220, true, 4.5f)
     };
 
     public static readonly PointOfInterest[] Points =

@@ -325,6 +325,7 @@ public static class GameRules
         profile = profile with { Items = Inventory.Add(profile.Items, def.Item, amount) };
         profile = ProfileRules.AddXp(profile, "gathering", 8 + def.Max);
         profile = QuestRules.Advance(profile, "gather", def.Item, amount);
+        profile = QuestRules.Advance(profile, "gatherNode", def.Id.ToString(), amount);
         next.Nodes[Array.FindIndex(next.Nodes, entry => entry.Id == def.Id)] =
             node with { ReadyAtUnixMs = now + def.RespawnMs };
         message = "Gathered " + amount + " " + ItemCatalog.Get(def.Item).Name + ".";

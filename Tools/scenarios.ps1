@@ -137,7 +137,15 @@ function Stop-ScenarioServer {
     if ($Passed -and $script:serverDir -and (Test-Path -LiteralPath $script:serverDir)) {
         foreach ($name in @('farm.json', 'farm.json.lock', 'farm.json.bak', 'farm.json.bak.tmp')) {
             $path = Join-Path $script:serverDir $name
-            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+            # A killed server can hold its save lock for a moment after Stop-Process returns, and
+            # $ErrorActionPreference is 'Stop' here: an unguarded Remove-Item turned a green
+            # profile run into an abort that skipped the result table and the artifact. Cleanup is
+            # best effort and must never decide the outcome of the run.
+            for ($attempt = 0; $attempt -lt 10; $attempt++) {
+                if (-not (Test-Path -LiteralPath $path)) { break }
+                try { Remove-Item -LiteralPath $path -Force -ErrorAction Stop; break }
+                catch { Start-Sleep -Milliseconds 200 }
+            }
         }
     }
 }
@@ -183,8 +191,11 @@ function Act {
 }
 
 function Move-To {
-    param([string]$Token, [string]$Name, [double]$X, [double]$Z, [int]$Seconds = 40)
+    # Far-region routes can be 200+ m; 40 s only covered the old village-sized test map.
+    param([string]$Token, [string]$Name, [double]$X, [double]$Z, [int]$Seconds = 120,
+        [string]$KeepAliveToken = '')
     $deadline = (Get-Date).AddSeconds($Seconds)
+    $steps = 0
     while ((Get-Date) -lt $deadline) {
         $farm = Get-Farm $Token
         $me = @($farm.players) | Where-Object { $_.name -eq $Name } | Select-Object -First 1
@@ -195,6 +206,8 @@ function Move-To {
         if ($distance -lt 0.35) { return }
         $move = Invoke-Api 'Post' '/api/move' $Token ([ordered]@{ x = $dx / $distance; z = $dz / $distance })
         if ($move.Status -ne 200) { throw "move failed with $($move.Status)" }
+        $steps++
+        if ($KeepAliveToken -and $steps % 20 -eq 0) { Get-Farm $KeepAliveToken | Out-Null }
         Start-Sleep -Milliseconds 110
     }
     throw "$Name did not reach $X,$Z in $Seconds s."
@@ -259,6 +272,31 @@ function Scenario-Farm {
     Check 'harvest pays the season''s yield' (($harvest.farm.harvest - $before.harvest) -eq $yield) `
         "delta=$($harvest.farm.harvest - $before.harvest) yield=$yield season=$($before.world.seasonName)"
     Check 'harvested bed is empty again' ((@($harvest.farm.plots) | Where-Object { $_.id -eq 0 }).stage -eq 'empty')
+    $soil = @($harvest.farm.plots) | Where-Object { $_.id -eq 0 }
+    $saleExpected = [int]$harvest.farm.harvestValue
+    Check 'harvest drains the bed and records produce quality' `
+        (($soil.richness -eq 41) -and ($harvest.farm.harvestQuality -eq 55) -and ($harvest.farm.harvestValue -gt (8 * $yield))) `
+        "soil=$($soil.richness) quality=$($harvest.farm.harvestQuality) value=$($harvest.farm.harvestValue)"
+    $compost = Act $token @{ action = 'tend'; plotId = 0 }
+    Check 'compost spends one crate and restores the bed' `
+        (($compost.ok -eq $true) -and ($compost.farm.harvest -eq ($harvest.farm.harvest - 1)) -and `
+         ((@($compost.farm.plots) | Where-Object { $_.id -eq 0 }).richness -eq 61)) `
+        "ok=$($compost.ok) crates=$($compost.farm.harvest) soil=$((@($compost.farm.plots) | Where-Object { $_.id -eq 0 }).richness)"
+    if ($compost.farm.harvest -eq 0) {
+        Move-To $token 'Farm Ada' -3 0
+        $secondPlant = Act $token @{ action = 'plant'; plotId = 0 }
+        $secondWater = Act $token @{ action = 'water'; plotId = 0 }
+        Start-Sleep -Milliseconds 2600
+        $secondHarvest = Act $token @{ action = 'harvest'; plotId = 0 }
+        Check 'second crop leaves produce after compost' (($secondPlant.ok -eq $true) -and ($secondWater.ok -eq $true) -and ($secondHarvest.ok -eq $true)) `
+            "plant=$($secondPlant.ok) water=$($secondWater.ok) harvest=$($secondHarvest.ok)"
+        $saleExpected = [int]$secondHarvest.farm.harvestValue
+    }
+    Move-To $token 'Farm Ada' 6 -3
+    $sale = Act $token @{ action = 'sell' }
+    Check 'market sale pays the exact quality adjusted value' `
+        (($sale.ok -eq $true) -and ($sale.farm.harvest -eq 0) -and ($sale.farm.coins -eq (30 + $saleExpected))) `
+        "ok=$($sale.ok) coins=$($sale.farm.coins)"
 }
 
 function Scenario-Trade {
@@ -308,7 +346,8 @@ function Scenario-Combat {
     Check 'attacking from the spawn is refused' ($far.ok -eq $false) $far.message
     Check 'the refusal explains the distance' ($far.message -match 'Move closer') $far.message
 
-    Move-To $token 'Combat Ada' -45 22 60
+    $wolf = Enemy-Of (Get-Farm $token) 0
+    Move-To $token 'Combat Ada' $wolf.x $wolf.z 120
     $before = Get-Farm $token
     $wolf = @($before.enemies) | Where-Object { $_.id -eq 0 }
     Check 'the wolf is alive before the blow' ($wolf.alive -eq $true) "health=$($wolf.health)"
@@ -422,8 +461,7 @@ function Scenario-Ping {
 function Scenario-Hunt {
     # Two independent clients: one baits the pack, the other only watches the wire. Every
     # assertion below reads the watcher's snapshot, so the proof is the protocol rather than the
-    # server's own bookkeeping. The wolf at (-45, 22) watches the village road to the east, so a
-    # hunter who circles to its west stands inside its sight radius but outside its vision cone.
+    # server's own bookkeeping. Resolve the authored post from the same world snapshot clients use.
     # The hunt's choreography (chase, lose sight inside the leash, search the trail) depends on the
     # wolf and the scripted player advancing together. With the 20 Hz world tick the wolf runs in
     # real time while this script's player only moves when a request lands, so on a loaded machine
@@ -435,8 +473,24 @@ function Scenario-Hunt {
     $watcher = Join-Farmer 'Hunt Watch' 'scenario-hunt-watch'
     Check 'the two clients hold different sessions' ($hunter -ne $watcher)
 
-    Move-To $hunter 'Hunt Ada' -60 10
-    Move-To $hunter 'Hunt Ada' -45 16
+    $farm = Get-Farm $watcher
+    $wolfHome = Enemy-Of $farm 0
+    $homeX = [double]$wolfHome.x
+    $homeZ = [double]$wolfHome.z
+    $facingLength = [Math]::Sqrt($homeX * $homeX + $homeZ * $homeZ)
+    $forwardX = -$homeX / $facingLength
+    $forwardZ = -$homeZ / $facingLength
+    $sideX = -$forwardZ
+    $sideZ = $forwardX
+
+    # Take the same wide route used by the deterministic AI tests, then close from behind.
+    Move-To $hunter 'Hunt Ada' ($homeX + 120) ($homeZ - 100) 120 $watcher
+    Move-To $hunter 'Hunt Ada' ($homeX - 30) ($homeZ - 40) 120 $watcher
+    Move-To $hunter 'Hunt Ada' ($homeX - $forwardX * 20 - $sideX * 8) `
+        ($homeZ - $forwardZ * 20 - $sideZ * 8) 120 $watcher
+    Move-To $hunter 'Hunt Ada' ($homeX - $forwardX * 6 - $sideX * 8) `
+        ($homeZ - $forwardZ * 6 - $sideZ * 8) 120 $watcher
+    $me = Player-Of $farm 'Hunt Ada'
     $farm = Get-Farm $watcher
     $me = Player-Of $farm 'Hunt Ada'
     $wolf = Enemy-Of $farm 0
@@ -446,7 +500,7 @@ function Scenario-Hunt {
     Check 'approaching from behind leaves the wolf grazing' ($wolf.state -eq 'idle') `
         "state=$($wolf.state) target=$($wolf.target)"
     Check 'a grazing wolf has not moved from its post' `
-        (([Math]::Abs([double]$wolf.x + 45) -lt 0.01) -and ([Math]::Abs([double]$wolf.z - 22) -lt 0.01)) `
+        (([Math]::Abs([double]$wolf.x - $homeX) -lt 0.01) -and ([Math]::Abs([double]$wolf.z - $homeZ) -lt 0.01)) `
         "at=$($wolf.x),$($wolf.z)"
     Check 'and it is hunting nobody' ([string]::IsNullOrEmpty($wolf.target)) "target=$($wolf.target)"
 
@@ -463,8 +517,8 @@ function Scenario-Hunt {
             break
         }
         $me = Player-Of $farm 'Hunt Ada'
-        $dx = -38 - [double]$me.x
-        $dz = 24 - [double]$me.z
+        $dx = ($homeX + $forwardX * 7) - [double]$me.x
+        $dz = ($homeZ + $forwardZ * 7) - [double]$me.z
         $distance = [Math]::Sqrt($dx * $dx + $dz * $dz)
         if ($distance -lt 0.3) { break }
         Invoke-Api 'Post' '/api/move' $hunter ([ordered]@{ x = $dx / $distance; z = $dz / $distance }) | Out-Null
@@ -488,7 +542,7 @@ function Scenario-Hunt {
     $after = Distance-Between $chasingWolf (Player-Of $farm 'Hunt Ada')
     Check 'the chase closes the distance' ($after -lt $before) `
         "$([Math]::Round($before, 2))m -> $([Math]::Round($after, 2))m"
-    $offPost = [Math]::Sqrt([Math]::Pow([double]$chasingWolf.x + 45, 2) + [Math]::Pow([double]$chasingWolf.z - 22, 2))
+    $offPost = Distance-Between $chasingWolf ([pscustomobject]@{ x = $homeX; z = $homeZ })
     Check 'it leaves its post to give chase' ($offPost -gt 0.5) "moved=$([Math]::Round($offPost, 2))m"
 
     # Run for the border. Perception is 12 m; a beast with no memory would snap back to its post
@@ -510,13 +564,13 @@ function Scenario-Hunt {
             # How much leash was left at the moment sight broke. A chase that strays 22 m from
             # the post is called off by the tether, which looks exactly like forgetting the prey,
             # so the number that tells the two apart belongs in the artifact.
-            $lossLeash = [Math]::Sqrt([Math]::Pow([double]$wolf.x + 45, 2) + [Math]::Pow([double]$wolf.z - 22, 2))
+            $lossLeash = Distance-Between $wolf ([pscustomobject]@{ x = $homeX; z = $homeZ })
             break
         }
         # Run north, perpendicular to the line back to the beast's post: the gap still opens, but
         # the chase stays inside its 22 m leash so the hunt can end by searching the trail instead
         # of being cut short by the tether and walking home.
-        Invoke-Api 'Post' '/api/move' $hunter ([ordered]@{ x = 0; z = 1 }) | Out-Null
+        Invoke-Api 'Post' '/api/move' $hunter ([ordered]@{ x = $sideX; z = $sideZ }) | Out-Null
         Start-Sleep -Milliseconds 60
     }
     Check 'the fleeing player breaks the wolf''s line of sight' ($lossGap -gt 12.5) `
@@ -550,8 +604,8 @@ function Scenario-Hunt {
             $searchSamples++
         }
         $me = Player-Of $farm 'Hunt Ada'
-        $dx = -80 - [double]$me.x
-        $dz = -20 - [double]$me.z
+        $dx = ($homeX - $forwardX * 100) - [double]$me.x
+        $dz = ($homeZ - $forwardZ * 100) - [double]$me.z
         $distance = [Math]::Sqrt($dx * $dx + $dz * $dz)
         if ($distance -lt 0.3) { $farAway = $true }
         else {
@@ -589,7 +643,7 @@ function Scenario-Hunt {
     Check 'the wolf walks back to its post' ($rested)
     $wolf = Enemy-Of (Get-Farm $watcher) 0
     Check 'it grazes at its authored post again' `
-        (([Math]::Abs([double]$wolf.x + 45) -lt 0.5) -and ([Math]::Abs([double]$wolf.z - 22) -lt 0.5)) `
+        (([Math]::Abs([double]$wolf.x - $homeX) -lt 0.5) -and ([Math]::Abs([double]$wolf.z - $homeZ) -lt 0.5)) `
         "at=$($wolf.x),$($wolf.z)"
     Check 'and has forgotten the prey' ([string]::IsNullOrEmpty($wolf.target)) "target=$($wolf.target)"
 }

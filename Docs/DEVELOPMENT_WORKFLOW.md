@@ -9,7 +9,7 @@ the repository root (`C:\DATA\Games\StorybookFarm`).
 
 - .NET 8 SDK (server + tests).
 - Windows PowerShell 5.1 (launcher and harness; the scripts are written for it).
-- Unity 6 (`6000.6.7f1` was used) **only** for client builds, capture tours and EditMode tests.
+- Unity 6 (`6000.6.7f1` installed here) for client builds, capture tours and EditMode tests.
   Nothing in `Server/`, `Tests/`, `Tools/` needs Unity.
 - No package installs, no services, no cloud credentials. The server is loopback-only.
 
@@ -18,7 +18,7 @@ the repository root (`C:\DATA\Games\StorybookFarm`).
 ### Level 1 — rules (seconds)
 ```bash
 dotnet build Server -v q --nologo        # expect: 0 Warning(s), 0 Error(s)
-cd Tests && dotnet test -v q --nologo    # expect: 289+ passed, 0 failed
+cd Tests && dotnet test -v q --nologo    # 348 passed on 2026-12-03; expect all current tests green
 ```
 
 ### Level 2 — one end-to-end scenario (tens of seconds)
@@ -31,6 +31,8 @@ The harness starts its own server on `127.0.0.1:5299`, with a fresh save in
 and writes `run-<timestamp>/<scenario>.json` (pass flag, error, every check name/ok/detail, log
 size) beside that scenario's `server.log` and `server.err.log`.
 A green run deletes the save; a red run keeps it for inspection.
+Far-region scenarios can take longer than the old village-map checks: `Move-To` now allows 120 s
+and can keep a second client alive during travel with `-KeepAliveToken`.
 
 ### Level 3 — everything
 ```bash
@@ -43,6 +45,13 @@ window and `-SoakIdlePrune` adds the ~128 s idle-prune phase; the profile's `-Pr
 `Artifacts/scenarios/run-<timestamp>/profile/profile.json` (see `Docs/PERFORMANCE.md`). Run either
 alone with `-Scenario soak` / `-Scenario profile`. The runner always finishes every scenario and
 always writes artifacts, even after a failure.
+
+### Unity EditMode
+
+On the current machine, run Unity batch tests with `-runTests -testPlatform EditMode` and write
+XML output under `Artifacts/`. The command may return before its Unity process exits: wait for that
+process, then inspect the XML's `test-run` result and failures. EditMode proves compilation and
+the selected pure/client tests; it does not replace rendered playtesting.
 
 ### Manual play
 ```bash

@@ -14,7 +14,7 @@ FarmUi / GameplayView / views   ──►    AppHost (HTTP, limits)            L
 FarmSession (HTTP + polling)    ◄──    FarmService (lock, tx, snapshot)  + .lock (exclusive)
 FarmGame (per-frame input)             GameRules / FarmRules             + .tmp (atomic swap)
                                        Profile / Enemies / World catalogs
-Shared/Runtime/Contracts.cs  ── shared DTOs compiled into both sides ──
+Shared/Runtime/Contracts.cs + WorldRegionAnchors.cs ── shared runtime data for both sides ──
 ```
 
 The client is intentionally thin: it posts *intent* (`move`, `action`) and renders the
@@ -130,6 +130,15 @@ Consequences:
   older clients simply ignore unknown fields.
 - The server csproj `<Compile Include="../Shared/Runtime/Contracts.cs" Link="Protocol/Contracts.cs" />`
   and the Unity asmdef must both keep seeing this one file.
+- Shared runtime files are also imported as the local Unity package `com.storybookfarm.protocol`;
+  server source files that use them must be explicitly linked in `Server.csproj`.
+- `Shared/Runtime/WorldRegionAnchors.cs` is separate non-wire shared data. It defines nominal
+  biome bearings/reaches/radii for server-authored content and Unity `WorldGen`; it must remain
+  compatible with the package's C# 9 compiler. Current open risk: `WorldGen` may shift a generated
+  site during overlap/bounds resolution while server resources/NPCs/enemies remain at nominal
+  positions. Unity test `SeededRegionCentersStayNearTheirSharedGameplayAnchors` currently catches
+  this for Marsh at seed 0 (88.39 m drift). Do not weaken the test; resolve placement or make the
+  server project content from the exact seeded site.
 
 ## 8. Security and exposure posture
 

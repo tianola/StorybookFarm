@@ -1,5 +1,35 @@
 # Storybook Valley — Production Plan v3
 
+## Playable quality guide
+
+Use this as the design bar for every feature, region, quest, and release pass. A system is ready
+when a new player can understand it, make a meaningful choice, see the world respond, recover from
+a mistake, and carry the result into another system.
+
+1. **Teach by doing.** Introduce one new verb at a time in a safe context, show the control beside
+   the target, and let the player try it immediately. Keep optional detail in the journal.
+2. **Make choices consequential and legible.** Show costs, risks, rewards, timing, and constraints
+   before commitment. A choice should change a later option, not only a number.
+3. **Connect loops.** Exploration should produce materials or knowledge; crafting should unlock
+   farm, home, travel, or combat options; those options should open new places and stories.
+4. **Give every action a readable response.** Input, anticipation, contact, result, and recovery
+   should be visible or audible. Camera, animation, sound, UI, and authoritative state must agree.
+5. **Keep movement predictable.** Acceleration, braking, collision, slopes, water, knockback, and
+   vehicle handling need consistent rules, forgiving recovery, and clear collision feedback.
+6. **Design the whole map as a journey.** Every region needs a distinct silhouette, landmark,
+   traversal rhythm, useful resource, local story, safe route, and reason to return. Connections
+   must be readable before players get lost; generated content must preserve handcrafted places.
+7. **Respect player time and access.** Save reliably, allow pause/reconnect where appropriate,
+   support remapping and readable scaling, avoid mandatory precision barriers, and test keyboard,
+   controller, touch, low resolution, and reduced motion.
+8. **Prove the experience.** Pair rule tests with a complete playthrough, real client builds,
+   representative captures, performance measurements, and playtests with people unfamiliar with
+   the systems. A green server test is not proof of good feel.
+
+For each new slice, record: player promise, first-time teaching moment, decision and trade-off,
+failure/recovery path, links to other systems, map/physics impact, acceptance evidence, and known
+limits. Do not call the whole game complete while a pillar is only represented by a stub or a plan.
+
 Status: living document. Owner: game director.
 Baseline: the co-op life-sim built since v1 — gather/craft/combat/jobs/vehicles/quests/interiors/
 trading/law/day-season clock, 4-player shared world, mod packs (`/api/content`), auto-reconnect,
@@ -113,6 +143,25 @@ expanded direction in §1.1. New scope should be added as connected, testable ve
 6. **Story arc pass.** The 6 arcs chained end-to-end; side quests teach one system each; final
    arc marked by the ruin complex opening.
 7. **Ruin complex.** 2 more dungeon levels, keys, a mini-boss, and the final-arc beacon.
+
+**Regional expeditions — first playable slice:** Pinewood, Lilyfen, and Dustbreak now each have
+a local quest giver and an objective tied to a specific far-region gathering node. Local resources
+of the same kind do not count. Rewards return tools or travel supplies to the exploration loop.
+Add comparable arcs for the remaining regions and playtest route length, tool costs, and rewards.
+
+**Map consistency pass — DONE (2026-12-03):** Wood, Grotto, Highlands, Coast, Meadow and Ruins
+combat/gathering content sits at far-region coordinates; Bran and Ada's daily posts follow them
+there. Shared nominal anchors feed both server and Unity `WorldGen`, and the generator no longer
+shifts a centre to resolve a collision: the centre stays within ±2 m of its anchor and a tight
+neighbour loses radius instead (floor 18 m). The 128-seed Unity sweep passes for all nine regions,
+the real HTTP `hunt` scenario passes and the server suite is green. Walking the routes for time,
+density, enemy visibility, physics and quest access is still a rendered-playthrough job.
+
+**Regional expeditions — complete for every wild region (2026-12-03):** Pinewood, Lilyfen and
+Dustbreak have givers; Coast (Sela, node 16), Meadow (Willa, node 26), Highlands (Corin, node 19)
+and Grotto (Isolde, node 13) have now joined them. Each objective is bound to a specific node, so
+the same item gathered elsewhere does not count. Rewards and counts are a first pass; tune them
+after a played week.
 
 ### 3.3 M9 — Hardening to ship
 

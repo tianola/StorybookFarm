@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/Runtime/Contracts.cs" Link="Protocol/Contracts.cs" />
+    <Compile Include="../Shared/Runtime/WorldRegionAnchors.cs" Link="Protocol/WorldRegionAnchors.cs" />
   </ItemGroup>
 </Project>

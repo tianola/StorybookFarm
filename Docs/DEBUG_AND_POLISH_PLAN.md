@@ -19,14 +19,14 @@
 - [x] Remove client compile warnings caused by an obsolete renderer lookup and an unused camera-probe field.
 - [x] Keep a throttled client session alive when the server returns HTTP 429; respect `Retry-After` instead of treating load shedding as a dead connection.
 - [x] Make server rate-limit refill use the monotonic `TimeProvider` timestamp, not wall-clock UTC, so clock corrections cannot drain or overfill token buckets.
-- [ ] Audit reconnect, pause/resume, pending actions, and stale snapshot handling; add focused regressions for any confirmed gaps.
+- [x] Audit reconnect, pause/resume, pending actions, and stale snapshot handling; add focused regressions for any confirmed gaps. **Confirmed gap (2026-12-03):** a server restarted on a fresh save or on the one-generation backup answers a rejoin with a lower world revision, and the client's stale-snapshot gate then rejected every reply until the reconnect budget ran out. Joins (and paused resumes) now rebase the gate once; `ClientLogicTests.RejoinRebasesTheGateWhenTheWorldRolledBack` pins the rewind, the still-guarded poll path and the rebased accept. A queued-but-unsent command is still dropped on a lost wire on purpose: it was never sent, so nothing can double-apply.
 - [x] Preserve the persist-before-publish contract for session-only side effects (vehicle, interior, PvP and social state); a failed save must leave both the persistent world and live sessions unchanged.
 - [x] Route successful and refused action replies to a short-lived result toast; show authoritative inventory/currency deltas, wire crop pulse and farmer bump, and gate market `Y` / shop `T` to nearby stalls and counters.
 
 ### P1 — Ship hardening
 
-- [ ] Add general save recovery/backup policy; the targeted v3→v4 farm-layout migration is implemented and regression-tested.
-- [ ] Add a bounded four-session soak check that observes persistence, memory, and idle-session cleanup.
+- [x] Add general save recovery/backup policy; the targeted v3→v4 farm-layout migration is implemented and regression-tested. Done 2026-11-28: every save rotates one `<save>.bak` inside the committing `File.Replace`, and `Load` recovers from it when the committed file is corrupt (`PersistenceTests`).
+- [x] Add a bounded four-session soak check that observes persistence, memory, and idle-session cleanup. Done 2026-11-28: `scenario soak` (14 checks, 19 with `-SoakIdlePrune`).
 - [x] Rebuild the Windows player from this checkout into `Artifacts/Windows-review`; keep the old executable untouched. Latest build: 181,880,631 bytes, build succeeded. Current player joined the isolated server; no runtime exception/error/crash markers in the smoke log. Full interaction/visual QA remains open.
 - [ ] Add a PlayMode smoke path for connection, HUD, one farm loop, pause/resume, and shutdown.
 

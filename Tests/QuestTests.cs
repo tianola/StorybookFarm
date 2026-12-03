@@ -31,6 +31,98 @@ public sealed class QuestTests
     }
 
     [Fact]
+    public void Pinewood_expedition_only_counts_the_marked_far_stand()
+    {
+        var w = new TestWorld();
+        var saved = new FarmData();
+        var profile = ProfileData.Create("Iris", w.Clock.GetUtcNow().ToUnixTimeMilliseconds()) with
+        {
+            Items = new Dictionary<string, int>(StringComparer.Ordinal) { ["axe"] = 1 }
+        };
+        w.Store.Save(saved with
+        {
+            Profiles = new Dictionary<string, ProfileData>(StringComparer.Ordinal) { ["Iris"] = profile }
+        });
+        w.Restart();
+        var token = w.Player("Iris").token;
+
+        w.Walk(token, -32, 218);
+        var pinekeeper = w.Snapshot(token).npcs.Single(npc => npc.id == "pinekeeper");
+        Assert.Equal("heartwoodForTamsin", pinekeeper.questId);
+        var accepted = Do(w, token, "acceptQuest", action => action.questId = pinekeeper.questId);
+        Assert.True(accepted.ok, accepted.message);
+
+        // Ordinary timber elsewhere in the valley cannot satisfy a map expedition.
+        w.Walk(token, -13, -4);
+        var localWood = Do(w, token, "gather", action => action.nodeId = 2);
+        Assert.True(localWood.ok, localWood.message);
+        var afterLocal = w.Me(token).quests.Single(quest => quest.id == "heartwoodForTamsin");
+        Assert.Equal("Heartwood from the north stand 0/2", afterLocal.progress);
+
+        w.Walk(token, -34, 220);
+        var heartwood = Do(w, token, "gather", action => action.nodeId = 30);
+        Assert.True(heartwood.ok, heartwood.message);
+        var ready = w.Me(token).quests.Single(quest => quest.id == "heartwoodForTamsin");
+        Assert.True(ready.ready);
+        Assert.Contains("Heartwood from the north stand 2/2", ready.progress);
+
+        w.Walk(token, -32, 218);
+        var coins = w.Snapshot(token).coins;
+        var turnedIn = Do(w, token, "turnInQuest", action => action.questId = "heartwoodForTamsin");
+        Assert.True(turnedIn.ok, turnedIn.message);
+        Assert.Equal(coins + 55, turnedIn.farm.coins);
+        Assert.Contains(turnedIn.farm.players.Single().items, item => item.item == "axe");
+    }
+
+    [Theory]
+    [InlineData("ferryman", "clearTheMarshChannel", 35, 1, "fiber", 4, 60)]
+    [InlineData("prospector", "ironFromDustbreak", 38, 15, "pickaxe", 2, 75)]
+    // The four regions that only just got a voice: each giver stands in its own region and its
+    // task names one node there, so the same item gathered elsewhere never counts.
+    [InlineData("tidewatcher", "theTideflatsHaul", 16, 34, "rod", 1, 45)]
+    [InlineData("willa", "stoneForTheSheepfold", 26, 3, "stone", 2, 40)]
+    [InlineData("corin", "pinesForThePass", 19, 2, "axe", 3, 70)]
+    [InlineData("delver", "lightForTheGrotto", 13, 15, "pickaxe", 1, 90)]
+    public void Far_region_expedition_requires_its_marked_node_and_pays_on_return(
+        string npcId, string questId, int nodeId, int alternateNode, string tool, int required, int reward)
+    {
+        var w = new TestWorld();
+        var profile = ProfileData.Create("Iris", w.Clock.GetUtcNow().ToUnixTimeMilliseconds()) with
+        {
+            Items = new Dictionary<string, int>(StringComparer.Ordinal) { [tool] = 1 }
+        };
+        var saved = new FarmData();
+        w.Store.Save(saved with
+        {
+            Profiles = new Dictionary<string, ProfileData>(StringComparer.Ordinal) { ["Iris"] = profile }
+        });
+        w.Restart();
+        var token = w.Player("Iris").token;
+        var npc = w.Snapshot(token).npcs.Single(entry => entry.id == npcId);
+        w.Walk(token, npc.x, npc.z);
+        Assert.True(Do(w, token, "acceptQuest", action => action.questId = questId).ok);
+
+        var other = GameWorld.Node(alternateNode);
+        w.Walk(token, other.X, other.Z);
+        Assert.True(Do(w, token, "gather", action => action.nodeId = alternateNode).ok);
+        Assert.Equal(0, QuestRules.Count(
+            w.Store.Peek()!.Profiles["Iris"].Quests[questId], QuestCatalog.Find(questId)!.Objectives[0]));
+
+        var node = GameWorld.Node(nodeId);
+        w.Walk(token, node.X, node.Z);
+        var gathered = Do(w, token, "gather", action => action.nodeId = nodeId);
+        Assert.True(gathered.ok, gathered.message);
+        Assert.True(QuestRules.Count(w.Store.Peek()!.Profiles["Iris"].Quests[questId],
+            QuestCatalog.Find(questId)!.Objectives[0]) >= required);
+        Assert.True(gathered.farm.players.Single().quests.Single(quest => quest.id == questId).ready);
+        w.Walk(token, npc.x, npc.z);
+        var coins = w.Snapshot(token).coins;
+        var returned = Do(w, token, "turnInQuest", action => action.questId = questId);
+        Assert.True(returned.ok, returned.message);
+        Assert.Equal(coins + reward, returned.farm.coins);
+    }
+
+    [Fact]
     public void A_quest_must_be_accepted_next_to_its_giver_and_only_once()
     {
         var w = new TestWorld();
@@ -177,13 +269,13 @@ public sealed class QuestTests
         var clock = new FakeClock();
         var farm = new FarmService(clock, store, 1);
         var token = TestWorld.Good(farm.Join(new JoinRequest { name = "Ada" })).token;
-        Walk(farm, clock, token, 9, 64);
+        Walk(farm, clock, token, 210, 29);
         return (farm, token);
     }
 
     private static void Walk(FarmService farm, FakeClock clock, string token, float x, float z)
     {
-        for (var step = 0; step < 200; step++)
+        for (var step = 0; step < 600; step++)
         {
             var player = TestWorld.Good(farm.GetFarm(token)).players.Single();
             double dx = x - player.x, dz = z - player.z;

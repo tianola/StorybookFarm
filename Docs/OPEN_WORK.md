@@ -1,4 +1,4 @@
-﻿# Open Work, Risks and Guardrails
+# Open Work, Risks and Guardrails
 
 What is genuinely unfinished, why it is unfinished, and what must not break while fixing it.
 Ordered by value per unit of risk. Verification for every item is described in
@@ -8,6 +8,32 @@ Ordered by value per unit of risk. Verification for every item is described in
 
 ## 1. Highest-value next steps
 
+### Completed slice — soil and produce quality (2026-12-03)
+Soil quality now drains on harvest, recovers while a bed lies fallow, and can be restored by composting one crate. The market pays a quality bonus carried by each crate. Save v7 migrates older beds and stored produce to starting quality. Focused server tests pass; the `farm` scenario now covers soil drain, compost and quality-adjusted sale. Unity visual behavior is still unverified in a running player.
+
+### Completed slice — map and content alignment (2026-12-03, later session)
+`WorldGen.Site` no longer moves a region's centre to resolve a collision; the centre stays within
+±2 m of the shared nominal anchor and a tight neighbour gives up radius instead. The radius floor
+still holds: every region keeps at least 18 m, otherwise generation refuses. The Unity seed
+sweep over 128 seeds and all nine regions now passes, so scenery and the server's resources,
+enemies and NPC posts occupy the same part of the valley. Evidence: `Artifacts/unity-world-results.xml`.
+Visual playthrough, travel time, gather density, NPC access and physics remain unverified.
+
+### Completed slice — regional quest givers for the remaining regions (2026-12-03, later session)
+Coast, Meadow, Highlands and Grotto had scenery but no one to speak for it. Each now has a local
+giver standing in its own region, metres from the node its task names:
+Sela the Tidewatcher (Coast, node 16), Willa the Shepherdess (Meadow, node 26),
+Corin the Highlander (Highlands, node 19) and Isolde the Delver (Grotto, node 13).
+Objectives are `gatherNode`-bound, so the same item from anywhere else never counts; the Coast and
+Grotto tasks are gated by the rod and pickaxe the far regions already require. Rewards introduce
+wool to the crafting loop and hand out the Highlands pickaxe that opens the grotto crystals.
+Coverage: `QuestTests.Far_region_expedition_requires_its_marked_node_and_pays_on_return`
+(all six regional rows), server and Unity content-anchor tests. Rewards and counts are a first
+pass — the plan's rule still stands: tune prices only after a played week.
+
+### Recent slice — soil and produce quality (implemented 2026-12-03)
+Soil richness drains on harvest, recovers during fallow time and can be restored by composting one crate. Produce quality is carried per crate and changes market sale value. Save v7 migrates old beds and stored produce. `Tests/SoilTests.cs` and `scenario farm` cover the rules; Unity presentation still needs playtesting.
+
 ### A. Enemy search sweep â€” DONE (2026-11-28)
 A beast that loses the trail now walks a compass rose around the last-known point (`SearchRadius =
 3.2 m`, one leg per second, `SearchSpeed = 1.7 m/s`) for `SearchMs = 3 s` before returning. It also
@@ -15,9 +41,12 @@ finishes an approach when memory expires within `ForgetGraceRadius = 2.4 m` of t
 **Proven by:** `Tests/EnemyAiTests.A_wolf_that_loses_the_trail_quarters_the_ground_instead_of_freezing`
 (failed before the change with "the beast stood still while searching: swept 0.00 m") and
 `scenario hunt` (search observed over the wire: 24 samples, 1.13 m of movement, bounded drift).
-**Known boundary:** a hunt cut short by the 22 m leash goes straight home â€” it never reached the
-trail, so there is nothing to quarter. If that feels wrong in play, the next step is to let a
-leashed hunt search around the point where the tether stopped it (keep it inside the leash).
+**Tether sweep (2026-12-03, `df6a976`):** a hunt the 22 m leash cuts short now quarters the ground
+where the tether stopped it â€” each swept leg is clamped inside the leash â€” and then walks home,
+ignoring that prey until it is back on its own ground.
+`EnemyAiTests.A_hunt_the_tether_stops_sweeps_the_ground_and_then_leaves_the_prey_alone` pins the
+sweep, the leash bound and the return, so a "search" that freezes, escapes the tether or re-engages
+the prey fails loudly.
 
 ### B. Autonomous enemy damage â€” DONE (2026-11-28), option 3 variant
 Implemented as a server-owned tick (`WorldTicker`, 20 Hz) that saves only on ticks that land a
@@ -43,21 +72,22 @@ state would let a fleeing player carry unapplied damage (and `move` never persis
 **Do not** implement option 1 silently and call the feature done.
 
 ### C. Fleeing wildlife / threat hierarchy (medium)
-Boars and non-predators could flee when wounded instead of chasing forever; wolves could prefer the
-weakest or nearest target once a pack is engaged. This is `EnemyBrain`-local work, but it changes
-the meaning of `attack` retaliation and needs new tests (a wounded boar must break off, not teleport
-home). Keep the `state` vocabulary backwards-compatible (add `fleeing` only as an additive value
-that old clients can treat as a non-idle state).
+**Implemented in this checkout; server-tested, client presentation open.** Wounded boars, wolves,
+and bandits break off at species-specific health thresholds, flee for a bounded time, and do not
+bite while running. Wolves may switch to a clearly weaker visible player; golems and bosses hold
+their ground. `Tests/EnemyCourageTests.cs` covers the behavior, and `fleeing` is an additive snapshot
+state. Verify animation and threat readability in a Unity playthrough before tuning speeds.
 
 ### D. Enemy visibility in the UI (client, unverified here)
-**Partly done 2026-11-28:** enemy views used to stay frozen at their posts (`EnemyView.Tick` reset
-them to `home` every frame). They now ease toward the snapshot position, face their heading and
-bound faster while chasing; bites show a message and play `Sfx.Hit`. Type-checked against the Unity
-assemblies, not yet seen in a running player. Alert icon and hunting line are still open.
+**Partly implemented; visual verification remains open.** Enemy views ease toward the snapshot
+position, face their heading, show health, and bound faster while chasing; bites show a message and
+play `Sfx.Hit`. The current client pass adds a gold pursuit mark and a blue retreat mark from the
+authoritative `state`. Still open: test the marks in a running player, check occlusion/readability
+at normal camera distance, and add a hunting line only if playtesting shows the mark is insufficient.
 
-`EnemySnapshot.state`/`target` are already on the wire and unused by the client. A health bar,
-"!" alert indicator, and a hunting line would make the AI legible. Requires Unity; cannot be
-verified in this checkout.
+`EnemySnapshot.state` drives the pursuit/retreat marker; `target` remains unused. A hunting line
+is optional and should only be added if playtesting shows the marker is not legible. Requires a
+Unity playthrough for visual verification.
 
 ### E. Newcomer guide â€” DONE (2026-11-29)
 `Server/Guide.cs`: nine goals (sow, tend, forage, make, reap, sell, meet Mira, finish a favour,
@@ -96,12 +126,12 @@ What is left in those 14.4 KB is per-player state and quest lines, which change 
 | ~~Performance profile~~ **DONE 2026-11-28** | `scenario profile` runs four clients for `-ProfileSeconds` (default 30 s), samples `/diagnostics` every 2 s and enforces budgets (request p95 < 25 ms, worst p99 < 75 ms, snapshot p95 < 8 ms / < 200 KB, save p95 < 80 ms). `/diagnostics` now reports p50/p95/p99 for snapshot and save as well as requests. Baseline recorded in `Docs/PERFORMANCE.md`; artifact `run-20261128-183534/profile/profile.json`. | `scenario profile` |
 | Save cost dominates the request tail | baseline save p50 **9.5 ms** for an 8 KB file, and request p95 (9.0 ms) is a save, not a poll; snapshot assembly is 0.09 ms | rotate the backup with one `File.Replace(temp, save, backup)` instead of copy + replace, then re-profile against `Docs/PERFORMANCE.md`; `PersistenceTests` already pin the semantics |
 | Mobile layout | HUD adapts but is untested at 4:3/phone/notch sizes | Editor device previews, screenshots |
-| Content hot reload | packs load once at startup by design | decide whether to keep it (recommended) or implement atomic reload + rejoin refusal |
+| Content hot reload | packs load once at startup by design | **Decision 2026-12-03: keep load-once.** The content hash guard refuses a divergent client at join, so a live reload would need an atomic swap plus a rejoin refusal to stay honest — more moving parts than a restart costs. Revisit only if mod iteration becomes a real workflow. |
 
 ## 3. Documentation debt
 
-- `Docs/DEBUG_AND_POLISH_PLAN.md` quotes 175/186 server tests; the real number is **289**. Treat
-  its numbers as historical and its checklists as current intent.
+- `Docs/DEBUG_AND_POLISH_PLAN.md` contains older test counts. Latest verified on 2026-12-03 is
+  **348 passing xUnit tests**; treat counts in older notes as historical.
 - `Docs/FULL_GAME_PLAN.md` and the two GDDs describe ambition, not implementation. Do not plan work
   from them without checking `GAMEPLAY_SYSTEMS.md` first.
 - `HANDOVER_2026-10-23.md` is a stale snapshot; keep it for history, not as truth.
@@ -112,8 +142,8 @@ What is left in those 14.4 KB is per-player state and quest lines, which change 
 
 | Area | Symptom | Notes |
 | --- | --- | --- |
-| `CrimeService.cs` | uses `DateTime.UtcNow` and its own in-memory wanted map, while gameplay law uses `ProfileRules.WantedStars` | **confirmed unused**: a repo-wide grep finds only the class definition, no call sites. Safe to delete (with its tests, if any) rather than wire up. |
-| `VehicleService.cs` | legacy in-memory vehicle spawner disconnected from the profile/session model | **confirmed unused** for the same reason; the shipped vehicle model is `ProfileData.Vehicle` + `PlayerSession` state. Safe to delete. |
+| ~~`CrimeService.cs`~~ **deleted** | used `DateTime.UtcNow` and its own in-memory wanted map, while gameplay law uses `ProfileRules.WantedStars` | a repo-wide grep found only the class definition, no call sites; the file is now gone from `Server/`, so there is nothing left to wire up. |
+| ~~`VehicleService.cs`~~ **deleted** | legacy in-memory vehicle spawner disconnected from the profile/session model | confirmed unused for the same reason; the shipped vehicle model is `ProfileData.Vehicle` + `PlayerSession` state, and the file is now gone from `Server/`. |
 | `FarmService.GrantProbeVehicle` | dev-only grant keyed on a name prefix (`Probe `) | documented feature, but any player could name themselves `Probe X` on a server launched with the flag; only safe because it is a dev flag |
 | ~~Static view cache~~ **fixed 2026-11-29** | key is `contentHash|day|hour|night` | while any villager walks between posts the bucket is a quarter game-minute (`Rhythm.AnyoneWalking`) |
 | Enemy `dt` on first tick | `lastStepUnixMs == 0` makes the first tick `dt = 0` | intentional (no teleport on boot), but a test that expects movement from the very first poll will fail |
@@ -147,11 +177,10 @@ corresponding test/scenario green:
 2. Run the three verification levels once, unmodified, and record the numbers.
 3. Do Â§1.A (search sweep) as the first change: it is the smallest complete vertical slice and it
    exercises code, tests and the scenario harness together.
-4. Then pick exactly one of Â§2. Save backup/recovery, the four-session soak and the performance
-   profile are done. The next cheapest real win is the save-cost row: the profile shows 9.5 ms per
-   save for an 8 KB file (`Docs/PERFORMANCE.md`), and rotating the backup with a single
-   `File.Replace` should remove one durable write per save.
-5. Delete or wire the dead `CrimeService`/`VehicleService` surfaces â€” but only after a grep proves
-   they have no callers.
+4. Then pick exactly one of Â§2. Save backup/recovery, the four-session soak, the performance
+   profile **and** the save-cost rewrite (single `File.Replace`, save p50 9.5 â†’ 3.3 ms in
+   `Docs/PERFORMANCE.md` Â§6) are all done; pick from what remains in Â§2 instead.
+5. ~~Delete the dead `CrimeService`/`VehicleService` surfaces~~ **done** â€” both files are gone
+   from `Server/` and nothing referenced them.
 6. Rebuild the Unity player on a licensed machine and run the manual QA list in
    `DEBUG_AND_POLISH_PLAN.md`; that is the only way the client rows in this doc can move.

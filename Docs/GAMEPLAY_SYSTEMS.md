@@ -47,6 +47,24 @@ Coverage: `SeasonTests`, `WorldTests`.
 
 Coverage: `GameplayTests`, `PlaythroughTests`, `GameplayInvariantTests`, `scenario farm`.
 
+### Soil and produce grade (save v7)
+
+- Each bed has richness. Harvest spends richness; elapsed fallow time restores it up to the cap.
+- `tend` composts one harvested crate into a selected bed. Harvest quality is stored with produce,
+  and selling uses that quality for the price bonus; old saves normalize to baseline values.
+- Coverage: `Tests/SoilTests.cs`, persistence migration tests, `scenario farm`.
+
+## 2a. Map placement and region content
+
+- `Shared/Runtime/WorldRegionAnchors.cs` defines nominal region bearings/reaches/radii shared by
+  Unity `WorldGen` and server-authored resources/enemies/NPC posts. It is not part of the wire API.
+- Resource nodes, enemy home positions and NPC daily schedules must be inside the matching region,
+  including the NPC's day and night posts. Server checks live in `WorldTests`.
+- Seeded generation may resolve sites away from nominal anchors to avoid overlap/world clipping.
+  That currently breaks content alignment for Marsh at seed 0 (88.39 m drift). Unity's
+  `SeededRegionCentersStayNearTheirSharedGameplayAnchors` must pass before treating the whole map
+  as aligned; no gameplay content may be silently left behind by a seed shift.
+
 ## 3. Survival, skills and progression
 
 `Server/Profile.cs` (`ProfileRules`), persisted per name.
@@ -173,8 +191,13 @@ See `OPEN_WORK.md` for what is deliberately missing (autonomous damage, fleeing 
   player with that quest active receives the same delta, clamped to the objective, in the same
   save transaction (`FarmService.ShareQuestProgress`).
 - Prerequisites are exposed on the NPC snapshot so the client can explain locked quests.
+- **Regional expeditions:** all nine wild regions have content, and six of them have a local
+  giver whose objective names one specific node there — `gatherNode` counters only advance for
+  that node id, so the same item from anywhere else does not count. The coast and grotto tasks
+  are gated by the rod and pickaxe their regions already require.
 
-Coverage: `QuestTests`, `SocialQuestTests`, `RhythmTests`, `scenario interior`.
+Coverage: `QuestTests` (including the six regional-expedition theory rows), `SocialQuestTests`,
+`RhythmTests`, `scenario interior`.
 
 ## 8. Interiors and containers
 

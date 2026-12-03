@@ -200,14 +200,16 @@ public sealed class PlaythroughTests
         Assert.Equal("bow", w.Me(hunter.token).weapon);
         Ok(w.Act(hunter.token, new FarmAction { action = "craft", recipe = "bandage" }), "craft a bandage");
 
-        w.Walk(hunter.token, -42f, 18f, mate.token); // Bran, Whisperwood
+        var bran = NpcCatalog.Find("bran")!;
+        w.Walk(hunter.token, bran.X, bran.Z, mate.token);
         Ok(w.Act(hunter.token, new FarmAction { action = "acceptQuest", questId = "wolvesAtTheEdge" }),
             "accept the wolf cull");
 
-        foreach (var wolf in new[] { (-45f, 22f), (-52f, 30f) })
+        foreach (var enemyId in new[] { 0, 1 })
         {
-            w.Walk(hunter.token, wolf.Item1, wolf.Item2, mate.token);
-            Fight(w, hunter.token, enemyId: wolf == (-45f, 22f) ? 0 : 1, "wolf");
+            var wolf = GameWorld.Enemy(enemyId);
+            w.Walk(hunter.token, wolf.X, wolf.Z, mate.token);
+            Fight(w, hunter.token, enemyId, "wolf");
             if (w.Me(hunter.token).health < 70)
             {
                 Ok(w.Act(hunter.token, new FarmAction { action = "heal" }), "patch up between fights");
@@ -216,7 +218,7 @@ public sealed class PlaythroughTests
 
         var quest = w.Me(hunter.token).quests.Single(entry => entry.id == "wolvesAtTheEdge");
         Assert.True(quest.ready, "both wolves must count toward the cull");
-        w.Walk(hunter.token, -42f, 18f, mate.token); // back to the quest giver
+        w.Walk(hunter.token, bran.X, bran.Z, mate.token);
         var coinsBefore = Coins(w, hunter.token);
         Ok(w.Act(hunter.token, new FarmAction { action = "turnInQuest", questId = "wolvesAtTheEdge" }),
             "turn the cull in");
@@ -258,11 +260,13 @@ public sealed class PlaythroughTests
         var token = w.Player("Hunter").token;
 
         // Reach the ruins, take the task from Sister Ada, then walk in to the boss.
-        w.Walk(token, 9f, 64f);
+        var ada = NpcCatalog.Find("ada")!;
+        w.Walk(token, ada.X, ada.Z);
         Ok(w.Act(token, new FarmAction { action = "acceptQuest", questId = "wardenOfTheRuins" }),
             "Sister Ada's task must be available to a hunter who has culled the wolves");
 
-        w.Walk(token, 10f, 68f);
+        var warden = GameWorld.Enemy(7);
+        w.Walk(token, warden.X, warden.Z);
         var coinsBefore = Coins(w, token);
         Fight(w, token, enemyId: 7, "Ruined Warden");
         Assert.True(Count(w.Me(token), "relic") >= 3, "the warden drops relics");

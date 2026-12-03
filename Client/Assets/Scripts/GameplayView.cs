@@ -762,6 +762,7 @@ namespace StorybookFarm.Client
         {
             private readonly GameObject root;
             private readonly Transform healthFill;
+            private readonly GameObject intentMarker;
             private readonly CharacterRig rig;
             private readonly Vector3 home;
             private readonly float phase;
@@ -857,6 +858,23 @@ namespace StorybookFarm.Client
                 if (enemy.boss) bar += .6f;
                 s.Box("Health back", new Vector3(0, bar, 0), new Vector3(barWidth, .14f, .14f), p.Dark, at);
                 healthFill = s.Box("Health fill", new Vector3(0, bar, -.02f), new Vector3(barWidth, .14f, .14f), p.Flower, at);
+
+                // A compact shape above the health bar makes server AI state readable at a glance.
+                // The two silhouettes share the same anchor: a raised exclamation for pursuit,
+                // and a forked trail for retreat. Colour is reinforced by shape, not relied on alone.
+                intentMarker = new GameObject("Enemy intent");
+                var marker = intentMarker.transform;
+                marker.SetParent(at, false);
+                marker.localPosition = new Vector3(0, bar + .65f, 0);
+                var pursuit = new GameObject("Pursuit mark").transform;
+                pursuit.SetParent(marker, false);
+                s.Box("Alert stem", new Vector3(0, .13f, 0), new Vector3(.12f, .38f, .12f), p.Gold, pursuit);
+                s.Ball("Alert point", new Vector3(0, -.12f, 0), Vector3.one * .12f, p.Gold, pursuit);
+                var retreat = new GameObject("Retreat mark").transform;
+                retreat.SetParent(marker, false);
+                s.Cone("Retreat arrow", new Vector3(0, 0, -.03f), new Vector3(.36f, .44f, .28f), p.Water, retreat);
+                s.Box("Retreat trail", new Vector3(0, -.2f, -.02f), new Vector3(.12f, .22f, .1f), p.Water, retreat);
+                intentMarker.SetActive(false);
             }
 
             public void Apply(EnemySnapshot enemy)
@@ -864,6 +882,11 @@ namespace StorybookFarm.Client
                 alive = enemy.alive;
                 root.SetActive(alive && !hidden);
                 if (!enemy.alive) return;
+                var pursuing = enemy.state == "chasing";
+                var fleeing = enemy.state == "fleeing";
+                intentMarker.SetActive(pursuing || fleeing);
+                intentMarker.transform.GetChild(0).gameObject.SetActive(pursuing);
+                intentMarker.transform.GetChild(1).gameObject.SetActive(fleeing);
                 var fraction = enemy.maxHealth <= 0 ? 0 : Mathf.Clamp(enemy.health / (float)enemy.maxHealth, 0, 1);
                 var scale = healthFill.localScale;
                 healthFill.localScale = new Vector3(barWidth * fraction, scale.y, scale.z);

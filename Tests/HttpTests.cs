@@ -149,10 +149,12 @@ public sealed class HttpTests : IAsyncLifetime
         var sellId = Guid.NewGuid().ToString();
         var sold = await Act(join.token, "sell", sellId);
         Assert.True(sold.ok);
-        Assert.Equal(38, sold.farm.coins);
-        Assert.Equal(38, (await Act(join.token, "sell", sellId)).farm.coins);
+        // Flat price per crate plus a tenth of what the soil gave: the bed was worked once.
+        var paid = 30 + FarmRules.HarvestPrice + FarmRules.StartingRichness / FarmRules.QualityBonusDivisor;
+        Assert.Equal(paid, sold.farm.coins);
+        Assert.Equal(paid, (await Act(join.token, "sell", sellId)).farm.coins);
         using var file = JsonDocument.Parse(File.ReadAllText(temp.SavePath));
-        Assert.Equal(38, file.RootElement.GetProperty("coins").GetInt32());
+        Assert.Equal(paid, file.RootElement.GetProperty("coins").GetInt32());
     }
 
     [Fact]

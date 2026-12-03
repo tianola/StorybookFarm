@@ -185,10 +185,10 @@ public sealed class FarmService
             // The pre-action world anchors a journal segment: a replay must start from the state
             // the command actually saw, including the probe grant below.
             var stateBefore = state;
-            var farmAction = request.action is "plant" or "water" or "harvest" or "sell" or "buySeeds" or "buildPlot";
+            var farmAction = request.action is "plant" or "water" or "harvest" or "tend" or "sell" or "buySeeds" or "buildPlot";
             var validationError = farmAction ? FarmRules.Validate(request) : GameRules.Validate(request);
             if (validationError is not null) return ApiResult<ActionReply>.Failure(400, validationError);
-            if (request.action is "plant" or "water" or "harvest" && state.Plots.All(plot => plot.Id != request.plotId))
+            if (request.action is "plant" or "water" or "harvest" or "tend" && state.Plots.All(plot => plot.Id != request.plotId))
                 return ApiResult<ActionReply>.Failure(400, "Unknown plot ID.");
             session.LastActivity = clock.GetTimestamp();
             var id = Guid.Parse(request.commandId);
@@ -716,7 +716,10 @@ public sealed class FarmService
             plots[i] = new PlotSnapshot
             {
                 id = plot.Id, x = plot.X, z = plot.Z,
-                stage = FarmRules.Stage(plot, now), readyAtUnixMs = plot.ReadyAtUnixMs
+                stage = FarmRules.Stage(plot, now), readyAtUnixMs = plot.ReadyAtUnixMs,
+                // The live value, so a bed resting between crops is visibly recovering.
+                richness = FarmRules.Richness(plot, now),
+                soil = FarmRules.SoilName(FarmRules.Richness(plot, now))
             };
         }
         var nodes = state.Nodes.Select(node =>
@@ -803,7 +806,11 @@ public sealed class FarmService
         return new FarmSnapshot
         {
             revision = state.Revision, serverUnixMs = now, coins = state.Coins, seeds = state.Seeds,
-            harvest = state.Harvest, plots = plots, players = players.ToArray(),
+            harvest = state.Harvest,
+            harvestQuality = FarmRules.HarvestQuality(state),
+            harvestQualityName = FarmRules.SoilName(FarmRules.HarvestQuality(state)),
+            harvestValue = FarmRules.HarvestValue(state),
+            plots = plots, players = players.ToArray(),
             nodes = nodes, wildlife = wildlife, enemies = enemyViews, vehicles = vehicles.ToArray(), npcs = npcs,
             interiors = interiors, containers = containers, trades = trades.ToArray(),
             world = new WorldSnapshot

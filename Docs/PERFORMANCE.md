@@ -76,6 +76,12 @@ request p50 0.334 / p95 1.496 / p99 10.540 ms, snapshot p95 0.117 ms and save p9
 and the save tail moves by 2–3× with machine load. Compare two runs on the same machine and window,
 and prefer the trend across the sample series in `profile.json` over one final number.
 
+**Measured again 2026-12-03 with the same code:** p95 5.80 / p99 15.28 ms and save p95 18.14 ms in
+a full run; p95 2.75 / p99 14.51 ms and save p95 16.17 ms alone on a quiet box — both inside the
+budgets. With the machine at 79% CPU, the p99 check alone tripped at 84.07 and 152.54 ms while p95
+stayed in single digits. The p99 budget therefore measures the box as much as the server; judge a
+failure by repeating it on a quiet machine before treating it as a regression.
+
 ## 4. Candidate, done on 2026-11-29 — the measurement is in section 6
 
 Rotate the backup with the single atomic replace that already exists:

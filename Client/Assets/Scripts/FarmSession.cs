@@ -323,8 +323,18 @@ namespace StorybookFarm.Client
                 using (var request = Request("/api/farm", "GET", null, token))
                 {
                     currentRequest = request; yield return request.SendWebRequest(); currentRequest = null;
-                    if (request.result == UnityWebRequest.Result.Success &&
-                        Accept(Decode<FarmSnapshot>(request.downloadHandler.text), sent, true))
+                    var snapshot = request.result == UnityWebRequest.Result.Success
+                        ? Decode<FarmSnapshot>(request.downloadHandler.text)
+                        : null;
+                    // A resume can meet the same rewound world a rejoin can; rebase here too or the
+                    // gate refuses the reply and the refresh loop exits with the client unwired.
+                    if (snapshot != null && Store.NeedsRebase(snapshot.revision))
+                    {
+                        Debug.Log("[StorybookFarm.Session] resume met a world that moved back (revision " +
+                            snapshot.revision + " after " + Store.Current.revision + "); rebasing the snapshot gate");
+                        Store.Reset();
+                    }
+                    if (request.result == UnityWebRequest.Result.Success && Accept(snapshot, sent, true))
                     {
                         Connected = true; Phase = ConnectionPhase.Connected;
                         Status = uncertain ? "Resumed. Check inventory: the last action may have completed." : "Connected · Welcome back";
@@ -390,6 +400,16 @@ namespace StorybookFarm.Client
             // Take the catalogue before the first snapshot is applied: from here on the server
             // sends state only, and this is what fills the labels and rooms back in.
             Store.Catalog.Take(reply.catalog);
+            // A rejoin may land on a world that was rewound while this client was away (fresh
+            // save after a restart, or the backup a corrupt save recovered from). Without this
+            // rebase the stale-revision gate refuses every snapshot the new world can send, and
+            // the reconnect loop burns its whole budget against a healthy server.
+            if (reply.farm != null && Store.NeedsRebase(reply.farm.revision))
+            {
+                Debug.Log("[StorybookFarm.Session] joined a world that moved back (revision " +
+                    reply.farm.revision + " after " + Store.Current.revision + "); rebasing the snapshot gate");
+                Store.Reset();
+            }
             if (Accept(reply.farm, sent, true))
             {
                 retryOnFailure = true; // The session is real: from now on failures auto-recover.

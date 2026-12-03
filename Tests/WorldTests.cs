@@ -93,7 +93,8 @@ public sealed class WorldTests
     {
         var w = new TestWorld();
         var token = w.Player().token;
-        w.Walk(token, -45, 22);
+        var wolfDef = GameWorld.Enemy(0);
+        w.Walk(token, wolfDef.X, wolfDef.Z);
         var coins = w.Snapshot(token).coins;
         ActionReply reply = Do(w, token, "attack", action => action.enemyId = 0);
         for (var i = 0; i < 20 && w.Snapshot(token).enemies.Single(e => e.id == 0).alive; i++)
@@ -206,5 +207,50 @@ public sealed class WorldTests
         var autumn = WorldClock.At(start, start + 14 * 1_440_000);
         Assert.Equal(2, autumn.Season);
         Assert.Equal("Autumn", autumn.SeasonName);
+    }
+
+    [Fact]
+    public void Resources_npcs_and_encounters_stay_at_their_shared_region_anchors()
+    {
+        var day = new WorldTime(0, 12, 0, "Spring", false);
+        var night = new WorldTime(0, 22, 0, "Spring", true);
+        (float X, float Z) Node(int id)
+        {
+            var node = GameWorld.Node(id);
+            return (node.X, node.Z);
+        }
+        (float X, float Z) Enemy(int id)
+        {
+            var enemy = GameWorld.Enemy(id);
+            return (enemy.X, enemy.Z);
+        }
+        (float X, float Z) Npc(string id, WorldTime time)
+        {
+            var post = Rhythm.Stage(NpcCatalog.Find(id)!, time);
+            return (post.X, post.Z);
+        }
+        void InRegion(WorldRegionAnchor region, params (float X, float Z)[] points)
+        {
+            foreach (var point in points)
+                Assert.True(GameWorld.Distance(point.X, point.Z, region.X, region.Z) <= 24,
+                    $"{region.Id} content at ({point.X:F1},{point.Z:F1}) drifted from its shared anchor " +
+                    $"({region.X:F1},{region.Z:F1}).");
+        }
+
+        InRegion(WorldRegionAnchors.Wood, Node(9), Node(10), Node(11), Node(12), Node(24),
+            Enemy(0), Enemy(1), Npc("bran", day), Npc("bran", night));
+        InRegion(WorldRegionAnchors.Grotto, Node(13), Node(14), Node(25), Enemy(4),
+            Npc("delver", day), Npc("delver", night));
+        InRegion(WorldRegionAnchors.Coast, Node(16), Node(17),
+            Npc("tidewatcher", day), Npc("tidewatcher", night));
+        InRegion(WorldRegionAnchors.Meadow, Node(21), Node(26), Enemy(6),
+            Npc("willa", day), Npc("willa", night));
+        InRegion(WorldRegionAnchors.Highlands, Node(15), Node(18), Node(19), Node(20), Enemy(5),
+            Npc("corin", day), Npc("corin", night));
+        InRegion(WorldRegionAnchors.Ruins, Node(22), Node(23), Enemy(7),
+            Npc("ada", day), Npc("ada", night));
+        InRegion(WorldRegionAnchors.Pinewood, Node(28), Node(29), Node(30), Node(31), Node(32), Npc("pinekeeper", day));
+        InRegion(WorldRegionAnchors.Marsh, Node(33), Node(34), Node(35), Node(36), Npc("ferryman", day));
+        InRegion(WorldRegionAnchors.Badlands, Node(37), Node(38), Node(39), Node(40), Npc("prospector", day));
     }
 }

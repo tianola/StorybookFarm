@@ -99,92 +99,43 @@ namespace StorybookFarm.Client.World
         private static BiomeSite[] GetSites(int seed)
         {
             if (hasCachedSites && cachedSeed == seed) return cachedSites;
-            // Nine regions on a ring 190-230 m out, each 50-65 m across. The valley used to
-            // hold six at half that reach: the walk between them was short, but it crossed
-            // nothing, and an empty meadow is what made the world feel small rather than the
-            // distance. Wider regions with more between them is the trade this makes.
+            // Centers stay by the server's encounter anchors. Tight neighbors give up radius
+            // rather than moving their scenery away from the NPCs and resources they contain.
             var sites = new List<BiomeSite>(9);
-            sites.Add(Site(BiomeId.Wood, seed, 208f, 196f, 70f, 58f, sites));
-            sites.Add(Site(BiomeId.Grotto, seed, 58f, 206f, 68f, 52f, sites));
-            sites.Add(Site(BiomeId.Coast, seed, 316f, 198f, 66f, 62f, sites));
-            sites.Add(Site(BiomeId.Meadow, seed, 118f, 192f, 66f, 55f, sites));
-            sites.Add(Site(BiomeId.Highlands, seed, 268f, 224f, 72f, 64f, sites));
-            sites.Add(Site(BiomeId.Ruins, seed, 8f, 210f, 64f, 54f, sites));
-            // Bearing and distance here are read off the gather nodes the gameplay side placed
-            // for these three regions (commit 8482a9b): pines around (-6..-34, 190..220), lily
-            // marsh around (188..214, 112..134), rocky badland around (178..204, -146..-176).
-            // The scenery has to agree with where the content already lives, not the other way
-            // around.
-            sites.Add(Site(BiomeId.Pinewood, seed, 96f, 206f, 68f, 60f, sites));
-            sites.Add(Site(BiomeId.Marsh, seed, 31f, 236f, 62f, 50f, sites));
-            sites.Add(Site(BiomeId.Badlands, seed, 320f, 250f, 66f, 56f, sites));
+            sites.Add(Site(BiomeId.Wood, seed, WorldRegionAnchors.Wood));
+            sites.Add(Site(BiomeId.Grotto, seed, WorldRegionAnchors.Grotto));
+            sites.Add(Site(BiomeId.Coast, seed, WorldRegionAnchors.Coast));
+            sites.Add(Site(BiomeId.Meadow, seed, WorldRegionAnchors.Meadow));
+            sites.Add(Site(BiomeId.Highlands, seed, WorldRegionAnchors.Highlands));
+            sites.Add(Site(BiomeId.Ruins, seed, WorldRegionAnchors.Ruins));
+            sites.Add(Site(BiomeId.Pinewood, seed, WorldRegionAnchors.Pinewood));
+            sites.Add(Site(BiomeId.Marsh, seed, WorldRegionAnchors.Marsh));
+            sites.Add(Site(BiomeId.Badlands, seed, WorldRegionAnchors.Badlands));
             cachedSeed = seed;
             cachedSites = sites.ToArray();
             hasCachedSites = true;
             return cachedSites;
         }
 
-        private static BiomeSite Site(BiomeId id, int seed, float angleDegrees, float distance, float spread,
-            float radius, IReadOnlyList<BiomeSite> placed)
+        private static BiomeSite Site(BiomeId id, int seed, WorldRegionAnchor anchor)
         {
             var code = (int)id;
-            float baseAngle = (angleDegrees + (Unit(seed, code, 7, 3) - .5f) * 18f) * Mathf.Deg2Rad;
-            float wantedReach = distance + (Unit(seed, code, 11, 5) - .5f) * 12f;
-            float wantedSize = radius + (Unit(seed, code, 13, 9) - .5f) * spread * .25f;
-            BiomeSite best = default;
-            float bestScore = float.MaxValue;
-
-            // Keep the authored bearing when it fits; search nearby bearings only when a seed
-            // would clip the world, overlap Willowbrook, or merge two generated biome regions.
-            for (int offset = 0; offset <= 180; offset += 5)
+            var center = new Vector2(anchor.X + (Unit(seed, code, 7, 3) - .5f) * 4f,
+                anchor.Z + (Unit(seed, code, 11, 5) - .5f) * 4f);
+            float radius = anchor.Radius + (Unit(seed, code, 13, 9) - .5f) * anchor.Spread * .25f;
+            foreach (var other in WorldRegionAnchors.All)
             {
-                int directions = offset == 0 ? 1 : 2;
-                for (int side = 0; side < directions; side++)
-                {
-                    float signedOffset = side == 0 ? offset : -offset;
-                    float angle = baseAngle + signedOffset * Mathf.Deg2Rad;
-                    var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                    float directionExtent = Mathf.Max(Mathf.Abs(direction.x), Mathf.Abs(direction.y));
-                    float maxSize = (WorldHalf - 1f - 24f * directionExtent) / (1f + directionExtent);
-                    float size = Mathf.Min(wantedSize, maxSize);
-
-                    for (; size >= 14.49f; size -= .5f)
-                    {
-                        float maxReach = (WorldHalf - 1f - size) / directionExtent;
-                        float minReach = Mathf.Max(24f + size, ReachBeyondVillage(direction, size));
-                        if (minReach > maxReach) continue;
-
-                        float preferredReach = Mathf.Clamp(wantedReach, minReach, maxReach);
-                        var reaches = new[] { preferredReach, minReach, maxReach, (minReach + maxReach) * .5f };
-                        foreach (float reach in reaches)
-                        {
-                            var center = direction * reach;
-                            bool overlaps = false;
-                            for (int i = 0; i < placed.Count; i++)
-                                if ((center - placed[i].Center).magnitude <= size + placed[i].Radius + 1f)
-                                { overlaps = true; break; }
-                            if (overlaps) continue;
-
-                            float score = Mathf.Abs(signedOffset) * 8f + Mathf.Abs(reach - wantedReach) * 2f +
-                                          Mathf.Abs(size - wantedSize) * 10f;
-                            if (score >= bestScore) continue;
-                            bestScore = score;
-                            best = new BiomeSite(id, center, size);
-                        }
-                    }
-                }
+                if (other.Id == anchor.Id) continue;
+                var separation = Vector2.Distance(new Vector2(anchor.X, anchor.Z),
+                    new Vector2(other.X, other.Z));
+                radius = Mathf.Min(radius, separation * .5f - 7f);
             }
-            if (bestScore == float.MaxValue)
-                throw new InvalidOperationException("Could not fit " + id + " inside the playable world for seed " + seed + ".");
-            return best;
-        }
-
-        private static float ReachBeyondVillage(Vector2 direction, float biomeRadius)
-        {
-            float separation = VillageRadius + biomeRadius + 1f;
-            float projection = Vector2.Dot(VillageCenter, direction);
-            float discriminant = projection * projection - (VillageCenter.sqrMagnitude - separation * separation);
-            return discriminant <= 0f ? 0f : Mathf.Max(0f, projection + Mathf.Sqrt(discriminant));
+            radius = Mathf.Min(radius, WorldHalf - Mathf.Abs(center.x) - 1f,
+                WorldHalf - Mathf.Abs(center.y) - 1f);
+            radius = Mathf.Min(radius, Vector2.Distance(center, VillageCenter) - VillageRadius - 1f);
+            if (radius <= 18f)
+                throw new InvalidOperationException("Region " + id + " cannot fit its encounters inside the playable world.");
+            return new BiomeSite(id, center, radius);
         }
 
         public static BiomeId BiomeAt(int seed, Vector2 point)

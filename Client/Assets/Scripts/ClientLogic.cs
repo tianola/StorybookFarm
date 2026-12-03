@@ -11,6 +11,9 @@ namespace StorybookFarm.Client
         public const float MarketRadius = 3f;
         public const int SeedCost = 3;
         public const int ProduceValue = 8;
+        // Mirrors the server's FarmRules.PoorSoil. Below it, a bare bed is worth feeding before
+        // sowing again, so the one context action offers composting instead of planting.
+        public const int PoorSoil = 40;
         public static readonly Vector2 Market = new Vector2(6, -3);
 
         public static PlotSnapshot SelectPlot(FarmSnapshot farm, Vector2 position)
@@ -35,7 +38,11 @@ namespace StorybookFarm.Client
             if (plot == null) return null;
             switch (plot.stage)
             {
-                case "empty": return farm.seeds > 0 ? "plant" : null;
+                // Tired ground comes first: a bed this thin pays so little that feeding it a
+                // crate is the better move, and the prompt is where the player learns that.
+                case "empty":
+                    if (plot.richness < PoorSoil && farm.harvest > 0) return "tend";
+                    return farm.seeds > 0 ? "plant" : null;
                 case "planted": return "water";
                 case "ready": return "harvest";
                 default: return null;
@@ -217,6 +224,13 @@ namespace StorybookFarm.Client
             foreach (var id in removed) Remotes.Remove(id);
             return true;
         }
+        // A join can meet a world that moved backwards while this client was away: a restarted
+        // server on a fresh save (revision 0) or on the one-generation backup a corrupt save
+        // recovers from. The gate above drops out-of-order replies inside one session; it must
+        // not lock the client out of a world that was legitimately rewound, which is what a join
+        // boundary is for. The caller rebases with Reset() once, before applying the join's farm.
+        public bool NeedsRebase(long revision) => Current != null && revision < Current.revision;
+
         public void Reset()
         {
             Current = null; LocalPlayer = null; Remotes.Clear(); present.Clear(); removed.Clear();

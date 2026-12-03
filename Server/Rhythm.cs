@@ -74,9 +74,9 @@ public static class Rhythm
         },
         ["bran"] = new[]
         {
-            new Shift( 5, 19, -42f, 18f, "working", "Watching the treeline"),
-            new Shift(19, 21, -40.5f, 16.2f, "idle", "Sitting by his campfire"),
-            new Shift(21, 29, -40.6f, 15.8f, "asleep", "Asleep in the bracken"),
+            new Shift( 5, 19, -177f, -89f, "working", "Watching the treeline"),
+            new Shift(19, 21, -174.5f, -87.2f, "idle", "Sitting by his campfire"),
+            new Shift(21, 29, -174.6f, -87.8f, "asleep", "Asleep in the bracken"),
         },
         ["tomas"] = new[]
         {
@@ -86,8 +86,8 @@ public static class Rhythm
         },
         ["ada"] = new[]
         {
-            new Shift( 6, 21, 9f, 64f, "working", "Wandering the ruins"),
-            new Shift(21, 30, 8.2f, 62.2f, "asleep", "Asleep on the ruin steps"),
+            new Shift( 6, 21, 210f, 29f, "working", "Wandering the ruins"),
+            new Shift(21, 30, 208.2f, 27.2f, "asleep", "Asleep on the ruin steps"),
         },
         [StewardId] = new[]
         {

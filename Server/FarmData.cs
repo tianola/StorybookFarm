@@ -11,6 +11,10 @@ public sealed record PlotData
     public float Z { get; init; }
     [JsonRequired] public string Stage { get; init; } = "empty";
     [JsonRequired] public long ReadyAtUnixMs { get; init; }
+    // The soil's standing, 0-100, as of RichnessAtUnixMs. A bare bed keeps recovering after that
+    // instant, so the live value is `FarmRules.Richness(plot, now)` and never this field alone.
+    public int Richness { get; init; } = FarmRules.StartingRichness;
+    public long RichnessAtUnixMs { get; init; }
 }
 
 public sealed record NodeData
@@ -56,12 +60,15 @@ public sealed record ContainerData
 // progression lives in Profiles keyed by name so it survives a reconnect.
 public sealed record FarmData
 {
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
     [JsonRequired] public int Version { get; init; } = CurrentVersion;
     [JsonRequired] public long Revision { get; init; }
     [JsonRequired] public int Coins { get; init; } = FarmRules.StartingCoins;
     [JsonRequired] public int Seeds { get; init; } = FarmRules.StartingSeeds;
     [JsonRequired] public int Harvest { get; init; }
+    // The soil quality behind the stored produce, summed crate by crate. Divided by Harvest it
+    // is the barn's average quality; kept as a sum so the average never drifts on rounding.
+    public int HarvestPoints { get; init; }
     public int WorldSeed { get; init; } = RandomNumberGenerator.GetInt32(1, int.MaxValue);
     [JsonRequired] public PlotData[] Plots { get; init; } = Enumerable.Range(0, FarmRules.BasePlotCount)
         .Select(id => { var point = FarmRules.PlotPosition(id); return new PlotData { Id = id, X = point.X, Z = point.Z }; }).ToArray();
@@ -100,6 +107,14 @@ public sealed record FarmData
                 var point = FarmRules.PlotPosition(plot.Id);
                 return plot with { X = point.X, Z = point.Z };
             }).ToArray();
+        // A farm saved before the soil mattered gets ground in good heart rather than dead beds:
+        // the field defaults to 0 on the wire, which would read as spent soil nobody earned.
+        if (savedVersion < 7)
+            plots = plots.Select(plot => plot with
+            {
+                Richness = FarmRules.StartingRichness,
+                RichnessAtUnixMs = now
+            }).ToArray();
         var nodes = GameWorld.Nodes.Select(def =>
         {
             var saved = Nodes?.FirstOrDefault(node => node.Id == def.Id);
@@ -134,6 +149,8 @@ public sealed record FarmData
         return this with
         {
             Version = CurrentVersion,
+            // Produce already in the barn when the soil arrived counts as middling, not worthless.
+            HarvestPoints = savedVersion < 7 ? Harvest * FarmRules.StartingRichness : HarvestPoints,
             WorldSeed = savedVersion < 5 ? 20261023 : (WorldSeed == 0 ? RandomNumberGenerator.GetInt32(1, int.MaxValue) : WorldSeed),
             Plots = plots,
             Nodes = nodes,

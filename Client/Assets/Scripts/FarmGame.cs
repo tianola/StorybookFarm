@@ -813,7 +813,7 @@ namespace StorybookFarm.Client
             }
             ui.ShowFeedback(reply.message, reply.ok, delta);
             if (!reply.ok) return;
-            if (action.action is "plant" or "water" or "harvest")
+            if (action.action is "plant" or "water" or "harvest" or "tend")
             {
                 world.Pulse(action.plotId, reply.farm);
                 crowd.Local?.Bump(action.action == "harvest" ? .9f : .55f);

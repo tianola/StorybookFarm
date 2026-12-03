@@ -19,13 +19,30 @@ public sealed class WorldTickTests
         }
     }
 
-    // Walk round behind the west wolf, then step into its cone so it hunts Ada.
+    private static (float X, float Z) WolfApproach(float distance, bool behind)
+    {
+        var wolf = GameWorld.Enemy(0);
+        var dx = GameWorld.Village.X - wolf.X;
+        var dz = GameWorld.Village.Z - wolf.Z;
+        var length = MathF.Sqrt(dx * dx + dz * dz);
+        var direction = behind ? -1f : 1f;
+        var lateral = behind ? 8f : 0f;
+        return (wolf.X + direction * dx / length * distance - dz / length * lateral,
+            wolf.Z + direction * dz / length * distance + dx / length * lateral);
+    }
+
     private static string HuntedPlayer(TestWorld world)
     {
         var token = world.Player("Ada").token;
-        world.Walk(token, -60, 10);
-        world.Walk(token, -45, 16);
-        world.Walk(token, -38, 24);
+        var wolf = GameWorld.Enemy(0);
+        world.Walk(token, wolf.X + 120, wolf.Z - 100);
+        world.Walk(token, wolf.X - 30, wolf.Z - 40);
+        var far = WolfApproach(20, true);
+        var near = WolfApproach(6, true);
+        var spotted = WolfApproach(7, false);
+        world.Walk(token, far.X, far.Z);
+        world.Walk(token, near.X, near.Z);
+        world.Walk(token, spotted.X, spotted.Z);
         Assert.Equal("chasing", world.Snapshot(token).enemies.Single(enemy => enemy.id == 0).state);
         return token;
     }
@@ -59,8 +76,8 @@ public sealed class WorldTickTests
         TickFor(w, 5);
 
         var bites = w.Snapshot(token).revision - revision;
-        // One wolf, a 1.6 s cooldown after a 1.6 s wind-up, five seconds: at most three bites.
-        Assert.InRange(bites, 1, (long)Math.Ceiling(5000.0 / EnemyAi.BiteCooldownMs));
+        // Two wolves may join the same fight; each still obeys its 1.6 s cooldown.
+        Assert.InRange(bites, 1, 2L * (long)Math.Ceiling(5000.0 / EnemyAi.BiteCooldownMs));
     }
 
     [Fact]

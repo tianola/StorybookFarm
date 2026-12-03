@@ -156,7 +156,10 @@ namespace StorybookFarm.Client
                 var action = FarmRules.ContextAction(farm, position, true);
                 best = new FarmFocus
                 {
-                    title = "Bed " + (plot.id + 1) + " (" + plot.stage + ")",
+                    // The soil is the reason one bed is worth working before another, so the card
+                    // says what the ground is like rather than making the player guess.
+                    title = "Bed " + (plot.id + 1) + " (" + plot.stage +
+                            (string.IsNullOrEmpty(plot.soil) ? "" : " · " + plot.soil + " soil " + plot.richness) + ")",
                     stage = plot.stage, plotId = plot.id
                 };
                 if (action != null) best.actions.Add(new FocusAction
@@ -172,7 +175,14 @@ namespace StorybookFarm.Client
             {
                 var focus = new FarmFocus { title = market.label, stage = "market", isMarket = true };
                 if (farm.harvest > 0)
-                    focus.actions.Add(new FocusAction { action = "sell", label = "Sell harvest" });
+                    focus.actions.Add(new FocusAction
+                    {
+                        action = "sell",
+                        // What the stall will actually pay, quality bonus included.
+                        label = farm.harvestValue > 0
+                            ? "Sell harvest (" + farm.harvestValue + ")"
+                            : "Sell harvest"
+                    });
                 if (farm.coins >= FarmRules.SeedCost)
                     focus.actions.Add(new FocusAction { action = "buySeeds", label = "Buy seed (3)" });
                 focus.actions.Add(new FocusAction { action = "sellAll", label = "Sell goods" });

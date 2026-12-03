@@ -1,4 +1,5 @@
 using StorybookFarm.Protocol;
+using StorybookFarm.Server;
 using Xunit;
 
 namespace StorybookFarm.Tests;
@@ -85,10 +86,13 @@ public sealed class GameplayTests
         w.Walk(token, 6, -3);
         var sell = w.Act(token, "sell");
         Assert.True(sell.ok);
-        Assert.Equal(38, sell.farm.coins);
+        // The stall pays the flat price per crate plus a tenth of what the soil gave it, and a
+        // bed worked for the first time is in middling heart.
+        var paid = 30 + FarmRules.HarvestPrice + FarmRules.StartingRichness / FarmRules.QualityBonusDivisor;
+        Assert.Equal(paid, sell.farm.coins);
         Assert.Equal(0, sell.farm.harvest);
         Assert.False(w.Act(token, "sell").ok);
-        Assert.Equal(38, w.Snapshot(token).coins);
+        Assert.Equal(paid, w.Snapshot(token).coins);
     }
 
     [Fact]
@@ -115,10 +119,14 @@ public sealed class GameplayTests
         w.Grow(token);
         w.Walk(token, 6, -3);
         var duplicate = w.Act(token, "sell", id: sellId);
-        Assert.Equal(38, duplicate.farm.coins);
+        var firstSale = 30 + FarmRules.HarvestPrice + FarmRules.StartingRichness / FarmRules.QualityBonusDivisor;
+        Assert.Equal(firstSale, duplicate.farm.coins);
         Assert.Equal(1, duplicate.farm.harvest);
         Assert.True(w.Act(token, "sell").ok);
-        Assert.Equal(46, w.Snapshot(token).coins);
+        // The second crate came off the same bed, which one harvest has already drained.
+        var drained = FarmRules.StartingRichness - FarmRules.HarvestDrain;
+        Assert.Equal(firstSale + FarmRules.HarvestPrice + drained / FarmRules.QualityBonusDivisor,
+            w.Snapshot(token).coins);
     }
 
     [Fact]
@@ -170,7 +178,13 @@ public sealed class GameplayTests
         Assert.Equal(0, w.Snapshot(token).coins);
         Assert.Equal(10, w.Snapshot(token).seeds);
         Assert.True(w.Act(token, "sell").ok);
-        Assert.Equal(48, w.Snapshot(token).coins);
+        // Six crops came off the same bed without ever feeding it, so each crate carries less
+        // than the one before and the stall's quality bonus shrinks with the ground.
+        var gave = 0;
+        for (var round = 0; round < 6; round++)
+            gave += Math.Max(0, FarmRules.StartingRichness - round * FarmRules.HarvestDrain);
+        Assert.Equal(6 * FarmRules.HarvestPrice + gave / FarmRules.QualityBonusDivisor,
+            w.Snapshot(token).coins);
         Assert.Equal(0, w.Snapshot(token).harvest);
     }
 
