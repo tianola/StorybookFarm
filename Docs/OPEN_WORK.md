@@ -147,7 +147,7 @@ What is left in those 14.4 KB is per-player state and quest lines, which change 
 | ~~`CrimeService.cs`~~ **deleted** | used `DateTime.UtcNow` and its own in-memory wanted map, while gameplay law uses `ProfileRules.WantedStars` | a repo-wide grep found only the class definition, no call sites; the file is now gone from `Server/`, so there is nothing left to wire up. |
 | ~~`VehicleService.cs`~~ **deleted** | legacy in-memory vehicle spawner disconnected from the profile/session model | confirmed unused for the same reason; the shipped vehicle model is `ProfileData.Vehicle` + `PlayerSession` state, and the file is now gone from `Server/`. |
 | `FarmService.GrantProbeVehicle` | dev-only grant keyed on a name prefix (`Probe `) | documented feature, but any player could name themselves `Probe X` on a server launched with the flag; only safe because it is a dev flag |
-| ~~Static view cache~~ **fixed 2026-11-29** | key is `contentHash|day|hour|night` | while any villager walks between posts the bucket is a quarter game-minute (`Rhythm.AnyoneWalking`) |
+| ~~Static view cache~~ **fixed 2026-11-29** | key is `contentHash` + day + hour + night | while any villager walks between posts the bucket is a quarter game-minute (`Rhythm.AnyoneWalking`) |
 | Enemy `dt` on first tick | `lastStepUnixMs == 0` makes the first tick `dt = 0` | intentional (no teleport on boot), but a test that expects movement from the very first poll will fail |
 | `searching` | a hunt cut short by the leash returns without quartering the ground | see Â§1.A |
 

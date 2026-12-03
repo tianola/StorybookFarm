@@ -202,6 +202,13 @@ path's steady state.
 
 ### Follow-up (same day, docs only)
 
-`Docs/CHANGELOG.md` (this file) and the repository `README.md` were written after `501618d`, with a
-one-line pointer added under `HANDOFF.md`'s header. No code changed in that step, and no build or
-test was re-run for it.
+Two documentation commits after `501618d`. Neither touched code, and neither re-ran a build or a
+test, so the verification numbers above still describe `501618d` rather than these files.
+
+- **`c26537a`** — created `Docs/CHANGELOG.md` (this file) and the repository `README.md`, added the
+  one-line pointer under `HANDOFF.md`'s header, and replaced the `Docs/OPEN_WORK.md` note that
+  claimed no root `README.md` exists (§3, Documentation debt).
+- The commit after that corrected this follow-up section to match what actually changed, and rewrote
+  the static-view-cache row in `Docs/OPEN_WORK.md` §4 so its key reads `contentHash` + day + hour +
+  night. The literal `|` characters inside that cell were read as column breaks, which gave a
+  three-column table's row six cells and mangled its rendering.
