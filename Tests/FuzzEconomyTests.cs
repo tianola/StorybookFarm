@@ -691,8 +691,10 @@ public sealed class ConsumablesFuzzTests
                     }
                     case "sellItem":
                     {
-                        var value = (int)Math.Round(ItemCatalog.Get(request.item).Value * 1 *
-                            ProfileRules.StatFor(FuzzSeed.Profile(world, Farmer), request.item, "value"));
+                        // The stall pays the season's demand on top of the list price.
+                        var value = FarmRules.ApplyDemand((int)Math.Round(ItemCatalog.Get(request.item).Value * 1 *
+                            ProfileRules.StatFor(FuzzSeed.Profile(world, Farmer), request.item, "value")),
+                            after.world.season, request.item);
                         Assert.True(after.coins == before.coins + value,
                             $"{where}: selling one {request.item} paid {after.coins - before.coins}, expected {value}.");
                         FuzzAssert.AssertOnly(beforeItems, afterItems,

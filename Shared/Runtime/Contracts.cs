@@ -268,6 +268,12 @@ namespace StorybookFarm.Protocol
         public float growthRate;
         public int harvestYield;
         public string seasonFarming;
+        // The season's market: what a crate of produce sells for in percent of its list price,
+        // how many quality points the weather adds to (or takes from) a crop harvested now, and
+        // a short line on what the stall wants, such as "produce glut, wool and hide rising".
+        public int cropDemand;
+        public int cropQualityShift;
+        public string seasonMarket;
     }
 
     [Serializable]
@@ -381,6 +387,10 @@ namespace StorybookFarm.Protocol
         // The item id this animal gives, empty when it gives nothing. Its readable name comes
         // from the client's own item catalog: a snapshot at ten per second carries no prose.
         public string gift;
+        // The homestead's own animals can be fed; a fed hen lays more and sooner, and a hungry one
+        // does not lay in winter. Seconds of feed left, 0 when hungry or not livestock.
+        public bool livestock;
+        public int fedSecondsLeft;
     }
 
     [Serializable]

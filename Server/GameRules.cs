@@ -18,7 +18,7 @@ public static class GameRules
         "attack", "strike", "buyVehicle", "mount", "dismount", "refuel", "repair",
         "work", "payFine", "rob", "sellItem", "sellAll", "buyItem", "togglePvp",
         "acceptQuest", "turnInQuest", "enter", "exitInterior", "store", "takeItem",
-        "emote", "ping", "tradeOffer", "tradeAccept", "tradeDecline", "coax"
+        "emote", "ping", "tradeOffer", "tradeAccept", "tradeDecline", "coax", "feed"
     };
 
     // Outdoors-only verbs. Inside a room the server answers with a readable refusal instead of
@@ -26,7 +26,7 @@ public static class GameRules
     private static readonly HashSet<string> IndoorForbidden = new(StringComparer.Ordinal)
     {
         "gather", "attack", "strike", "rob", "buyVehicle", "mount", "refuel", "repair", "togglePvp",
-        "coax"
+        "coax", "feed"
     };
 
     private static readonly HashSet<string> WorldActions = new(KnownActions, StringComparer.Ordinal);
@@ -52,6 +52,7 @@ public static class GameRules
             case "attack":
                 return request.enemyId >= 0 && request.enemyId < GameWorld.Enemies.Length ? null : "Unknown enemy.";
             case "coax":
+            case "feed":
                 return WildlifeCatalog.Find(request.animalId) is null ? "Unknown animal." : null;
             case "strike":
                 return string.IsNullOrWhiteSpace(request.target) ? "A target player is required." : null;
@@ -150,6 +151,9 @@ public static class GameRules
             case "coax":
                 ok = Coax(ref profile, next, request, session, sessions, now, time, out message);
                 break;
+            case "feed":
+                ok = Feed(ref profile, next, request, session, sessions, now, time, out message);
+                break;
             case "craft":
                 ok = Craft(ref profile, request, session, now, out message);
                 break;
@@ -205,7 +209,7 @@ public static class GameRules
                 break;
             case "sellItem":
             case "sellAll":
-                ok = SellGoods(ref profile, request, session, ref coins, time.Hour, out message);
+                ok = SellGoods(ref profile, request, session, ref coins, time.Hour, time.Season, out message);
                 break;
             case "buyItem":
                 ok = BuyItem(ref profile, request, session, ref coins, time.Hour, out message);
@@ -365,8 +369,14 @@ public static class GameRules
             message = def.Label + " has nothing to spare yet.";
             return false;
         }
+        if (!WildlifeCatalog.CanGive(def, animal, time.Season, now))
+        {
+            message = def.Label + " is too cold and hungry to lay. Scatter some feed for her.";
+            return false;
+        }
         var skill = ProfileRules.SkillLevel(profile, "gathering");
-        var amount = Math.Clamp(def.GiftMin + (skill - 1) / 5, def.GiftMin, def.GiftMax);
+        var bonus = WildlifeCatalog.CareBonus(def, animal, now);
+        var amount = Math.Clamp(def.GiftMin + (skill - 1) / 5, def.GiftMin, def.GiftMax) + bonus;
         if (!ProfileRules.CanCarry(profile, def.Gift, amount))
         {
             message = "Your pack is full. Sell or craft something first.";
@@ -376,8 +386,64 @@ public static class GameRules
         profile = ProfileRules.AddXp(profile, "gathering", 10 + def.GiftMax * 2);
         profile = QuestRules.Advance(profile, "gather", def.Gift, amount);
         next.Wildlife[Array.FindIndex(next.Wildlife, entry => entry.Id == def.Id)] =
-            animal with { ReadyAtUnixMs = now + def.RestMs };
-        message = def.Label + " trusts you: " + amount + " " + ItemCatalog.Get(def.Gift).Name + ".";
+            animal with { ReadyAtUnixMs = now + WildlifeCatalog.RestMs(def, animal, now) };
+        message = def.Label + " trusts you: " + amount + " " + ItemCatalog.Get(def.Gift).Name +
+                  (bonus > 0 ? " (well fed)." : ".");
+        return true;
+    }
+
+    // Scattering feed does not need the animal to come to hand, only to be in the yard within a
+    // throw. One crate of garden produce, or a handful of berries, keeps a hen fed for a day.
+    private static bool Feed(ref ProfileData profile, FarmData next, FarmAction request,
+        PlayerSession session, IEnumerable<PlayerSession> sessions, long now, WorldTime time,
+        out string message)
+    {
+        var def = WildlifeCatalog.Find(request.animalId);
+        if (def is null) { message = "Unknown animal."; return false; }
+        if (!WildlifeCatalog.IsLivestock(def))
+        {
+            message = def.Label + " finds its own food.";
+            return false;
+        }
+        var seen = WildlifeCatalog.Where(def, next, time, now, sessions);
+        if (GameWorld.Distance(session.X, session.Z, seen.X, seen.Z) > WildlifeCatalog.FeedRadius)
+        {
+            message = def.Label + " is too far away to feed.";
+            return false;
+        }
+        var index = Array.FindIndex(next.Wildlife, entry => entry.Id == def.Id);
+        if (index < 0) { message = "Unknown animal."; return false; }
+        var animal = next.Wildlife[index];
+        if (WildlifeCatalog.Fed(animal, now))
+        {
+            message = def.Label + " is still full from the last feed.";
+            return false;
+        }
+        string? feed = null;
+        if (!string.IsNullOrWhiteSpace(request.item))
+        {
+            if (Array.IndexOf(WildlifeCatalog.Feed, request.item) < 0)
+            {
+                message = def.Label + " will not eat that. Hens take garden produce or berries.";
+                return false;
+            }
+            if (Inventory.Has(profile.Items, request.item)) feed = request.item;
+        }
+        else
+        {
+            var carried = profile.Items;
+            feed = WildlifeCatalog.Feed.FirstOrDefault(id => Inventory.Has(carried, id));
+        }
+        if (feed is null)
+        {
+            message = "You have no feed. Bring garden produce or berries.";
+            return false;
+        }
+        profile = profile with { Items = Inventory.Add(profile.Items, feed, -1) };
+        profile = ProfileRules.AddXp(profile, "gathering", 4);
+        next.Wildlife[index] = animal with { FedUntilUnixMs = now + WildlifeCatalog.FedMs };
+        message = "You scatter " + ItemCatalog.Get(feed).Name.ToLowerInvariant() + " for " + def.Label +
+                  ". She is fed for the day.";
         return true;
     }
 
@@ -990,7 +1056,7 @@ public static class GameRules
     // ---- trading ----
 
     private static bool SellGoods(ref ProfileData profile, FarmAction request, PlayerSession session,
-        ref int coins, float hour, out string message)
+        ref int coins, float hour, int season, out string message)
     {
         if (!TradeWindow(session, hour, out message)) return false;
         var items = new Dictionary<string, int>(profile.Items, StringComparer.Ordinal);
@@ -1001,7 +1067,8 @@ public static class GameRules
             var id = request.item;
             if (id is null || !Inventory.Has(items, id)) { message = "You have none to sell."; return false; }
             var count = request.amount > 0 ? Math.Min(request.amount, Inventory.Count(items, id)) : Inventory.Count(items, id);
-            total = (int)Math.Round(ItemCatalog.Get(id).Value * count * ProfileRules.StatFor(profile, id, "value"));
+            total = FarmRules.ApplyDemand(
+                (int)Math.Round(ItemCatalog.Get(id).Value * count * ProfileRules.StatFor(profile, id, "value")), season, id);
             items = Inventory.Add(items, id, -count);
             sold = count;
             message = "Sold " + count + " " + ItemCatalog.Get(id).Name + " for " + total + " coins.";
@@ -1014,7 +1081,9 @@ public static class GameRules
             {
                 if (keep.Contains(pair.Key) || !ItemCatalog.IsSellable(pair.Key)) continue;
                 var count = pair.Value;
-                total += (int)Math.Round(ItemCatalog.Get(pair.Key).Value * count * ProfileRules.StatFor(profile, pair.Key, "value"));
+                total += FarmRules.ApplyDemand(
+                    (int)Math.Round(ItemCatalog.Get(pair.Key).Value * count * ProfileRules.StatFor(profile, pair.Key, "value")),
+                    season, pair.Key);
                 sold += count;
                 items.Remove(pair.Key);
             }

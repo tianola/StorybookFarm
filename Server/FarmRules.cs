@@ -9,6 +9,11 @@ public sealed record CommandOutcome(bool Ok, string Message);
 // ripens a 60 s crop in 40 s, 0.55 takes 109 s), and HarvestYield is produce per harvested bed.
 public readonly record struct SeasonFarming(double GrowthRate, int HarvestYield, string Label);
 
+// What one season does to the stall and to the crop itself. QualityShift moves the quality of a
+// harvested crate up or down from what the soil gave (sun-ripened in summer, frost-touched in
+// winter). Prices are in whole percent so every payout is integer arithmetic.
+public readonly record struct SeasonMarket(int QualityShift, string Ripeness, string Label);
+
 public static class FarmRules
 {
     public const int BasePlotCount = 6;
@@ -50,6 +55,48 @@ public static class FarmRules
         2 => new SeasonFarming(1.0, 3, "autumn harvest"),
         _ => new SeasonFarming(0.55, 1, "winter dormancy")
     };
+
+    // Spring is the reference season for the crop: its crate price and quality are the plain
+    // values, so every other season reads as a departure from it.
+    public static SeasonMarket Market(int season) => Normalize(season) switch
+    {
+        0 => new SeasonMarket(0, "fresh", "eggs wanted for the spring table"),
+        1 => new SeasonMarket(10, "sun-ripened", "honey sought, berries cheap"),
+        2 => new SeasonMarket(5, "full", "produce glut, wool and hide rising"),
+        _ => new SeasonMarket(-20, "frost-touched", "fresh produce, wool and hide scarce")
+    };
+
+    // What the stall pays for an item this season, in percent of its catalogue price. Autumn's
+    // three-crate harvests flood the market and winter has almost none, so a farmer who keeps
+    // crates in the barn through the cold sells them for twice the autumn price.
+    public static int DemandPercent(int season, string? item) => (Normalize(season), item) switch
+    {
+        (0, "egg") => 125,
+        (0, "honey") => 90,
+        (1, "honey") => 125,
+        (1, "berry") => 75,
+        (1, "crop") => 90,
+        (1, "wool") => 80,
+        (2, "crop") => 75,
+        (2, "wool") => 110,
+        (2, "hide") => 110,
+        (2, "mushroom") => 120,
+        (3, "crop") => 150,
+        (3, "egg") => 125,
+        (3, "wool") => 140,
+        (3, "hide") => 130,
+        (3, "honey") => 110,
+        (3, "berry") => 50,
+        _ => 100
+    };
+
+    // Rounds half up so the same sale always pays the same coin.
+    public static int ApplyDemand(int baseCoins, int season, string? item) =>
+        baseCoins <= 0 ? baseCoins : checked((int)(((long)baseCoins * DemandPercent(season, item) + 50) / 100));
+
+    // The quality of a crate harvested now: what the soil gave, moved by the season's weather.
+    public static int CropQuality(int richness, int season) =>
+        Math.Clamp(richness + Market(season).QualityShift, 0, MaxRichness);
 
     // Wrapped rather than trusted, so a bad day count can never index a missing season.
     private static int Normalize(int season) => (season % 4 + 4) % 4;
@@ -122,8 +169,9 @@ public static class FarmRules
 
     // Flat price per crate plus a bonus for what the soil gave. Integer throughout: the sum of
     // the crates' quality is stored, so the payout never depends on rounding an average.
-    public static int HarvestValue(FarmData farm) =>
-        farm.Harvest * HarvestPrice + Math.Max(0, farm.HarvestPoints) / QualityBonusDivisor;
+    // The season's demand for produce applies to the whole sale.
+    public static int HarvestValue(FarmData farm, int season) =>
+        ApplyDemand(farm.Harvest * HarvestPrice + Math.Max(0, farm.HarvestPoints) / QualityBonusDivisor, season, "crop");
 
     public static string? Validate(FarmAction? request)
     {
@@ -143,6 +191,7 @@ public static class FarmRules
     {
         candidate = current;
         var farming = Farming(season);
+        var market = Market(season);
         var marketAction = request.action is "sell" or "buySeeds";
         if (request.action == "buildPlot")
             return BuildPlot(current, request, x, z, out candidate);
@@ -189,10 +238,11 @@ public static class FarmRules
                 // What the ground gave travels with the crates: the market pays for it, and the
                 // bed is poorer for it until it is fed or rested.
                 var gave = Richness(plot!, now);
+                var quality = CropQuality(gave, season);
                 candidate = current.Copy() with
                 {
                     Harvest = checked(current.Harvest + farming.HarvestYield),
-                    HarvestPoints = checked(current.HarvestPoints + farming.HarvestYield * gave)
+                    HarvestPoints = checked(current.HarvestPoints + farming.HarvestYield * quality)
                 };
                 candidate.Plots[plotIndex] = plot! with
                 {
@@ -201,8 +251,8 @@ public static class FarmRules
                     Richness = Math.Max(0, gave - HarvestDrain),
                     RichnessAtUnixMs = now
                 };
-                message = "Harvest collected: " + farming.HarvestYield + " produce from " + SoilName(gave) +
-                          " soil (" + farming.Label + "). The bed is " +
+                message = "Harvest collected: " + farming.HarvestYield + " produce, " + market.Ripeness + ", from " +
+                          SoilName(gave) + " soil (" + farming.Label + "), quality " + quality + ". The bed is " +
                           SoilName(Math.Max(0, gave - HarvestDrain)) + " now.";
                 break;
             case "tend":
@@ -224,16 +274,16 @@ public static class FarmRules
                 break;
             case "sell":
                 if (current.Harvest == 0) return new(false, "There is no harvest to sell.");
-                var paid = HarvestValue(current);
-                var quality = HarvestQuality(current);
+                var paid = HarvestValue(current, season);
+                var average = HarvestQuality(current);
                 candidate = current with
                 {
                     Coins = checked(current.Coins + paid),
                     Harvest = 0,
                     HarvestPoints = 0
                 };
-                message = "Sold " + current.Harvest + " crates of " + SoilName(quality) + "-soil produce for " +
-                          paid + " coins.";
+                message = "Sold " + current.Harvest + " crates of " + SoilName(average) + "-soil produce for " +
+                          paid + " coins (" + DemandPercent(season, "crop") + "% of list: " + market.Label + ").";
                 break;
             default:
                 if (current.Coins < SeedPrice) return new(false, "Not enough coins for a seed.");

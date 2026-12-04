@@ -743,9 +743,11 @@ public sealed class FarmService
                 x = seen.X, z = seen.Z,
                 posture = WildlifeCatalog.Posture(def, time, seen.Startled),
                 startled = seen.Startled,
-                ready = def.Gift is not null && animal.ReadyAtUnixMs <= now,
+                ready = WildlifeCatalog.CanGive(def, animal, time.Season, now),
                 secondsToReady = def.Gift is null ? 0 : remaining,
-                gift = def.Gift ?? string.Empty
+                gift = def.Gift ?? string.Empty,
+                livestock = WildlifeCatalog.IsLivestock(def),
+                fedSecondsLeft = (int)Math.Max(0, Math.Ceiling((animal.FedUntilUnixMs - now) / 1000.0))
             };
         }).ToArray();
         var enemyViews = state.Enemies.Select(enemy =>
@@ -809,7 +811,7 @@ public sealed class FarmService
             harvest = state.Harvest,
             harvestQuality = FarmRules.HarvestQuality(state),
             harvestQualityName = FarmRules.SoilName(FarmRules.HarvestQuality(state)),
-            harvestValue = FarmRules.HarvestValue(state),
+            harvestValue = FarmRules.HarvestValue(state, time.Season),
             plots = plots, players = players.ToArray(),
             nodes = nodes, wildlife = wildlife, enemies = enemyViews, vehicles = vehicles.ToArray(), npcs = npcs,
             interiors = interiors, containers = containers, trades = trades.ToArray(),
@@ -819,7 +821,10 @@ public sealed class FarmService
                 worldStartUnixMs = state.WorldStartUnixMs, day = time.Day, hour = time.Hour,
                 season = time.Season, seasonName = time.SeasonName, night = time.Night,
                 growthRate = (float)farming.GrowthRate, harvestYield = farming.HarvestYield,
-                seasonFarming = farming.Label
+                seasonFarming = farming.Label,
+                cropDemand = FarmRules.DemandPercent(time.Season, "crop"),
+                cropQualityShift = FarmRules.Market(time.Season).QualityShift,
+                seasonMarket = FarmRules.Market(time.Season).Label
             }
         };
     }

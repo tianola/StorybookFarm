@@ -75,6 +75,29 @@ public static class WildlifeCatalog
 
     public static WildlifeDef? Find(int id) => All.FirstOrDefault(animal => animal.Id == id);
 
+    // ---- livestock ----
+    // The hens in the homestead yard are the farm's animals, not wild ones: they can be fed, a fed
+    // hen lays more and sooner, and in winter a hungry hen does not lay at all.
+    public const float FeedRadius = 4.5f;
+    public static readonly long FedMs = (long)(WorldClock.DaySeconds * 1000);
+    public static readonly string[] Feed = { "crop", "berry" };
+
+    public static bool IsLivestock(WildlifeDef animal) => animal.Kind == "hen";
+
+    public static bool Fed(WildlifeData animal, long now) => animal.FedUntilUnixMs > now;
+
+    // Whether the animal would give something to a player beside it right now.
+    public static bool CanGive(WildlifeDef def, WildlifeData animal, int season, long now) =>
+        def.Gift is not null && animal.ReadyAtUnixMs <= now &&
+        !(IsLivestock(def) && season == 3 && !Fed(animal, now));
+
+    // A fed hen gives one more than a hungry one, and rests a quarter less before the next.
+    public static int CareBonus(WildlifeDef def, WildlifeData animal, long now) =>
+        IsLivestock(def) && Fed(animal, now) ? 1 : 0;
+
+    public static long RestMs(WildlifeDef def, WildlifeData animal, long now) =>
+        CareBonus(def, animal, now) > 0 ? def.RestMs * 3 / 4 : def.RestMs;
+
     public readonly record struct Sighting(float X, float Z, bool Startled);
 
     // Where an animal is now. The loop around its home is a pure function of the world clock, so

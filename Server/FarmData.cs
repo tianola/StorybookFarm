@@ -30,12 +30,14 @@ public sealed record EnemyData
     public long RespawnAtUnixMs { get; init; }
 }
 
-// When each wild animal will have something to give again. Nothing else about wildlife is
-// stored: where they are is a function of the clock and the players (see WildlifeCatalog).
+// When each wild animal will have something to give again, and for the homestead's own animals
+// when their feed runs out. Nothing else about wildlife is stored: where they are is a function of the clock and the players (see WildlifeCatalog).
 public sealed record WildlifeData
 {
     [JsonRequired] public int Id { get; init; }
     public long ReadyAtUnixMs { get; init; }
+    // Livestock only: until when the animal is fed. Zero (an older save) means hungry.
+    public long FedUntilUnixMs { get; init; }
 }
 
 // One storage unit the world owns: an interior chest or a vehicle trunk. Keys are item ids, the
