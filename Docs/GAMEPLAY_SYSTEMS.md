@@ -40,7 +40,7 @@ Coverage: `SeasonTests`, `WorldTests`.
   preserved exactly. A tampered save fails validation instead of producing a broken farm.
 - Costs: `StartingCoins = 30`, `StartingSeeds = 6`, seed price 3, harvest price 8, base plot cost
   12 with a rising step every 4 plots (`PlotBuildCost`).
-- Verbs: `plant`, `water`, `harvest`, `sell`, `buySeeds`, `buildPlot`.
+- Verbs: `plant`, `water`, `harvest`, `tend`, `sell`, `buySeeds`, `buildPlot`.
 - Growth is stored as `ReadyAtUnixMs`; `stage` is computed at snapshot time from the season-aware
   grow duration (`DefaultGrowSeconds = 60` base).
 - Market interaction requires standing within `MarketRadius = 3` of `(6, -3)`.
@@ -49,9 +49,17 @@ Coverage: `GameplayTests`, `PlaythroughTests`, `GameplayInvariantTests`, `scenar
 
 ### Soil and produce grade (save v7)
 
-- Each bed has richness. Harvest spends richness; elapsed fallow time restores it up to the cap.
-- `tend` composts one harvested crate into a selected bed. Harvest quality is stored with produce,
-  and selling uses that quality for the price bonus; old saves normalize to baseline values.
+- Each bed has a richness of 0-100 (`StartingRichness = 55`). A harvest takes `HarvestDrain = 14`
+  out of the ground; a bare bed recovers `FallowRichnessPerMinute = 5` up to `MaxRichness = 100`.
+  The live value is `FarmRules.Richness(plot, now)`, and `Settle` writes it down on every change
+  so the recovery is never banked twice.
+- `tend` composts one harvested crate into a bare bed for `CompostRichness = 20`. The crate spent
+  is of the barn's average quality, so what is left is worth the same per crate as before.
+- Quality is money: the barn stores `HarvestPoints` (the summed quality of its crates) and the
+  stall pays `Harvest * HarvestPrice + HarvestPoints / QualityBonusDivisor`, so the same crate
+  count is worth 8 or 18 coins depending on the ground it came off. Old saves normalize to
+  baseline values. The client offers `tend` instead of `plant` on a bare bed below
+  `PoorSoil = 40` when there is a crate to feed it with.
 - Coverage: `Tests/SoilTests.cs`, persistence migration tests, `scenario farm`.
 
 ## 2a. Map placement and region content
