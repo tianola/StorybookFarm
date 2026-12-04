@@ -217,8 +217,20 @@ namespace StorybookFarm.Client
                 root.position = new Vector3(pos.x, 0f, pos.y);
                 root.localRotation = Quaternion.Euler(0f, yaw, 0f);
                 if (rig == null) return;
-                rig.Tick(Time.deltaTime);
+                float dt = Time.deltaTime;
+                rig.Tick(dt);
                 rig.Locomote(walk);
+                // Weight on top of the clip: lean into a change of speed, bank into a turn.
+                // A one-shot (harvest, swing) owns the body, so the lean relaxes under it.
+                if (dt > .0001f)
+                {
+                    float accel = (walk - lastWalk) / dt;
+                    float turn = Mathf.DeltaAngle(lastYaw, yaw) / dt;
+                    bool free = !rig.Busy;
+                    rig.Lean(free ? Mathf.Clamp(accel * 2.2f, -7f, 9f) : 0f,
+                        free ? Mathf.Clamp(-turn * .02f * walk, -6f, 6f) : 0f, dt);
+                }
+                lastWalk = walk; lastYaw = yaw;
                 return;
             }
 
@@ -252,18 +264,45 @@ namespace StorybookFarm.Client
             fallback.localScale = new Vector3(BodyScale / squash, BodyScale * squash, BodyScale / squash);
         }
 
-        // A tool swing or a harvest. The rig has clips for both, so the avatar actually reaches
-        // for the thing it is working on; the primitive farmer gets the one-shot squash instead.
-        public void Bump(float strength)
+        // The motion for a command the server accepted: reach down to harvest, kneel to plant,
+        // tip the can to water, chop the hoe to break ground, swing at a beast. The primitive
+        // farmer gets the one-shot squash at a matching strength instead.
+        public void Perform(string action)
         {
+            string clip; float strength;
+            switch (action)
+            {
+                case "harvest": clip = CharacterRig.PickUp; strength = .9f; break;
+                case "plant": clip = CharacterRig.Crouch; strength = .55f; break;
+                case "buildPlot": clip = CharacterRig.Swing; strength = .75f; break;
+                case "strike": clip = CharacterRig.Swing; strength = .8f; break;
+                case "water": case "tend": clip = CharacterRig.Interact; strength = .55f; break;
+                default: return;
+            }
             if (fallback == null)
             {
-                if (rig != null && rig.Ready)
-                    rig.PlayOnce(strength > .7f ? CharacterRig.PickUp : CharacterRig.Interact);
+                // Crouch is a held pose, not a one-shot: hold it just long enough to read.
+                if (rig != null && rig.Ready) rig.PlayOnce(clip, clip == CharacterRig.Crouch ? .55f : 0f);
                 return;
             }
             bump = Mathf.Clamp01(bump + strength);
         }
+
+        // Remote players: the snapshot carries position, not input, so the gait comes from how
+        // far the avatar actually moved. Standing remotes stand instead of walking on the spot.
+        public void SetPoseFromMotion(Vector2 pos, float yaw, float time)
+        {
+            float dt = Time.deltaTime;
+            float speed = hasLast && dt > .0001f ? (pos - lastPos).magnitude / dt : 0f;
+            smoothSpeed = Mathf.Lerp(smoothSpeed, speed, 1f - Mathf.Exp(-8f * dt));
+            lastPos = pos; hasLast = true;
+            SetPose(pos, yaw, smoothSpeed / MoveSpeed, time);
+        }
+
+        private Vector2 lastPos; private bool hasLast; private float smoothSpeed;
+        private float lastWalk, lastYaw;
+        // Server/PlayerSession.Speed: full stick is 3.5 m/s.
+        private const float MoveSpeed = 3.5f;
 
         private float bump;
         // Chibi storybook proportions: the head is nearly half the silhouette.
@@ -305,7 +344,7 @@ namespace StorybookFarm.Client
         {
             foreach (var pair in remoteViews)
                 if (store.Remotes.TryGetValue(pair.Key, out var remote))
-                    pair.Value.SetPose(remote.Position, remote.Yaw, .4f, time + pair.Key.GetHashCode() % 7);
+                    pair.Value.SetPoseFromMotion(remote.Position, remote.Yaw, time + pair.Key.GetHashCode() % 7);
         }
     }
 }

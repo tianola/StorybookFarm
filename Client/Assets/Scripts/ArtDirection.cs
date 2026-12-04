@@ -41,60 +41,19 @@ namespace StorybookFarm.Client
                 // Measured profile: 2x MSAA and two cascades at 38 m hold the painted edge at
                 // 1280x720 while cutting the resolve and the shadow atlas roughly in half.
                 // -perfBaseline restores the heavy settings for a same-build comparison.
+                // Each quality tier has its own pipeline asset, so this tunes the active one: the
+                // Mobile tier draws shadows to 24 m in one cascade, PC keeps 38 m in two.
+                bool mobile = QualitySettings.names[QualitySettings.GetQualityLevel()] == "Mobile";
                 pipeline.msaaSampleCount = PerformanceProfile.Baseline ? 4 : 2;
-                pipeline.shadowCascadeCount = PerformanceProfile.Baseline ? 4 : 2;
-                pipeline.shadowDistance = PerformanceProfile.Baseline ? 50f : 38f;
+                pipeline.shadowCascadeCount = PerformanceProfile.Baseline ? 4 : mobile ? 1 : 2;
+                pipeline.shadowDistance = PerformanceProfile.Baseline ? 50f : mobile ? 24f : 38f;
             }
 
-            // The authored profile carries the tone curve, bloom and vignette. The colour pass is
-            // layered on top here, so the grade can be tuned without touching the asset: a warm
-            // print, a touch more saturation in the painted swatches, split-toned shadows and a
-            // faint film grain that keeps the flat-shaded faces from banding.
-            var grade = volume.profile;
-            var adjustments = Override(grade, out ColorAdjustments color) ? color : grade.Add<ColorAdjustments>(true);
-            adjustments.active = true;
-            adjustments.postExposure.Override(.10f);
-            // Lower than the painted-tile pass needed. The kits carry their colour in a flat
-            // atlas that is already saturated, so the old +7 pushed the meadow greens and the
-            // terracotta roofs past the palette into neon.
-            adjustments.contrast.Override(5f);
-            adjustments.saturation.Override(2f);
-            adjustments.colorFilter.Override(new Color(.99f, .98f, .96f));
-
-            var balance = Override(grade, out WhiteBalance white) ? white : grade.Add<WhiteBalance>(true);
-            balance.active = true;
-            balance.temperature.Override(7f);
-            balance.tint.Override(-2f);
-
-            var split = Override(grade, out SplitToning toning) ? toning : grade.Add<SplitToning>(true);
-            split.active = true;
-            split.shadows.Override(new Color(.52f, .62f, .74f));
-            split.highlights.Override(new Color(1f, .89f, .70f));
-            split.balance.Override(-8f);
-
-            var grain = Override(grade, out FilmGrain film) ? film : grade.Add<FilmGrain>(true);
-            grain.active = true;
-            grain.type.Override(FilmGrainLookup.Thin1);
-            grain.intensity.Override(.11f);
-            grain.response.Override(.72f);
-
-            // Distant-only softening: the diorama's foreground and the farmer stay crisp while
-            // the far treeline and sky melt back, which is what gives the shots depth.
-            var depth = Override(grade, out DepthOfField blur) ? blur : grade.Add<DepthOfField>(true);
-            depth.active = true;
-            depth.mode.Override(DepthOfFieldMode.Gaussian);
-            depth.gaussianStart.Override(34f);
-            depth.gaussianEnd.Override(110f);
-            depth.gaussianMaxRadius.Override(.9f);
-            depth.highQualitySampling.Override(true);
-
+            // Every grade value lives in the asset: ACES tone curve, bloom, vignette, colour
+            // adjustments, white balance, split toning, film grain and the distant-only depth of
+            // field. Tune the look in the Inspector on StorybookVolumeProfile, not here.
             Debug.Log("[StorybookFarm.Look] ACES grade + MSAA " + (PerformanceProfile.Baseline ? 4 : 2) + "x online");
             return volume;
         }
-
-        // Volume profiles ship without these components most of the time; one helper keeps the
-        // add-or-reuse branch out of the grade itself.
-        private static bool Override<T>(VolumeProfile profile, out T component) where T : VolumeComponent
-            => profile.TryGet(out component);
     }
 }

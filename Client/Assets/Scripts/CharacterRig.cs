@@ -21,6 +21,7 @@ namespace StorybookFarm.Client
         public const string Sit = "sit";
         public const string LieDown = "die";
         public const string PickUp = "pick-up";
+        public const string Crouch = "crouch";
         public const string Swing = "attack-melee-right";
         public const string Interact = "interact-right";
         public const string Nod = "emote-yes";
@@ -32,6 +33,8 @@ namespace StorybookFarm.Client
             { Walk, new[] { "walk", "Walking_A" } },
             { Run, new[] { "sprint", "Running_A" } },
             { LieDown, new[] { "die", "Death_A" } },
+            { Crouch, new[] { "crouch", "PickUp" } },
+            { PickUp, new[] { "pick-up", "PickUp" } },
             { Swing, new[] { "attack-melee-right", "1H_Melee_Attack_Chop" } },
             { Interact, new[] { "interact-right", "1H_Ranged_Shoot" } },
             { Nod, new[] { "emote-yes", "Cheer" } },
@@ -43,6 +46,8 @@ namespace StorybookFarm.Client
         private string oneShot;
         private float oneShotLeft;
         private bool lying;
+        private readonly Quaternion rest;
+        private float pitch, roll;
 
         public Transform Root => root;
         // False when the model or its clips are missing, which is the signal for a view to keep
@@ -59,6 +64,7 @@ namespace StorybookFarm.Client
         private CharacterRig(Transform at, string characterId)
         {
             root = at;
+            rest = at.localRotation;
             animation = at.GetComponent<Animation>() ?? at.GetComponentInChildren<Animation>();
             if (animation == null)
             {
@@ -130,6 +136,18 @@ namespace StorybookFarm.Client
             if (oneShotLeft <= 0f) return;
             oneShotLeft -= dt;
             if (oneShotLeft <= 0f) oneShot = null;
+        }
+
+        // Body lean layered over the clips: pitch into acceleration (forward on a push-off, back
+        // when braking) and roll into a turn, so a stop or a sharp corner shows weight instead
+        // of the walk cycle carrying on unchanged. Degrees, eased so a noisy speed cannot jitter.
+        public void Lean(float pitchDeg, float rollDeg, float dt)
+        {
+            if (root == null) return;
+            float k = 1f - Mathf.Exp(-10f * dt);
+            pitch = Mathf.Lerp(pitch, lying ? 0f : pitchDeg, k);
+            roll = Mathf.Lerp(roll, lying ? 0f : rollDeg, k);
+            root.localRotation = rest * Quaternion.Euler(pitch, 0f, roll);
         }
 
         public bool Busy => oneShotLeft > 0f;

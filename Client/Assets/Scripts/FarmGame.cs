@@ -813,15 +813,14 @@ namespace StorybookFarm.Client
             }
             ui.ShowFeedback(reply.message, reply.ok, delta);
             if (!reply.ok) return;
+            crowd.Local?.Perform(action.action);
             if (action.action is "plant" or "water" or "harvest" or "tend")
             {
                 world.Pulse(action.plotId, reply.farm);
-                crowd.Local?.Bump(action.action == "harvest" ? .9f : .55f);
                 audio.Play(action.action == "harvest" ? Sfx.Gather : Sfx.Craft);
             }
             else if (action.action == "buildPlot")
             {
-                crowd.Local?.Bump(.75f);
                 audio.Play(Sfx.Coin);
             }
         }
