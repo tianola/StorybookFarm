@@ -41,6 +41,10 @@ public static class CombatRules
     public static readonly AttackStyle SlamStyle = new(Slam, 1_100, 3_000, 3f, 3.2f, 0f, 1.4f);
     public static readonly AttackStyle VolleyStyle = new(Volley, 1_000, 2_400, 9f, 1.6f, 0f, .9f);
 
+    // The second phase's ring: it is a slam (so the client draws it as one) with a much wider
+    // reach and a longer wind-up, which is the warning to get clear of the boss, not to dodge in.
+    public static readonly AttackStyle NovaStyle = new(Slam, 1_400, 3_500, 6f, 5.5f, 0f, 1.6f);
+
     private static readonly AttackStyle[] BiteOnly = { BiteStyle };
 
     // Kinds the plan calls archetypes use one style; a boss rotates through two or three.
@@ -61,9 +65,18 @@ public static class CombatRules
         _ => BiteOnly
     };
 
-    public static AttackStyle Current(EnemyDef def, int rotation)
+    // What a boss adds once it is enraged: the first phase's rotation is learned, the second
+    // phase asks for something new. Only the Warden and the Matriarch have one so far.
+    public static AttackStyle[] PhaseTwo(EnemyDef def) => def.Kind switch
     {
-        var styles = Styles(def);
+        "warden" => new[] { NovaStyle },
+        "matriarch" => new[] { ChargeStyle },
+        _ => Array.Empty<AttackStyle>()
+    };
+
+    public static AttackStyle Current(EnemyDef def, int rotation, bool enraged = false)
+    {
+        var styles = enraged ? Styles(def).Concat(PhaseTwo(def)).ToArray() : Styles(def);
         return styles[rotation % styles.Length];
     }
 

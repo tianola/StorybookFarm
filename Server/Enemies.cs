@@ -389,12 +389,13 @@ public sealed class EnemySimulation : IEnemyPositions
             }
             if (brain.Phase != EnemyAi.Chasing || !brain.Visible) { brain.CancelAttack(); continue; }
             var prey = Find(sessions, brain.Target);
-            var next = CombatRules.Current(def, brain.Rotation);
+            var enraged = CombatRules.Enraged(def, world);
+            var next = CombatRules.Current(def, brain.Rotation, enraged);
             // Never through a door, never inside the village's safe ring.
             if (prey is null || prey.InteriorId is not null || GameWorld.InSafeZone(prey.X, prey.Z) ||
                 GameWorld.Distance(brain.X, brain.Z, prey.X, prey.Z) > next.Reach)
             { brain.CancelAttack(); continue; }
-            brain.PrepareAttack(nowUnixMs, next, CombatRules.Cooldown(def, next, CombatRules.Enraged(def, world)),
+            brain.PrepareAttack(nowUnixMs, next, CombatRules.Cooldown(def, next, enraged),
                 prey.X, prey.Z);
             if (brain.Committed || nowUnixMs < brain.AttackAtUnixMs) continue;
             brain.Bit(nowUnixMs);

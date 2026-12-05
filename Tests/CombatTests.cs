@@ -202,4 +202,56 @@ public sealed class CombatTests
         Assert.Equal(GameWorld.Enemies.Length, enemies.Length);
         Assert.All(enemies.Where(enemy => enemy.id >= 11), enemy => Assert.True(enemy.alive));
     }
+
+    [Fact]
+    public void An_enraged_warden_adds_a_wide_nova_to_its_rotation_and_a_calm_one_never_shows_it()
+    {
+        var warden = GameWorld.Enemy(7);
+        var calm = Enumerable.Range(0, 12).Select(i => CombatRules.Current(warden, i)).ToArray();
+        Assert.DoesNotContain(CombatRules.NovaStyle, calm);
+        var angry = Enumerable.Range(0, 12).Select(i => CombatRules.Current(warden, i, true)).ToArray();
+        Assert.Contains(CombatRules.NovaStyle, angry);
+        // The first phase is still all there: the new attack is added, nothing is taken away.
+        foreach (var style in CombatRules.Styles(warden)) Assert.Contains(style, angry);
+    }
+
+    [Fact]
+    public void The_nova_is_a_ring_wider_than_a_slam_with_a_longer_warning()
+    {
+        var nova = CombatRules.NovaStyle;
+        Assert.Equal(CombatRules.Slam, nova.Id);   // the client draws it as a ring on the beast
+        Assert.True(nova.Radius > CombatRules.SlamStyle.Radius + 2f);
+        Assert.True(nova.WindupMs > CombatRules.SlamStyle.WindupMs);
+        var warden = GameWorld.Enemy(7);
+        Assert.True(CombatRules.Inside(nova, warden.X, warden.Z, warden.X, warden.Z, warden.X + 5f, warden.Z));
+        Assert.False(CombatRules.Inside(nova, warden.X, warden.Z, warden.X, warden.Z, warden.X + 6f, warden.Z));
+        // A slam's ring would not have reached that far, which is what the new attack is for.
+        Assert.False(CombatRules.Inside(CombatRules.SlamStyle, warden.X, warden.Z, warden.X, warden.Z, warden.X + 5f, warden.Z));
+    }
+
+    [Fact]
+    public void An_enraged_matriarch_starts_to_charge_and_the_other_bosses_have_no_second_phase_yet()
+    {
+        var matriarch = GameWorld.Enemy(21);
+        Assert.DoesNotContain(CombatRules.ChargeStyle, CombatRules.Styles(matriarch));
+        Assert.Contains(CombatRules.ChargeStyle,
+            Enumerable.Range(0, 6).Select(i => CombatRules.Current(matriarch, i, true)));
+        var plain = GameWorld.Enemy(20);
+        Assert.Empty(CombatRules.PhaseTwo(plain));
+        Assert.Equal(CombatRules.Current(plain, 3), CombatRules.Current(plain, 3, true));
+    }
+
+    [Fact]
+    public void A_warden_below_half_health_is_enraged_and_the_saved_health_decides_it()
+    {
+        var w = new TestWorld();
+        var warden = GameWorld.Enemy(7);
+        var data = w.Farm.StateSnapshot();
+        Assert.False(CombatRules.Enraged(warden, data));
+        var hurt = data with
+        {
+            Enemies = data.Enemies.Select(enemy => enemy.Id == 7 ? enemy with { Health = warden.Health / 2 } : enemy).ToArray()
+        };
+        Assert.True(CombatRules.Enraged(warden, hurt));
+    }
 }
