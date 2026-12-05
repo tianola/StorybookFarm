@@ -33,3 +33,9 @@ TestResults/
 .env
 *.pfx
 /Art/KenneySource/
+
+# Play: launcher scripts are tracked; the built player folder is not
+/Play/*
+!/Play/Play-StorybookFarm.cmd
+!/Play/Play-StorybookFarm.ps1
+!/Play/Create-Desktop-Shortcut.ps1

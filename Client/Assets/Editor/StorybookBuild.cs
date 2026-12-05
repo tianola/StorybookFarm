@@ -15,7 +15,8 @@ namespace StorybookFarm.EditorBuild
     public static class StorybookBuild
     {
         private const string WindowsPath = "C:/DATA/Games/StorybookFarm/Artifacts/Windows/StorybookFarm.exe";
-        private const string WindowsReviewPath = "C:/DATA/Games/StorybookFarm/Artifacts/Windows-review/StorybookFarm.exe";
+        private const string WindowsPlayPath = "C:/DATA/Games/StorybookFarm/Play/StorybookFarm.exe";
+        private const string WindowsReviewPath ="C:/DATA/Games/StorybookFarm/Artifacts/Windows-review/StorybookFarm.exe";
         private const string AndroidPath = "C:/DATA/Games/StorybookFarm/Artifacts/Android/StorybookFarm.apk";
         private const string LitShaderPath = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
         private const string PipelinesPath = "Assets/Settings/PC_RPAsset.asset";
@@ -124,6 +125,12 @@ namespace StorybookFarm.EditorBuild
         public static void BuildWindows()
         {
             BuildWindowsTo(WindowsPath);
+        }
+
+        // Stable player folder for double-click play (Play-StorybookFarm.cmd in Play/ uses it).
+        public static void BuildWindowsPlay()
+        {
+            BuildWindowsTo(WindowsPlayPath);
         }
 
         // A separate output keeps visual QA tied to the current source without replacing the

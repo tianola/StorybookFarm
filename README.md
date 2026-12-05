@@ -59,6 +59,15 @@ identify, waits for `/health`, launches the Unity player and writes its save to 
 with a one-generation `.bak`. `Play-StorybookFarm.cmd` is the same path from Explorer. Server and
 launcher logs are in `LocalData/`.
 
+### Double-click player (no Unity Hub)
+
+`Play\` holds a standalone Windows build. Double-click **Storybook Farm** on the Desktop (made by
+`Play\Create-Desktop-Shortcut.ps1`) or `Play\Play-StorybookFarm.cmd`. The launcher starts
+`Server\bin\Release\net8.0\StorybookFarm.Server.dll` on `127.0.0.1:5274` if nothing healthy is
+listening, opens the player at the main menu, and stops only the server it started when the game
+closes. A server already running is reused and left running. Rebuild steps are in HANDOFF.md under
+"Double-click player".
+
 Gamepad exploration controls: left stick or D-pad to move, South (A/Cross) to interact,
 North (Y/Triangle) for the journal, Select/View for the map, East (B/Circle) to close panels
 or leave build mode. Menus focus the first available control and cycle within the active panel.
