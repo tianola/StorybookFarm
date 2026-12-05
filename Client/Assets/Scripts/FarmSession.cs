@@ -74,6 +74,9 @@ namespace StorybookFarm.Client
         private bool paused;
         private bool uncertain;
         private bool reconnectRunning;
+        // True when a pause cut a first join short. Unity also sends OnApplicationPause(false) at
+        // boot, which must not join anything: the title menu decides when a farm is joined.
+        private bool resumeJoin;
 
         public void Connect(string endpoint, string name)
         {
@@ -483,6 +486,7 @@ namespace StorybookFarm.Client
         private void OnApplicationPause(bool value)
         {
             paused = value;
+            if (value) resumeJoin = string.IsNullOrEmpty(token) && (Busy || Phase == ConnectionPhase.Connecting);
             // QA diagnostics: boot/focus pause pairs are the only state line that owns the wire
             // outside Connect, so every pause transition names itself here.
             Debug.LogWarning("[StorybookFarm.Session] application pause=" + value +
@@ -497,8 +501,14 @@ namespace StorybookFarm.Client
                 Phase = ConnectionPhase.Connecting;
                 StartCoroutine(Refresh());
             }
+            else if (!resumeJoin)
+            {
+                Debug.Log("[StorybookFarm.Session] resume with no join to restore; the menu stays in charge");
+                if (Phase == ConnectionPhase.Paused) Phase = ConnectionPhase.Idle;
+            }
             else
             {
+                resumeJoin = false;
                 // A pause mid-join killed that attempt; restart cleanly rather than resuming a
                 // half-wired connect. The Join() guard refuses a second join while the welcome
                 // join is still in flight, so a duplicated resume cannot double-join the world.

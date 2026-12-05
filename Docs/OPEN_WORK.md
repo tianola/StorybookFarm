@@ -20,9 +20,19 @@ Open, in order:
 1. **4-hour soak result: passed 2026-12-05** (memory slope 0.8 MB/h, 0 errors, 12 rest cycles). Original note: `Tools/soak-4h.ps1` started 16:45 Athens; read
    `Artifacts/soak/run-20261205-164525/summary.json` after about 20:45. Of the short runs, one
    passed (41.7 MB/h) and one failed the memory check (1284 MB/h, no heap cap).
-2. **Unity editor checks by hand** for the main menu, the combat views and the property screen.
-   The full EditMode run (172/172, 2026-12-05) now includes `MainMenuTests`, `PropertyMenuTests`
-   and `HomeFocusTests`.
+2. **Looked at in a player (2026-12-05 evening, review build from the working tree).** Main menu
+   (no farm: "Start farming"; with a farm: Continue, New game, Quit), New game's two presses and the
+   archive, Escape closing the `U` screen, the cabin offer at its door, the clock HUD at 16:9, 19.5:9
+   and 4:3, and all 15 beast kinds with their attack telegraphs (`-combatReview`, now a two-scene
+   fixture: regular beasts, nine bosses) were all seen. Fixed on the way: the boot-time auto-join
+   that put the Retry/Quit card in front of the menu (`FarmSession.OnApplicationPause`), the
+   property screen's bottom buttons covering the last decoration row, the Act button's long label
+   ("E: Buy the cabin (400 coins)") spilling off screen, Quit sitting off-centre without a farm, and
+   the Mire Horror drawn black on the meadow. **Still not seen:** a gamepad on the menu (no pad on
+   the review PC), "Improve the cottage" at the hearth (needs 120 coins), and the beasts moving
+   (the fixture is still frames). Open polish: ram, stag, matriarch and frostmane share one hog
+   model, and Frostmane's white coat does not read; the combat shots have depth-of-field blur at
+   the boss camera. Screenshots: `.sbf-qa/shots/` (untracked, 17 MB).
 3. **Cabin building art.** The cabin door works from the snapshot; nothing is drawn there.
 4. **Played-week balance pass: bot week done (`e056f77`, section Q).** Farm, shifts, gathering,
    quests, expeditions and hunting balance in `PlayedWeekTests`; non-boss beast coins doubled.

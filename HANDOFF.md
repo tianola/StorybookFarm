@@ -38,7 +38,7 @@ published, and observable through the wire snapshot.
 | --- | --- | --- | --- |
 | Seasonal prices, crop quality, hen feeding | 023be7c | `SeasonMarketTests` | in a running player |
 | Storybook grade and action-driven farmer motion | 51ea451 | — (art) | rendered review of the new grade |
-| Main menu: Continue, New game (archives old farm), Quit | 75418b8 | `SaveMenuTests`, `MainMenuTests` | Unity editor run of the menu |
+| Main menu: Continue, New game (archives old farm), Quit | 75418b8 | `SaveMenuTests`, `MainMenuTests` | gamepad on the menu (menu seen in a player 2026-12-05) |
 | Save versioning, migrations, boot backups | 50d714f | `SaveMigrationTests` | — |
 | Six-arc story chain, two ruin vault levels | 2989555 | `StoryArcTests` | played arc |
 | Hearth cooking | 97aea31, d598356 | `HearthTests` | — |
@@ -59,8 +59,15 @@ Rule notes for each are in `Docs/GAMEPLAY_SYSTEMS.md`, `Docs/HOME.md`, `Docs/PRO
 ## 4. Open now
 
 1. ~~Read the 4-hour soak~~ done, passed (see §2). No `summary.json` was written for that run; the verdict is in `Artifacts/soak/soak-4h.out.log`.
-2. **Unity editor checks by hand** for the main menu, combat views and the property screen. The full
-   EditMode run is done (172/172, §2); what is left is looking at them in a player.
+2. **In-player checks, mostly done 2026-12-05 evening** (menu, New game, `U` screen, cabin offer,
+   clock HUD at three aspects, all 15 beast kinds with telegraphs; details and the fixes in
+   `Docs/OPEN_WORK.md` item 2). Left: a gamepad on the menus, "Improve the cottage" at the hearth,
+   beasts in motion. Committed fix: boot auto-join in `FarmSession.cs`, Mire colour in
+   `GameplayView.cs`. **Uncommitted, sitting in other agents' files:** `-server <url>` in
+   `FarmBootstrap.cs` (point a player at a scratch server), the two-scene `CombatReview.cs`, the
+   Act-label fit in `FarmUiHud.cs`, the taller property card in `FarmUiProperty.cs`, the centred
+   Quit in `FarmUi.cs`. Review build: `Artifacts/Windows-review` (method
+   `StorybookFarm.EditorBuild.StorybookBuild.BuildWindowsReview`, editor closed).
 3. **Cabin building art**: the cabin works from the snapshot but nothing is drawn at (-14, 24).
 4. **A played-week balance pass**: the bot week is done (e056f77, `Docs/OPEN_WORK.md` Q; non-boss
    beast coins doubled). Open: beast damage against armour and bosses, and a week played by a person.

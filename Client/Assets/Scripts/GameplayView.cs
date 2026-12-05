@@ -855,7 +855,7 @@ namespace StorybookFarm.Client
                     case "briar":
                     {
                         var big = enemy.boss ? 2.4f : 1f;
-                        var skin = enemy.kind == "briar" ? p.LeafDeep : enemy.kind == "mire" ? p.Moss : p.Grass;
+                        var skin = enemy.kind == "briar" ? p.LeafDeep : enemy.kind == "mire" ? p.Bark : p.Grass;
                         s.Ball("Body", new Vector3(0, .45f * big, 0), new Vector3(1f, .8f, 1.1f) * big, skin, at);
                         s.Ball("Eye left", new Vector3(-.28f * big, .85f * big, .35f * big), Vector3.one * .26f * big, p.Gold, at);
                         s.Ball("Eye right", new Vector3(.28f * big, .85f * big, .35f * big), Vector3.one * .26f * big, p.Gold, at);
