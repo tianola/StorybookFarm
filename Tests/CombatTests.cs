@@ -236,9 +236,60 @@ public sealed class CombatTests
         Assert.DoesNotContain(CombatRules.ChargeStyle, CombatRules.Styles(matriarch));
         Assert.Contains(CombatRules.ChargeStyle,
             Enumerable.Range(0, 6).Select(i => CombatRules.Current(matriarch, i, true)));
-        var plain = GameWorld.Enemy(20);
-        Assert.Empty(CombatRules.PhaseTwo(plain));
-        Assert.Equal(CombatRules.Current(plain, 3), CombatRules.Current(plain, 3, true));
+        var keeper = GameWorld.Enemy(8);
+        Assert.Empty(CombatRules.PhaseTwo(keeper));
+        Assert.Equal(CombatRules.Current(keeper, 3), CombatRules.Current(keeper, 3, true));
+    }
+
+    [Fact]
+    public void Every_region_boss_has_a_second_phase_of_its_own_that_no_other_boss_shares()
+    {
+        var bosses = GameWorld.Enemies.Where(def => def.Boss && def.Kind != "keeper").ToArray();
+        Assert.Equal(9, bosses.Length);
+        var seen = new List<AttackStyle>();
+        foreach (var boss in bosses)
+        {
+            var second = CombatRules.PhaseTwo(boss);
+            Assert.True(second.Length >= 1, $"{boss.Name} has no second phase.");
+            foreach (var style in second)
+            {
+                Assert.DoesNotContain(style, CombatRules.Styles(boss));
+                Assert.DoesNotContain(style, seen);
+                seen.Add(style);
+                // The client draws four shapes, and a wind-up under 0.7 s is not a warning.
+                Assert.Contains(style.Id, new[] { CombatRules.Bite, CombatRules.Charge, CombatRules.Slam, CombatRules.Volley });
+                Assert.True(style.WindupMs >= 700, $"{boss.Name}: wind-up {style.WindupMs} ms is too short to read.");
+                Assert.True(style.DamageScale > 0 && style.Reach > 0 && style.Radius > 0);
+                if (style.Id == CombatRules.Charge) Assert.True(style.Length >= style.Reach - 3f);
+            }
+        }
+    }
+
+    [Fact]
+    public void The_second_phases_differ_in_what_the_player_must_do()
+    {
+        // Same shape, different demand: the long rush against the wide glacier lane, the close
+        // pincer against the largest ring, the thorn spit against the far shard burst.
+        Assert.True(CombatRules.RushStyle.Length > CombatRules.GlacierStyle.Length);
+        Assert.True(CombatRules.GlacierStyle.Radius > CombatRules.RushStyle.Radius + .5f);
+        Assert.True(CombatRules.UndertowStyle.Radius > CombatRules.NovaStyle.Radius);
+        Assert.True(CombatRules.UndertowStyle.WindupMs > CombatRules.PincerStyle.WindupMs + 800);
+        Assert.True(CombatRules.ShardStyle.Radius > CombatRules.ThornStyle.Radius * 2f);
+        Assert.True(CombatRules.ShardStyle.Reach > CombatRules.ThornStyle.Reach);
+        var tyrant = GameWorld.Enemy(27);
+        Assert.Equal(2, CombatRules.PhaseTwo(tyrant).Length);
+        var angry = Enumerable.Range(0, 20).Select(i => CombatRules.Current(tyrant, i, true)).Distinct().Count();
+        Assert.Equal(CombatRules.Styles(tyrant).Length + 2, angry);
+    }
+
+    [Fact]
+    public void A_glacier_lane_is_wider_than_a_rush_lane_and_a_player_beside_it_is_missed()
+    {
+        var boss = GameWorld.Enemy(24);
+        // Lane along +x from the boss. One metre off the line: inside the glacier, outside the rush.
+        Assert.True(CombatRules.Inside(CombatRules.GlacierStyle, boss.X, boss.Z, boss.X + 8f, boss.Z, boss.X + 4f, boss.Z + 1.2f));
+        Assert.False(CombatRules.Inside(CombatRules.RushStyle, boss.X, boss.Z, boss.X + 10f, boss.Z, boss.X + 4f, boss.Z + 1.2f));
+        Assert.False(CombatRules.Inside(CombatRules.GlacierStyle, boss.X, boss.Z, boss.X + 8f, boss.Z, boss.X + 4f, boss.Z + 2.2f));
     }
 
     [Fact]
