@@ -87,6 +87,8 @@ public sealed record FarmData
     public int LandTier { get; init; }
     public int BarnTier { get; init; }
     public int WellTier { get; init; }
+    // The cottage's level (HomeRules). Additive: a save without it reads as the bare cottage.
+    public int HomeTier { get; init; }
     public DecorData[] Decor { get; init; } = Array.Empty<DecorData>();
     public Dictionary<string, ContainerData> Containers { get; init; } = new(StringComparer.Ordinal);
 
@@ -146,6 +148,7 @@ public sealed record FarmData
         var normalized = this with
         {
             Version = CurrentVersion,
+            HomeTier = Math.Clamp(HomeTier, 0, HomeRules.MaxTier),
             HarvestPoints = migrated.HarvestPoints,
             WorldSeed = migrated.WorldSeed == 0 ? RandomNumberGenerator.GetInt32(1, int.MaxValue) : migrated.WorldSeed,
             Plots = plots,
@@ -164,7 +167,7 @@ public sealed record FarmData
                 ? WorldStartUnixMs
                 : now - (long)(WorldClock.DaySeconds * 1000 * 10.0 / 24.0)
         };
-        return normalized;
+        return HomeRules.WithChestCapacity(normalized);
     }
 }
 

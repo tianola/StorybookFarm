@@ -290,6 +290,13 @@ namespace StorybookFarm.Protocol
         public int wellTier;
         public int growPercent;
         public int nextWellCost;
+        // The cottage (HomeRules): level, its name, the coins for the next level (-1 at the top),
+        // the home chest's capacity and what a night in the cottage bed heals.
+        public int homeTier;
+        public string homeName;
+        public int nextHomeCost;
+        public float homeChestKg;
+        public int homeSleepHealing;
         public int charm;
         public DecorSnapshot[] decor;
     }

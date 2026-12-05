@@ -183,6 +183,7 @@ public static class FarmRules
             return "Unknown plot ID.";
         if (request.action == "buildPlot" && (!float.IsFinite(request.plotX) || !float.IsFinite(request.plotZ)))
             return "Plot placement must use finite coordinates.";
+        if (request.action == "upgrade" && request.item == "home") return null;
         return FarmUpgrades.Validate(request);
     }
 
@@ -193,6 +194,8 @@ public static class FarmRules
         var farming = Farming(season);
         var market = Market(season);
         var marketAction = request.action is "sell" or "buySeeds";
+        if (request.action == "upgrade" && request.item == "home")
+            return HomeRules.Upgrade(current, x, z, out candidate);
         if (request.action is "upgrade" or "placeDecor" or "removeDecor")
             return FarmUpgrades.Apply(current, request, x, z, out candidate);
         if (request.action == "buildPlot")

@@ -896,6 +896,10 @@ public sealed class FarmService
                 nextBarnCost = FarmUpgrades.NextBarnCost(state.BarnTier) ?? -1,
                 wellTier = state.WellTier, growPercent = FarmUpgrades.GrowPercent(state.WellTier),
                 nextWellCost = FarmUpgrades.NextWellCost(state.WellTier) ?? -1,
+                homeTier = state.HomeTier, homeName = HomeRules.Name(state.HomeTier),
+                nextHomeCost = HomeRules.NextCost(state.HomeTier) ?? -1,
+                homeChestKg = HomeRules.ChestCapacity(state.HomeTier),
+                homeSleepHealing = HomeRules.SleepHealing(state.HomeTier),
                 charm = FarmUpgrades.Charm(state),
                 decor = (state.Decor ?? Array.Empty<DecorData>())
                     .Select(d => new DecorSnapshot { id = d.Id, kind = d.Kind, x = d.X, z = d.Z }).ToArray()

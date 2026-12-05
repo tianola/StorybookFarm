@@ -1,0 +1,44 @@
+# The cottage home loop
+
+The homestead cottage is the farm's home. It belongs to the farm (not to one player), and what it
+gives back is decided by the server. Numbers live in `Server/Home.cs` (`HomeRules`).
+
+## A day at home
+
+| Step | Where | Rule |
+| --- | --- | --- |
+| Cook | the cottage hearth (or the inn's) | the five cooked recipes use station `hearth`; `AtStation` needs the room kind `home` or `rest` and the player near a `hearth` fixture |
+| Drink, wash | the same hearth | `Drink` and `Wash` accept a `hearth` fixture as a water source |
+| Store | the home chest (`chest:cottage`) | capacity follows the cottage level |
+| Sleep | the cottage bed | restores fatigue; heals by the cottage level (below) |
+
+Cooking outdoors is refused with "Cook at a hearth", and nothing is spent.
+
+## Levels
+
+`FarmData.HomeTier` (0 to 2), paid from the farm's coins with `upgrade` and `item = "home"`, only
+while standing inside the cottage.
+
+| Level | Name | Cost to reach | Home chest | Sleep heals |
+| --- | --- | --- | --- | --- |
+| 0 | Bare cottage | start | 60 kg | 15 |
+| 1 | Furnished cottage | 120 | 100 kg | 25 |
+| 2 | Cosy cottage | 320 | 160 kg | 35 |
+
+- Only the cottage bed carries the level. The inn bed, the clinic cot and the open-air bed heal 15.
+- The chest never shrinks: `HomeRules.WithChestCapacity` raises the stored capacity on upgrade and
+  on every load, so a save with a higher level and a smaller chest repairs itself.
+- Additive wire change: `PropertySnapshot` gains `homeTier`, `homeName`, `nextHomeCost` (-1 at the
+  top), `homeChestKg`, `homeSleepHealing`. A save without `HomeTier` reads as level 0; no version bump.
+
+## Tests
+
+`Tests/HearthTests.cs` (cooking and the hearth's water), `Tests/HomeTests.cs` (upgrade rules,
+chest, sleep, persistence and clamping).
+
+## Not done
+
+- The client has no button for `upgrade` with `item = "home"` and does not show the new snapshot
+  fields yet.
+- Ownership is the farm's. There is no purchasable second home or per-player deed.
+- Cooking quality does not depend on the hearth's level.

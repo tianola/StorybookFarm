@@ -173,7 +173,7 @@ public static class GameRules
                 ok = Wash(ref profile, session, out message);
                 break;
             case "sleep":
-                ok = Sleep(ref profile, session, out message);
+                ok = Sleep(ref profile, session, next.HomeTier, out message);
                 break;
             case "equip":
                 ok = Equip(ref profile, request, out message);
@@ -640,7 +640,7 @@ public static class GameRules
         return true;
     }
 
-    private static bool Sleep(ref ProfileData profile, PlayerSession session, out string message)
+    private static bool Sleep(ref ProfileData profile, PlayerSession session, int homeTier, out string message)
     {
         var bed = GameWorld.Point("bed");
         if (GameWorld.Distance(session.X, session.Z, bed.X, bed.Z) > bed.Radius + .5f &&
@@ -649,10 +649,13 @@ public static class GameRules
             message = "Sleep in a bed or on a clinic cot.";
             return false;
         }
+        // Only the cottage's own bed carries the home's level; the clinic cot and the inn do not.
+        var healing = InteriorCatalog.Find(session.InteriorId)?.Id == HomeRules.CottageId
+            ? HomeRules.SleepHealing(homeTier) : HomeRules.SleepHealing(0);
         profile = profile with
         {
             Fatigue = 100,
-            Health = Math.Min(100, profile.Health + 15),
+            Health = Math.Min(100, profile.Health + healing),
             Hunger = Math.Max(0, profile.Hunger - 4),
             Thirst = Math.Max(0, profile.Thirst - 6),
             Hygiene = Math.Max(0, profile.Hygiene - 5)
