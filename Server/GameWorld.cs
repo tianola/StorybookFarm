@@ -164,9 +164,9 @@ public static class GameWorld
     {
         new("bicycle", "Bicycle", 80, 1.9f, 0f, 0),
         new("scooter", "Scooter", 260, 2.6f, .004f, 0),
-        new("car", "Compact car", 900, 4.2f, .012f, 60),
-        new("suv", "SUV", 1500, 3.9f, .016f, 110),
-        new("truck", "Pick-up truck", 1800, 3.4f, .02f, 160)
+        new("car", "Compact car", 1400, 4.2f, .012f, 60),
+        new("suv", "SUV", 2400, 3.9f, .016f, 110),
+        new("truck", "Pick-up truck", 3000, 3.4f, .02f, 160)
     };
 
     public static GatherNodeDef Node(int id) => Nodes.First(node => node.Id == id);

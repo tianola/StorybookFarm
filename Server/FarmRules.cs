@@ -18,7 +18,8 @@ public static class FarmRules
 {
     public const int BasePlotCount = 6;
     public const int MaxPlotCount = 256;
-    public const int PlotBuildBaseCost = 12;
+    public const int PlotBuildBaseCost = 24;
+    public const int PlotBuildStep = 6;
     public const int StartingCoins = 30;
     public const int StartingSeeds = 6;
     public const int SeedPrice = 3;
@@ -106,7 +107,7 @@ public static class FarmRules
 
     public static (float X, float Z) PlotPosition(int id) => ((id % 3 - 1) * 3, id / 3 * 3);
     public static (float X, float Z) PlotPosition(PlotData plot) => (plot.X, plot.Z);
-    public static int PlotBuildCost(int count) => PlotBuildBaseCost + Math.Max(0, (count - BasePlotCount) / 4) * 4;
+    public static int PlotBuildCost(int count) => PlotBuildBaseCost + Math.Max(0, (count - BasePlotCount) / 4) * PlotBuildStep;
 
     public static bool ValidPlotLayout(PlotData[]? plots)
     {

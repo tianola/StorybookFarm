@@ -32,14 +32,14 @@ public sealed class GameplayTests
         w.Walk(token, 6, 3);
         var placed = w.Act(token, new FarmAction { action = "buildPlot", plotX = 6, plotZ = 3 });
         Assert.True(placed.ok, placed.message);
-        Assert.Equal(18, placed.farm.coins);
+        Assert.Equal(6, placed.farm.coins);
         var newPlot = Assert.Single(placed.farm.plots, plot => plot.id == 6);
         Assert.Equal(6, newPlot.x);
         Assert.Equal(3, newPlot.z);
         w.Restart();
         var rejoined = w.Player().farm;
         Assert.Contains(rejoined.plots, plot => plot.id == 6 && plot.x == 6 && plot.z == 3);
-        Assert.Equal(18, rejoined.coins);
+        Assert.Equal(6, rejoined.coins);
     }
 
     [Theory]

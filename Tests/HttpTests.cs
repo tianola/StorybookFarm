@@ -184,7 +184,7 @@ public sealed class HttpTests : IAsyncLifetime
         var reply = (await response.Content.ReadFromJsonAsync<ActionReply>(Json))!;
         Assert.True(reply.ok, reply.message);
         Assert.Contains(reply.farm.plots, plot => plot.id == 6 && plot.x == 6 && plot.z == 3);
-        Assert.Equal(18, reply.farm.coins);
+        Assert.Equal(6, reply.farm.coins);
     }
 
     [Fact]
