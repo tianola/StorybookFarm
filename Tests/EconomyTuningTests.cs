@@ -3,9 +3,10 @@ using Xunit;
 
 namespace StorybookFarm.Tests;
 
-// Pins the coin economy chosen in the M8 audit. A week of play (7 days of 24 real minutes) earns
-// roughly 60 coins a minute once farm, shifts and gathering run together, so by hour 8 the
-// vehicles are affordable and land is the real sink. Change a number here only on purpose.
+// Pins the coin economy chosen in the M8 audit. A played week (7 days of 24 real minutes) earns
+// about 46 coins a minute once farm, shifts, gathering, quests and hunting run together
+// (PlayedWeekTests, 2026-12-05), so the week-one property and the car land around day 4 and the
+// SUV and truck are week two. Change a number here only on purpose.
 public class EconomyTuningTests
 {
     [Fact]

@@ -109,34 +109,37 @@ public static class GameWorld
         new(43, "rock", 112f, -86f, "stone", 3, 4, null, 75_000, "Milestone outcrop")
     };
 
+    // Coins are the 11th field. Every non-boss beast pays double since the played-week pass
+    // (PlayedWeekTests, 2026-12-05): at the old rates a wolf paid 6 coins for a minute of fighting
+    // and about 8 coins of bandages, so hunting lost money next to picking berries.
     public static readonly EnemyDef[] Enemies =
     {
-        new(0, "wolf", "Grey wolf", -177f, -89f, 60, 8, 90_000, "hide", 2, 6, 25, false, 3.2f),
-        new(1, "wolf", "Grey wolf", -164f, -82f, 60, 8, 90_000, "hide", 2, 6, 25, false, 3.2f),
-        new(2, "bandit", "Roadside bandit", 30f, 50f, 90, 12, 120_000, "ironOre", 1, 18, 40, false, 3.4f),
-        new(3, "bandit", "Roadside bandit", 55f, 15f, 90, 12, 120_000, "ironOre", 1, 18, 40, false, 3.4f),
-        new(4, "golem", "Crystal golem", 112f, 175f, 160, 20, 180_000, "crystal", 2, 30, 70, false, 3.8f),
-        new(5, "wolf", "Highland wolf", -8f, -222f, 70, 9, 90_000, "hide", 2, 8, 28, false, 3.2f),
-        new(6, "boar", "Wild boar", -92f, 166f, 80, 10, 100_000, "hide", 3, 10, 30, false, 3.4f),
+        new(0, "wolf", "Grey wolf", -177f, -89f, 60, 8, 90_000, "hide", 2, 12, 25, false, 3.2f),
+        new(1, "wolf", "Grey wolf", -164f, -82f, 60, 8, 90_000, "hide", 2, 12, 25, false, 3.2f),
+        new(2, "bandit", "Roadside bandit", 30f, 50f, 90, 12, 120_000, "ironOre", 1, 36, 40, false, 3.4f),
+        new(3, "bandit", "Roadside bandit", 55f, 15f, 90, 12, 120_000, "ironOre", 1, 36, 40, false, 3.4f),
+        new(4, "golem", "Crystal golem", 112f, 175f, 160, 20, 180_000, "crystal", 2, 60, 70, false, 3.8f),
+        new(5, "wolf", "Highland wolf", -8f, -222f, 70, 9, 90_000, "hide", 2, 16, 28, false, 3.2f),
+        new(6, "boar", "Wild boar", -92f, 166f, 80, 10, 100_000, "hide", 3, 20, 30, false, 3.4f),
         new(7, "warden", "The Ruined Warden", 210f, 29f, 420, 28, 240_000, "relic", 3, 120, 220, true, 4.5f),
         // Inside the ruin vaults (room bases x = 608 and 634): the first level's mini-boss and the
         // second level's two shades. They fight back when struck; they do not leave their room.
         new(8, "keeper", "Vault Keeper", 608f, 2f, 260, 18, 300_000, "emberKey", 1, 60, 120, true, 3.8f),
-        new(9, "shade", "Ember shade", 631.5f, 0f, 90, 12, 150_000, "relic", 1, 25, 50, false, 3.2f),
-        new(10, "shade", "Ember shade", 636.5f, 0f, 90, 12, 150_000, "relic", 1, 25, 50, false, 3.2f),
+        new(9, "shade", "Ember shade", 631.5f, 0f, 90, 12, 150_000, "relic", 1, 50, 50, false, 3.2f),
+        new(10, "shade", "Ember shade", 636.5f, 0f, 90, 12, 150_000, "relic", 1, 50, 50, false, 3.2f),
         // The wild regions, 2026-12-05. Three beasts that attack in a shape the player can read
         // and leave (ram charges, toad spits, brute slams), then one boss per region that
         // rotates two or three of those shapes. Ids only ever grow: a save made earlier gains
         // them through Normalize.
-        new(11, "ram", "Meadow ram", -80f, 178f, 90, 11, 100_000, "hide", 2, 9, 32, false, 3.4f),
-        new(12, "ram", "Highland ram", 4f, -232f, 100, 12, 100_000, "hide", 2, 10, 34, false, 3.4f),
-        new(13, "ram", "Pine ram", -4f, 196f, 100, 12, 100_000, "hide", 2, 10, 34, false, 3.4f),
-        new(14, "toad", "Marsh toad", 190f, 104f, 70, 10, 100_000, "fiber", 3, 10, 30, false, 3f),
-        new(15, "toad", "Bog toad", 208f, 136f, 70, 10, 100_000, "fiber", 3, 10, 30, false, 3f),
-        new(16, "toad", "Tide toad", 150f, -128f, 70, 10, 100_000, "fiber", 3, 10, 30, false, 3f),
-        new(17, "brute", "Badland brute", 172f, -170f, 180, 22, 150_000, "ironOre", 2, 20, 60, false, 3.8f),
-        new(18, "brute", "Grotto brute", 98f, 168f, 170, 20, 150_000, "crystal", 1, 20, 60, false, 3.8f),
-        new(19, "brute", "Pine brute", -40f, 212f, 150, 18, 150_000, "wood", 4, 16, 50, false, 3.8f),
+        new(11, "ram", "Meadow ram", -80f, 178f, 90, 11, 100_000, "hide", 2, 18, 32, false, 3.4f),
+        new(12, "ram", "Highland ram", 4f, -232f, 100, 12, 100_000, "hide", 2, 20, 34, false, 3.4f),
+        new(13, "ram", "Pine ram", -4f, 196f, 100, 12, 100_000, "hide", 2, 20, 34, false, 3.4f),
+        new(14, "toad", "Marsh toad", 190f, 104f, 70, 10, 100_000, "fiber", 3, 20, 30, false, 3f),
+        new(15, "toad", "Bog toad", 208f, 136f, 70, 10, 100_000, "fiber", 3, 20, 30, false, 3f),
+        new(16, "toad", "Tide toad", 150f, -128f, 70, 10, 100_000, "fiber", 3, 20, 30, false, 3f),
+        new(17, "brute", "Badland brute", 172f, -170f, 180, 22, 150_000, "ironOre", 2, 40, 60, false, 3.8f),
+        new(18, "brute", "Grotto brute", 98f, 168f, 170, 20, 150_000, "crystal", 1, 40, 60, false, 3.8f),
+        new(19, "brute", "Pine brute", -40f, 212f, 150, 18, 150_000, "wood", 4, 32, 50, false, 3.8f),
         new(20, "stag", "The Antlered Stag", -192f, -106f, 380, 24, 300_000, "relic", 2, 100, 180, true, 4.2f),
         new(21, "matriarch", "The Meadow Matriarch", -104f, 182f, 360, 22, 300_000, "relic", 2, 100, 180, true, 4.4f),
         new(22, "crab", "The Tide Crab", 130f, -150f, 400, 24, 300_000, "relic", 2, 110, 190, true, 4.4f),
