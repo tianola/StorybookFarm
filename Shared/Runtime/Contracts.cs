@@ -56,6 +56,9 @@ namespace StorybookFarm.Protocol
         public WildlifeSnapshot[] wildlife;
         public NpcSnapshot[] npcs;
         public InteriorSnapshot[] interiors;
+        // Additive: each beast's fixed facts (id, kind, name, maxHealth, boss). A snapshot after
+        // join leaves kind and name null, and the client fills them back in from here.
+        public EnemySnapshot[] enemies;
     }
 
     // What is left of a room once its geometry has been handed over: whether its door is open

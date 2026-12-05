@@ -36,6 +36,8 @@ public sealed class WorldCatalogTests
         Assert.Equal(GameWorld.Nodes.Length, catalog!.nodes.Length);
         Assert.Equal(WildlifeCatalog.All.Length, catalog.wildlife.Length);
         Assert.Equal(NpcCatalog.All.Length, catalog.npcs.Length);
+        Assert.Equal(GameWorld.Enemies.Length, catalog.enemies.Length);
+        Assert.All(catalog.enemies, beast => Assert.False(string.IsNullOrEmpty(beast.name)));
         Assert.Equal(InteriorCatalog.All.Length, catalog.interiors.Length);
         Assert.All(catalog.nodes, node => Assert.False(string.IsNullOrEmpty(node.label)));
         Assert.All(catalog.npcs, npc => Assert.False(string.IsNullOrEmpty(npc.greeting)));
@@ -55,6 +57,11 @@ public sealed class WorldCatalogTests
         var world = new TestWorld();
         var joined = world.Join("Iris", catalog: true);
         var farm = world.Snapshot(joined.token);
+
+        // A beast's kind and name live in the catalogue; its health, position and attack stay.
+        Assert.All(farm.enemies, beast => { Assert.Null(beast.kind); Assert.Null(beast.name); });
+        Assert.Contains(joined.farm.enemies, beast => beast.boss);
+        Assert.All(joined.farm.enemies, beast => Assert.False(string.IsNullOrEmpty(beast.kind)));
 
         var node = Node(farm, 1);
         Assert.Null(node.kind);
@@ -111,10 +118,9 @@ public sealed class WorldCatalogTests
 
         // Measured on the dev box with two players: 12.4 KB of state against 23.0 KB whole, and
         // less on the real wire, which also drops the nulls. Three fifths is the floor the test
-        // defends; the point is that the authored valley has left the hot path. The wild-region
-        // beasts (28 now, each with its attack fields) live in the state half and took the ratio
-        // from 0.56 to 0.64, so the floor is now seven tenths. Moving the beasts' fixed facts (kind,
-        // name, boss, max health) into the catalogue would win most of it back.
-        Assert.True(state * 10 < whole * 7, $"a state-only snapshot is {state} bytes against {whole} whole.");
+        // defends; the point is that the authored valley has left the hot path. The 28 beasts'
+        // kind and name ride in the catalogue too, which took the ratio from 0.643 to 0.604.
+        // Their numeric fields cannot be omitted, only zeroed, so the floor is 0.62 and not 0.6.
+        Assert.True(state * 100 < whole * 62, $"a state-only snapshot is {state} bytes against {whole} whole.");
     }
 }

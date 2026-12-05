@@ -108,6 +108,7 @@ namespace StorybookFarm.Client
     {
         private readonly Dictionary<int, NodeSnapshot> nodes = new Dictionary<int, NodeSnapshot>();
         private readonly Dictionary<int, WildlifeSnapshot> animals = new Dictionary<int, WildlifeSnapshot>();
+        private readonly Dictionary<int, EnemySnapshot> beasts = new Dictionary<int, EnemySnapshot>();
         private readonly Dictionary<string, NpcSnapshot> villagers = new Dictionary<string, NpcSnapshot>();
         private InteriorSnapshot[] roomOrder;
         public bool Ready { get; private set; }
@@ -118,16 +119,17 @@ namespace StorybookFarm.Client
             if (catalog == null) return;
             if (catalog.nodes != null) foreach (var node in catalog.nodes) nodes[node.id] = node;
             if (catalog.wildlife != null) foreach (var animal in catalog.wildlife) animals[animal.id] = animal;
+            if (catalog.enemies != null) foreach (var beast in catalog.enemies) beasts[beast.id] = beast;
             if (catalog.npcs != null)
                 foreach (var npc in catalog.npcs) if (!string.IsNullOrEmpty(npc.id)) villagers[npc.id] = npc;
             roomOrder = catalog.interiors;
-            Ready = nodes.Count > 0 || animals.Count > 0 || villagers.Count > 0 ||
+            Ready = nodes.Count > 0 || animals.Count > 0 || beasts.Count > 0 || villagers.Count > 0 ||
                 (roomOrder != null && roomOrder.Length > 0);
         }
 
         public void Clear()
         {
-            nodes.Clear(); animals.Clear(); villagers.Clear();
+            nodes.Clear(); animals.Clear(); beasts.Clear(); villagers.Clear();
             roomOrder = null; Ready = false;
         }
 
@@ -151,6 +153,14 @@ namespace StorybookFarm.Client
                     WildlifeSnapshot def;
                     if (!animals.TryGetValue(animal.id, out def)) continue;
                     animal.kind = def.kind; animal.name = def.name; animal.gift = def.gift;
+                }
+            if (farm.enemies != null)
+                foreach (var enemy in farm.enemies)
+                {
+                    if (!string.IsNullOrEmpty(enemy.kind)) continue;
+                    EnemySnapshot def;
+                    if (!beasts.TryGetValue(enemy.id, out def)) continue;
+                    enemy.kind = def.kind; enemy.name = def.name;
                 }
             if (farm.npcs != null)
                 foreach (var npc in farm.npcs)

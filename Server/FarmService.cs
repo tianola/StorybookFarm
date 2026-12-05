@@ -713,6 +713,15 @@ public sealed class FarmService
             node.x = 0;
             node.z = 0;
         }
+        // A beast's kind and name never change, and an idle beast has no attack to name, so none
+        // of those strings ride along (the serializer drops nulls). Health, boss and the
+        // numeric attack fields stay: a numeric field cannot be omitted, only zeroed.
+        foreach (var enemy in snapshot.enemies)
+        {
+            enemy.kind = null;
+            enemy.name = null;
+            if (string.IsNullOrEmpty(enemy.attackKind)) enemy.attackKind = null;
+        }
         foreach (var animal in snapshot.wildlife)
         {
             animal.kind = null;
@@ -753,6 +762,12 @@ public sealed class FarmService
                 .Select(def => new WildlifeSnapshot
                 {
                     id = def.Id, kind = def.Kind, name = def.Label, gift = def.Gift ?? string.Empty
+                })
+                .ToArray(),
+            enemies = GameWorld.Enemies
+                .Select(def => new EnemySnapshot
+                {
+                    id = def.Id, kind = def.Kind, name = def.Name, maxHealth = def.Health, boss = def.Boss
                 })
                 .ToArray(),
             npcs = NpcCatalog.All
