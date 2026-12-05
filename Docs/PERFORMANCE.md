@@ -1,5 +1,49 @@
 # Performance Profile
 
+## Pinewood slow-frame investigation: display, VSync, caps and background load — 2026-12-05
+
+Same scene, build and settings as the section below (PC tier, held `13-pinewood`, 1920×1080,
+2× MSAA, two cascades, 20 s sample after a 5 s discard), plus `-perfTarget N`, `-perfVsync N` and
+`-perfSeries <file>` on the probe. The desktop is 3440×1440 at **100 Hz** and the player ran in a
+1920×1080 window unless marked fullscreen. Per-frame series and GPU load: `Artifacts/pinewood-perf-20261205/<run>/series.csv`, `gpu3d.csv`.
+
+| Windowed run | Frame p50 / p95 / max (ms) | Note |
+| --- | --- | --- |
+| Cap 60, three clean-ish runs | 16.7 / 16.7–17.7 / 24.9–44.5 | other GPU load 19% (two runs) |
+| Cap 60, earlier run (section below) | 16.7 / 20.3 / 37.8 | GPU p95 19.8 ms; Blender was on the GPU |
+| Cap 50 | 20.0 / 20.0 / 25.5 | GPU mean 3.3 ms, p95 3.5 |
+| Cap 100 | 10.0 / 11.9 / 18.1 | |
+| VSync on (100 Hz), 3 runs | 10.0 / 20.0 / 30–72 | every run: about 5% of frames take two refreshes |
+| Uncapped, 2 runs | 5.9–6.7 / 14.7–15.7 / 22–30 | split distribution again; other GPU load 43–45% |
+| Fullscreen, cap 60 | 16.7 / 16.7 / **469** | one hitch of 469 ms |
+| Fullscreen, VSync on | 10.0 / 20.9 / **300** | one hitch of 300 ms; fps 81 |
+
+Findings:
+
+- **The slow frames at the 60 fps cap came from other programs.** At the time of the check
+  Blender held 61–66% of the 3D engine, the machine was at 97–100% CPU, and the run with p95
+  20.3 ms is the one with GPU p95 19.8 ms. Three later cap-60 runs, with the other load at
+  about 19%, sit at p95 16.7–17.7 ms. The GPU's own time in the clean cap-50 and cap-60 runs is
+  3.3–3.6 ms. This points at GPU contention; it does not rule out a GPU clock effect, because
+  no clock reading was available (no vendor tool is installed, and the Windows GPU counters give
+  utilisation, not clock speed).
+- **The uncapped split distribution is not scene cost.** Its fast mode (3–4 ms) and slow mode
+  (10 ms and up) appear with the same draw calls and the same main-thread time, and the clean
+  cap-100 run has a flat 10.0 ms median. With another process on the GPU it comes back.
+- **VSync on this desktop is worse than the cap.** At 100 Hz one in twenty frames misses a
+  refresh and takes 20 ms. VSync also overrides the 60 fps cap.
+- **Fullscreen did not help.** Both fullscreen runs recorded a single 300–470 ms hitch inside the
+  sample window, and the counters show a doubled frame (SetPass 41/82, draw calls 351/704).
+  Cause unknown; both runs saw it, so it is more than one-off noise, but with two runs that is not established.
+- **Nothing to fix in the PC tier.** The settings stay as they are. The measurements rule out
+  the scene's CPU cost, its draw calls and its shadow load as the cause of the slow frames.
+- **Open, not measured:** a 60 fps cap on a 100 Hz desktop cannot be shown evenly (frames land
+  on 10 ms ticks, alternating 10 and 20 ms), so motion may judder even though the elapsed
+  interval reads a flat 16.7 ms. The probe cannot see that. A clean run needs the GPU idle, or
+  a 60 Hz display.
+
+Reproduce, for example the capped run: `-sampleTour <dir> -onlyStop 13-pinewood -perfProbe 20 -perfDiscard 5 -perfSeries <dir>\series.csv -perfTarget 60 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0`.
+
 ## Pinewood 1080p render counters and tier comparison — 2026-12-05
 
 Visible Windows development player, Radeon RX 580/D3D11, 1920×1080 windowed, VSync off,
@@ -32,7 +76,7 @@ What this shows:
 - Every configuration, Mobile included, has the same split distribution (p25 about 2–3.6 ms,
   p75 about 8–12 ms). Because it does not track scene cost, it may come from GPU clock states or
   windowed presentation. These logs do not establish the cause.
-- **60 fps at 1080p is met on average but not at p95.** With the cap the mean is 60 fps
+- **60 fps at 1080p is met on average but not at p95 in this run** (see the investigation above: the p95 miss came from other programs on the GPU). With the cap the mean is 60 fps
   (16.8 ms) and the median 16.7 ms, but p95 is 20.3 ms and max 37.8 ms: at least 5% of frames
   miss the 16.7 ms budget. The capped GPU p95 (19.8 ms) is above every uncapped PC run, which
   would fit the GPU clocking down under a cap. This has not been tested.
