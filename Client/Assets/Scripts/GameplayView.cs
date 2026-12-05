@@ -784,6 +784,21 @@ namespace StorybookFarm.Client
             private bool alive;
             private bool hidden;
 
+            // The Kenney animals all share one orange atlas, so a kind that needs its own coat
+            // multiplies the texture by a tint through a property block, which leaves the shared
+            // material alone and leaks nothing into the scene.
+            private static void Tint(Transform model, Color tint)
+            {
+                if (model == null) return;
+                var block = new MaterialPropertyBlock();
+                foreach (var drawn in model.GetComponentsInChildren<Renderer>())
+                {
+                    drawn.GetPropertyBlock(block);
+                    block.SetColor("_BaseColor", tint);
+                    drawn.SetPropertyBlock(block);
+                }
+            }
+
             public void SetHidden(bool value)
             {
                 hidden = value;
@@ -859,7 +874,9 @@ namespace StorybookFarm.Client
                         // Tall and lean on the dog frame, with a branching rack of antlers: the one
                         // beast in the valley whose outline is mostly vertical.
                         var h = enemy.boss ? 3.4f : 2.2f;
-                        if (models.Spawn("Animals/animal-dog", at, Vector3.zero, 0f, h * .7f) == null)
+                        var stagBody = models.Spawn("Animals/animal-dog", at, Vector3.zero, 0f, h * .7f);
+                        Tint(stagBody, new Color(.62f, .42f, .28f, 1f));
+                        if (stagBody == null)
                         {
                             s.Box("Body", new Vector3(0, .5f * h, 0), new Vector3(.4f, .45f, .9f) * h, p.Hair, at);
                             s.Ball("Head", new Vector3(0, .62f * h, .55f * h), Vector3.one * .26f * h, p.Hair, at);
@@ -906,7 +923,9 @@ namespace StorybookFarm.Client
                         // A big pale-maned dog: a ruff of white around the neck and blue ice shards
                         // along the spine, so it reads as cold even before it moves.
                         var h = enemy.boss ? 3.2f : 2f;
-                        if (models.Spawn("Animals/animal-dog", at, Vector3.zero, 0f, h * .75f) == null)
+                        var frostBody = models.Spawn("Animals/animal-dog", at, Vector3.zero, 0f, h * .75f);
+                        Tint(frostBody, new Color(.72f, .82f, .95f, 1f));
+                        if (frostBody == null)
                         {
                             s.Box("Body", new Vector3(0, .45f * h, 0), new Vector3(.45f, .45f, 1f) * h, p.White, at);
                             s.Ball("Head", new Vector3(0, .6f * h, .6f * h), Vector3.one * .3f * h, p.White, at);
