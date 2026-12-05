@@ -307,7 +307,8 @@ public sealed class QuestFuzzTests
                 var questId = rng.Next(10) == 0 ? "missing" : Fuzz.Pick(rng, ids);
                 var quest = QuestCatalog.Find(questId);
                 var accept = rng.Next(4) == 0;
-                if (quest is not null && rng.Next(5) != 0)
+                // Vault keepers stand inside a locked room the fuzz cannot walk into; their quests just get refused.
+                if (quest is not null && NpcCatalog.Find(quest.GiverId)!.InteriorId is null && rng.Next(5) != 0)
                 {
                     // The giver is met on their scheduled post, exactly as the rules expect.
                     var time = WorldClock.At(before.world.worldStartUnixMs, before.serverUnixMs);

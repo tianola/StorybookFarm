@@ -35,6 +35,8 @@ public static class ItemCatalog
         new("crystal", "Cave crystal", "material", .3f, 18),
         new("hide", "Beast hide", "material", .5f, 6),
         new("relic", "Ruined relic", "material", .4f, 40),
+        new("ruinKey", "Warden's key", "material", .1f, 0),
+        new("emberKey", "Ember key", "material", .1f, 0),
         new("wool", "Soft wool", "material", .2f, 5),
         // Food
         new("crop", "Garden produce", "food", .3f, 8, Nutrition: 15),

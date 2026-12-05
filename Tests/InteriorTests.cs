@@ -73,7 +73,7 @@ public sealed class InteriorTests
         Assert.Equal("Homestead cottage", local.interiorName);
         var room = InteriorCatalog.Find("cottage")!;
         Assert.True(InteriorCatalog.Inside(room, local.x, local.z));
-        Assert.Equal(8, entered.farm.interiors.Length);
+        Assert.Equal(10, entered.farm.interiors.Length);
         var cottage = entered.farm.interiors.Single(interior => interior.id == "cottage");
         Assert.Equal(room.DoorX, cottage.doorX);
         Assert.Contains(cottage.fixtures, fixture => fixture.kind == "chest" && fixture.containerId == "chest:cottage");

@@ -118,7 +118,12 @@ public static class GameWorld
         new(4, "golem", "Crystal golem", 112f, 175f, 160, 20, 180_000, "crystal", 2, 30, 70, false, 3.8f),
         new(5, "wolf", "Highland wolf", -8f, -222f, 70, 9, 90_000, "hide", 2, 8, 28, false, 3.2f),
         new(6, "boar", "Wild boar", -92f, 166f, 80, 10, 100_000, "hide", 3, 10, 30, false, 3.4f),
-        new(7, "warden", "The Ruined Warden", 210f, 29f, 420, 28, 240_000, "relic", 3, 120, 220, true, 4.5f)
+        new(7, "warden", "The Ruined Warden", 210f, 29f, 420, 28, 240_000, "relic", 3, 120, 220, true, 4.5f),
+        // Inside the ruin vaults (room bases x = 608 and 634): the first level's mini-boss and the
+        // second level's two shades. They fight back when struck; they do not leave their room.
+        new(8, "keeper", "Vault Keeper", 608f, 2f, 260, 18, 300_000, "emberKey", 1, 60, 120, true, 3.8f),
+        new(9, "shade", "Ember shade", 631.5f, 0f, 90, 12, 150_000, "relic", 1, 25, 50, false, 3.2f),
+        new(10, "shade", "Ember shade", 636.5f, 0f, 90, 12, 150_000, "relic", 1, 25, 50, false, 3.2f)
     };
 
     public static readonly PointOfInterest[] Points =

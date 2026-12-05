@@ -137,7 +137,9 @@ public static class GameRules
         var message = string.Empty;
         var ok = true;
 
-        if (session.InteriorId is not null && IndoorForbidden.Contains(request.action))
+        var indoorKind = InteriorCatalog.Find(session.InteriorId)?.Kind;
+        if (session.InteriorId is not null && IndoorForbidden.Contains(request.action) &&
+            !(request.action == "attack" && indoorKind == "dungeon"))
         {
             candidate = current;
             return new CommandOutcome(false, "You are indoors. Step outside to do that.");
@@ -226,6 +228,12 @@ public static class GameRules
             case "enter":
             {
                 var room = InteriorCatalog.Find(request.interiorId)!;
+                if (room.KeyItem is not null && !Inventory.Has(profile.Items, room.KeyItem))
+                {
+                    candidate = current;
+                    return new CommandOutcome(false, "The door is sealed. You need the " +
+                        ItemCatalog.Get(room.KeyItem).Name + ".");
+                }
                 ok = InteriorRules.TryEnter(room, session, time.Hour, out message);
                 // A vehicle cannot come inside, so it is parked at the door and no longer ridden.
                 if (ok) profile = profile with

@@ -14,7 +14,7 @@ public sealed record FixtureDef(string Id, string Kind, string Label, float X, f
 public sealed record InteriorDef(string Id, string Name, string Kind, string DoorLabel,
     float DoorX, float DoorZ, float DoorRadius, float BaseX, float BaseZ, float HalfWidth,
     float HalfDepth, float SpawnX, float SpawnZ, int OpenHour, int CloseHour,
-    FixtureDef[] Fixtures, string? NpcId = null)
+    FixtureDef[] Fixtures, string? NpcId = null, string? KeyItem = null)
 {
     public float ExitX => DoorX;
     public float ExitZ => DoorZ + 1.8f;
@@ -85,7 +85,19 @@ public static class InteriorCatalog
                 new FixtureDef("altar", "altar", "Ruin altar", 0f, -1f, 2.6f),
                 new FixtureDef("chest", "chest", "Relic cache", 3.2f, 2.6f, 1.8f, "chest:ruinhall", 120f),
                 new FixtureDef("brazier", "hearth", "Brazier", -3.2f, 2.4f, 2f)
-            })
+            }),
+        // The ruin complex: two fought-through levels behind keys. Kind "dungeon" is the one room
+        // kind where attacking is allowed (GameRules), so the keeper and the shades can be fought.
+        Room("ruindepths1", "Ruin vaults, first level", "dungeon", "Warden's door", 215f, 36f, 2.6f, 8,
+            5f, 4.5f, 0f, 24f, new[]
+            {
+                new FixtureDef("brazier", "hearth", "Vault brazier", -3.6f, -2.6f, 2f)
+            }, "ysolt", "ruinKey"),
+        Room("ruindepths2", "Ruin vaults, second level", "dungeon", "Ember door", 217f, 21f, 2.6f, 9,
+            5f, 4.5f, 0f, 24f, new[]
+            {
+                new FixtureDef("beacon", "altar", "The final beacon", 0f, 2.6f, 2.6f)
+            }, "anselm", "emberKey")
     };
 
     private static readonly Dictionary<string, InteriorDef> Index =
@@ -127,7 +139,7 @@ public static class InteriorCatalog
     private static InteriorDef Room(string id, string name, string kind, string doorLabel,
         float doorX, float doorZ, float doorRadius, int index, float halfWidth, float halfDepth,
         float openHour, float closeHour, FixtureDef[] fixtures,
-        string? npcId = null)
+        string? npcId = null, string? keyItem = null)
     {
         var baseX = Offset + index * Spacing;
         var baseZ = 0f;
@@ -137,7 +149,7 @@ public static class InteriorCatalog
         all.AddRange(fixtures);
         return new InteriorDef(id, name, kind, doorLabel, doorX, doorZ, doorRadius, baseX, baseZ,
             halfWidth, halfDepth, baseX, baseZ - halfDepth + 2f, (int)openHour, (int)closeHour,
-            all.ToArray(), npcId);
+            all.ToArray(), npcId, keyItem);
     }
 
     public static bool Inside(InteriorDef room, float x, float z) =>

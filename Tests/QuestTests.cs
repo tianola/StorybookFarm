@@ -89,7 +89,12 @@ public sealed class QuestTests
         var w = new TestWorld();
         var profile = ProfileData.Create("Iris", w.Clock.GetUtcNow().ToUnixTimeMilliseconds()) with
         {
-            Items = new Dictionary<string, int>(StringComparer.Ordinal) { [tool] = 1 }
+            Items = new Dictionary<string, int>(StringComparer.Ordinal) { [tool] = 1 },
+            // The arcs are chains: the step before this one is already behind the player.
+            Quests = QuestCatalog.Find(questId)!.PrerequisiteId is { } before
+                ? new Dictionary<string, QuestProgress>(StringComparer.Ordinal)
+                    { [before] = new() { Status = QuestStatus.Completed } }
+                : new Dictionary<string, QuestProgress>(StringComparer.Ordinal)
         };
         var saved = new FarmData();
         w.Store.Save(saved with

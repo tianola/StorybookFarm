@@ -14,6 +14,24 @@ public sealed class SocialQuestTests
         return TestWorld.Good(w.Farm.Act(token, action));
     }
 
+    // The day's work is the second step of the first arc, so these players arrive having
+    // already finished the berry errand before it.
+    private static TestWorld SeededWorld()
+    {
+        var w = new TestWorld();
+        var now = w.Clock.GetUtcNow().ToUnixTimeMilliseconds();
+        var profiles = new Dictionary<string, ProfileData>(StringComparer.Ordinal);
+        foreach (var name in new[] { "Anla", "Boro", "Cim" })
+            profiles[name] = ProfileData.Create(name, now) with
+            {
+                Quests = new Dictionary<string, QuestProgress>(StringComparer.Ordinal)
+                    { ["herbsForMira"] = new() { Status = QuestStatus.Completed } }
+            };
+        w.Store.Save(new FarmData() with { Profiles = profiles });
+        w.Restart();
+        return w;
+    }
+
     private static ActionReply Accept(TestWorld w, string token, string questId) =>
         Act(w, token, new FarmAction { action = "acceptQuest", questId = questId });
 
@@ -43,7 +61,7 @@ public sealed class SocialQuestTests
     [Fact]
     public void A_shift_taken_by_one_player_completes_the_quest_for_a_partner()
     {
-        var w = new TestWorld();
+        var w = SeededWorld();
         var anla = w.Player("Anla");
         var boro = w.Player("Boro");
         TakeADaysWork(w, anla.token, boro.token);
@@ -61,7 +79,7 @@ public sealed class SocialQuestTests
     [Fact]
     public void Progress_is_not_shared_with_players_who_never_accepted_the_quest()
     {
-        var w = new TestWorld();
+        var w = SeededWorld();
         var anla = w.Player("Anla");
         var cim = w.Player("Cim");
         TakeADaysWork(w, anla.token, cim.token);
@@ -74,7 +92,7 @@ public sealed class SocialQuestTests
     [Fact]
     public void A_full_objective_is_never_pushed_past_its_count()
     {
-        var w = new TestWorld();
+        var w = SeededWorld();
         var anla = w.Player("Anla");
         var boro = w.Player("Boro");
         TakeADaysWork(w, anla.token, boro.token);
@@ -91,7 +109,7 @@ public sealed class SocialQuestTests
     [Fact]
     public void Shared_progress_survives_a_reload_so_the_save_is_the_transaction()
     {
-        var w = new TestWorld();
+        var w = SeededWorld();
         var anla = w.Player("Anla");
         var boro = w.Player("Boro");
         TakeADaysWork(w, anla.token, boro.token);
