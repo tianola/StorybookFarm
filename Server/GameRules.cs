@@ -467,6 +467,7 @@ public static class GameRules
             {
                 "workbench" => "Stand at the homestead workbench to craft this.",
                 "forge" => "Stand at the city forge to craft this.",
+                "hearth" => "Cook at a hearth: the cottage or the inn.",
                 _ => "Move closer to a station."
             };
             return false;
@@ -503,6 +504,8 @@ public static class GameRules
     private static bool AtStation(string station, PlayerSession session)
     {
         if (station == "hand") return true;
+        // A cooking fire is a home or inn fixture, not a point in the open world.
+        if (station == "hearth") return (InRoomKind(session, "home") || InRoomKind(session, "rest")) && NearFixture(session, "hearth");
         if (NearFixture(session, station)) return true;
         var poi = station == "forge" ? GameWorld.Point("forge") : GameWorld.Point("workbench");
         return GameWorld.Distance(session.X, session.Z, poi.X, poi.Z) <= poi.Radius + .5f;

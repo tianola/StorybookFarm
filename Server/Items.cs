@@ -254,11 +254,11 @@ public static class RecipeCatalog
         Recipe("bandage", "Linen bandages", "bandage", 2, "hand", .2f, ("fiber", 3)),
         Recipe("splint", "Wooden splint", "splint", 1, "hand", .25f, ("wood", 2), ("fiber", 1)),
         Recipe("antibiotic", "Herbal antibiotic", "antibiotic", 1, "workbench", .45f, ("mushroom", 3), ("crystal", 1)),
-        Recipe("bread", "Baked bread", "bread", 1, "hand", .2f, ("crop", 2)),
-        Recipe("stew", "Hearth stew", "stew", 1, "hand", .45f, ("crop", 2), ("mushroom", 1), ("fish", 1)),
-        Recipe("grilledFish", "Grilled fish", "grilledFish", 1, "hand", .2f, ("fish", 1), ("wood", 1)),
-        Recipe("tea", "Herbal tea", "tea", 1, "hand", .2f, ("berry", 3)),
-        Recipe("omelette", "Field omelette", "omelette", 1, "hand", .3f, ("egg", 2), ("mushroom", 1)),
+        Recipe("bread", "Baked bread", "bread", 1, "hearth", .2f, ("crop", 2)),
+        Recipe("stew", "Hearth stew", "stew", 1, "hearth", .45f, ("crop", 2), ("mushroom", 1), ("fish", 1)),
+        Recipe("grilledFish", "Grilled fish", "grilledFish", 1, "hearth", .2f, ("fish", 1), ("wood", 1)),
+        Recipe("tea", "Herbal tea", "tea", 1, "hearth", .2f, ("berry", 3)),
+        Recipe("omelette", "Field omelette", "omelette", 1, "hearth", .3f, ("egg", 2), ("mushroom", 1)),
         Recipe("woolCoat", "Woollen coat", "woolCoat", 1, "workbench", .5f, ("wool", 4), ("fiber", 2))
     };
 
