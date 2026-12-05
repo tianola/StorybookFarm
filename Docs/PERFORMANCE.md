@@ -1,5 +1,69 @@
 # Performance Profile
 
+## Pinewood 1080p render counters and tier comparison — 2026-12-05
+
+Visible Windows development player, Radeon RX 580/D3D11, 1920×1080 windowed, VSync off,
+held `13-pinewood` tour stop, 5-second discard plus the one-second guard, 20-second sample.
+The probe now also logs main/render-thread execution time from FrameTimingManager and the
+per-frame render counters. "Before" is `-perfBaseline` in the same build (4× MSAA, four cascades
+at 50 m, per-clump draws). Frame columns are the elapsed frame interval, which includes scheduling and presentation waits.
+
+| Run | Frames | Frame mean / p95 / max (ms) | GPU mean / p95 | Main thread mean / p95 | Draw calls | Shadow casters | Triangles |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline, uncapped | 2656 | 7.5 / 16.0 / 41.2 | 4.3 / 13.7 | 2.8 / 3.8 | 1016 | 466 | 89k |
+| Baseline, repeat | 2930 | 6.8 / 15.6 / 17.1 | 4.9 / 13.8 | 2.2 / 3.1 | 1003 | 465 | 89k |
+| PC tier, uncapped | 2639 | 7.6 / 15.6 / 33.0 | 6.8 / 15.5 | 2.5 / 3.6 | 341 | 93 | 76k |
+| PC tier, repeat | 2367 | 8.5 / 18.8 / 38.7 | 7.4 / 17.7 | 2.4 / 3.6 | 360 | 106 | 82k |
+| PC tier, rebuilt player | 3185 | 6.3 / 14.1 / 19.5 | 5.9 / 14.1 | 2.0 / 2.9 | 336 | 94 | 74k |
+| PC tier, 60 fps cap | 1192 | 16.8 / 20.3 / 37.8 | 7.3 / 19.8 | 3.1 / 4.4 | 349 | 105 | 80k |
+| Mobile tier, uncapped | 3786 | 5.3 / 12.5 / 32.3 | 2.8 / 12.1 | 1.8 / 2.9 | 179 | 41 | 40k |
+| Mobile tier, repeat | 3875 | 5.2 / 12.4 / 26.5 | 3.0 / 12.2 | 1.8 / 2.8 | 176 | 38 | 38k |
+
+Render-thread time stayed under 1 ms p95 in every run. SetPass calls: 41–43 (PC and
+baseline), 33 (Mobile). The `Batches Count` recorder reads 0 in this player and carries no data.
+
+What this shows:
+
+- The main thread peaks at 4.4 ms p95 and the render thread under 1 ms, so Pinewood is not
+  CPU-bound at 1080p on this machine.
+- The PC tier cuts draw calls by about two thirds (≈1010 → ≈345) and shadow casters by about
+  four fifths (≈466 → ≈98) against the baseline. The frame p95 did not follow: 14.1–18.8 ms
+  against 15.6–16.0 ms, and the PC runs' GPU mean was higher (5.9–7.4 against 4.3–4.9 ms).
+- Every configuration, Mobile included, has the same split distribution (p25 about 2–3.6 ms,
+  p75 about 8–12 ms). Because it does not track scene cost, it may come from GPU clock states or
+  windowed presentation. These logs do not establish the cause.
+- **60 fps at 1080p is met on average but not at p95.** With the cap the mean is 60 fps
+  (16.8 ms) and the median 16.7 ms, but p95 is 20.3 ms and max 37.8 ms: at least 5% of frames
+  miss the 16.7 ms budget. The capped GPU p95 (19.8 ms) is above every uncapped PC run, which
+  would fit the GPU clocking down under a cap. This has not been tested.
+- The Mobile tier (24 m, one cascade) halves draw calls, shadow casters and triangles against
+  PC and gives the lowest p95 (12.4–12.5 ms). An RX 580 is not phone hardware, so this measures
+  the settings' relative cost only, not mobile frame rate.
+
+The Mobile rows came from a temporary build with Mobile allowed on Standalone in
+`QualitySettings.asset`, launched with the new `-perfQuality Mobile` switch. The setting was
+restored and the review player rebuilt; that rebuilt player logs `quality=PC` (the
+"rebuilt player" row). In the shipped Windows player `-perfQuality Mobile` logs "unknown" and
+leaves PC in place, because Mobile is excluded there.
+
+The tour joins the loopback server on 5274. For these runs that was an idle server left over
+from `Artifacts/hud-clock-16x9-20261205/`, so its `farm.json` gained visitor entries; the
+untouched copy is `Artifacts/pinewood-perf-20261205/hud-clock-farm-before.json`.
+
+Evidence: `Artifacts/pinewood-perf-20261205/<run>/player.log`, runner `run.ps1` in the same
+folder. Builds: `Artifacts/unity-pinewood-perf-build-20261205.log`,
+`Artifacts/pinewood-perf-20261205/unity-build-mobile-tier.log`, `unity-build-restored.log`.
+One held stop on one machine in a development build; not traversal, combat, streaming or
+release evidence.
+
+Reproduce (PC tier, capped):
+
+```powershell
+Artifacts\Windows-review\StorybookFarm.exe -sampleTour Artifacts\pinewood-review -onlyStop 13-pinewood -perfProbe 20 -perfDiscard 5 -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
+```
+
+Add `-perfUncapped` for raw cost and `-perfBaseline` for the before state.
+
 What the server actually costs under four-player load, measured by the server itself, and the
 budgets a change must stay inside. Numbers are only useful with a date and a machine attached, so
 each baseline carries both.
