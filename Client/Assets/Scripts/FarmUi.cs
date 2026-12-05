@@ -238,16 +238,14 @@ namespace StorybookFarm.Client
             Text(card, "Places to wander · roads to follow", 15, new Color(.35f, .31f, .24f), new Vector2(-120, 230));
 
             var surface = Pill("Illustrated map", card.transform, new Vector2(.5f, .5f),
-                new Vector2(540, 430), new Vector2(-190, -8), new Color(.78f, .84f, .68f, 1f));
+                new Vector2(540, 430), new Vector2(-190, -8), new Color(.90f, .86f, .70f, 1f));
+            surface.GetComponent<Image>().sprite = page;
             mapSurface = (RectTransform)surface.transform;
             // A paper-colored inset gives the map a clear readable boundary over the landscape green.
-            var paper = Pill("Map paper", mapSurface, new Vector2(.5f, .5f), new Vector2(580, 380),
-                Vector2.zero, new Color(.94f, .91f, .79f, .94f));
-            paper.transform.SetAsFirstSibling();
 
             BuildMapArt();
             var locations = BiomeCatalog.All;
-            Text(card, "N  ", 16, new Color(.35f, .31f, .24f), new Vector2(125, 185));
+            Text(card, "N  ↑", 16, new Color(.35f, .31f, .24f), new Vector2(40, 186));
             var legend = Pill("Region key", card.transform, new Vector2(.5f, .5f),
                 new Vector2(245, 430), new Vector2(320, -8), new Color(.87f, .80f, .64f, 1f));
             Text(legend, "PLACES", 18, Ink, new Vector2(0, 190));
@@ -256,12 +254,9 @@ namespace StorybookFarm.Client
                 var row = Pill("Map key " + locations[i].Name, legend.transform, new Vector2(.5f, .5f),
                     new Vector2(220, 30), new Vector2(0, 150 - i * 31), new Color(.97f, .93f, .82f, 1f));
                 MapGlyph(row.transform, locations[i]);
-                var label = Text(row, (i + 1) + "  " + locations[i].Name, 14, Ink, new Vector2(20, 0));
-                label.alignment = TextAnchor.MiddleLeft;
-                ((RectTransform)label.transform).sizeDelta = new Vector2(178, 28);
+                var label = Caption(row, (i + 1) + "  " + locations[i].Name, 14, Ink, TextAnchor.MiddleLeft, 46, 8);
             }
-            Text(card, "M  Close map", 15, new Color(.35f, .31f, .24f), new Vector2(-130, -270));
-            Button("Close map", card.transform, new Vector2(.5f, .5f), new Vector2(130, 42),
+                        Button("Close map  M", card.transform, new Vector2(.5f, .5f), new Vector2(130, 42),
                 new Vector2(385, -260), Terracotta, 16, out _, out _).onClick.AddListener(() => ToggleMap(false));
             mapPanel.SetActive(false);
         }
@@ -445,19 +440,27 @@ namespace StorybookFarm.Client
             var dim = bagPanel.AddComponent<Image>(); dim.color = Dim;
             var card = Pill("Field journal", bagPanel.transform, new Vector2(.5f, .5f), new Vector2(780, 540), Vector2.zero,
                 new Color(.96f, .92f, .80f, 1f));
-            Text(card, "FIELD JOURNAL", 28, Ink, new Vector2(0, 232));
-            Text(card, "Your pockets, skills and promises", 16, new Color(.38f, .32f, .23f), new Vector2(0, 204));
+            Text(card, "FIELD JOURNAL", 30, Ink, new Vector2(0, 232)).fontStyle = FontStyle.Bold;
+            journalHeader = Text(card, "", 16, new Color(.38f, .32f, .23f), new Vector2(0, 202));
+            var tabNames = new[] { "Pack", "Skills", "Quests" };
+            for (int i = 0; i < 3; i++)
+            {
+                var tab = i;
+                journalTabs[i] = Button(tabNames[i], card.transform, new Vector2(.5f, .5f), new Vector2(150, 38),
+                    new Vector2((i - 1) * 160, 166), PanelSoft, 18, out _, out _);
+                journalTabs[i].onClick.AddListener(() => ShowJournalTab(tab));
+            }
             var viewport = new GameObject("Journal pages").AddComponent<RectTransform>();
             viewport.SetParent(card.transform, false);
             viewport.anchorMin = viewport.anchorMax = new Vector2(.5f, .5f);
-            viewport.anchoredPosition = new Vector2(0, -8);
-            viewport.sizeDelta = new Vector2(700, 390);
+            viewport.anchoredPosition = new Vector2(0, -36);
+            viewport.sizeDelta = new Vector2(700, 320);
             viewport.gameObject.AddComponent<RectMask2D>();
             var list = Text(viewport.gameObject, "", 18, Ink);
             var listRect = (RectTransform)list.transform;
             listRect.anchorMin = new Vector2(0, 1); listRect.anchorMax = new Vector2(1, 1);
             listRect.pivot = new Vector2(0, 1); listRect.anchoredPosition = Vector2.zero;
-            listRect.sizeDelta = new Vector2(-12, 390);
+            listRect.sizeDelta = new Vector2(-12, 320);
             list.alignment = TextAnchor.UpperLeft;
             list.verticalOverflow = VerticalWrapMode.Overflow;
             var fitter = list.gameObject.AddComponent<ContentSizeFitter>();
@@ -467,13 +470,27 @@ namespace StorybookFarm.Client
             scroll.viewport = viewport; scroll.content = listRect;
             scroll.horizontal = false; scroll.vertical = true; scroll.inertia = true; scroll.scrollSensitivity = 28;
             bagList = list;
-            Text(card, "J / I  Read journal   ·   Esc  Close", 14, new Color(.38f, .32f, .23f), new Vector2(-100, -228));
+            var hint = Text(card, "J  Open or close\nEsc  Close", 14, new Color(.38f, .32f, .23f), new Vector2(-270, -226));
+            ((RectTransform)hint.transform).sizeDelta = new Vector2(200, 44);
+            hint.alignment = TextAnchor.MiddleLeft;
             Button("Close", card.transform, new Vector2(.5f, 0f), new Vector2(160, 46), new Vector2(0, 26), Terracotta, 20, out _, out _)
                 .onClick.AddListener(() => ToggleBag(false));
+            ShowJournalTab(0);
             bagPanel.SetActive(false);
         }
 
-        private Text bagList;
+        private Text bagList, journalHeader;
+        private int journalTab;
+        private readonly string[] journalPages = { "", "", "" };
+        private readonly Button[] journalTabs = new Button[3];
+
+        private void ShowJournalTab(int index)
+        {
+            journalTab = Mathf.Clamp(index, 0, journalPages.Length - 1);
+            for (int i = 0; i < journalTabs.Length; i++)
+                if (journalTabs[i] != null) Recolor(journalTabs[i].GetComponent<Image>(), i == journalTab ? Apricot : PanelSoft);
+            if (bagList != null && bagList.text != journalPages[journalTab]) bagList.text = journalPages[journalTab];
+        }
 
         private void Panels(Transform parent)
         {
@@ -1134,9 +1151,11 @@ namespace StorybookFarm.Client
                 SetVitalLabel(0, "Hunger", local.hunger); SetVitalLabel(1, "Thirst", local.thirst);
                 SetVitalLabel(2, "Rest", local.fatigue); SetVitalLabel(3, "Clean", local.hygiene);
                 SetVitalLabel(4, "Health", local.health);
-                if (bagList != null)
-                    bagList.text = HudText.Profile(local) + "\n\nPACK\n" + HudText.Bag(local) +
-                                   "\n\nSKILLS\n" + HudText.Skills(local) + "\n\n" + HudText.Journal(local);
+                journalPages[0] = HudText.Bag(local);
+                journalPages[1] = HudText.Skills(local);
+                journalPages[2] = HudText.Journal(local);
+                if (journalHeader != null) journalHeader.text = HudText.Profile(local);
+                ShowJournalTab(journalTab);
             }
             SetClockLine(HudText.Clock(world));
         }
@@ -1301,20 +1320,34 @@ namespace StorybookFarm.Client
         {
             overlay = Stretch("Connect overlay", root).gameObject;
             var dim = overlay.AddComponent<Image>(); dim.color = Dim;
-            var card = Pill("Card", overlay.transform, new Vector2(.5f, .5f), new Vector2(560, 560), Vector2.zero, Panel);
-            cardTitle = Text(card, MenuText.Title, 32, Ink, new Vector2(0, 236));
-            cardDetail = Text(card, "Farm, craft, trade and explore.", 20, Ink, new Vector2(0, 196));
-            ((RectTransform)cardDetail.transform).sizeDelta = new Vector2(500, 52);
-            menuSummary = Text(card, MenuText.Summary(null), 17, Ink, new Vector2(0, 142));
-            ((RectTransform)menuSummary.transform).sizeDelta = new Vector2(500, 52);
-            nameField = Field("Farmer name", card.transform, defaultName, new Vector2(0, 76));
-            urlField = Field("Server URL", card.transform, defaultUrl, new Vector2(0, 14));
-            connectButton = Button("Connect", card.transform, new Vector2(.5f, .5f), new Vector2(260, 72), new Vector2(0, -80), Moss, 26, out connectLabel, out _);
-            newGameButton = Button("New game", card.transform, new Vector2(.5f, .5f), new Vector2(230, 54), new Vector2(-122, -180), Apricot, 18, out newGameLabel, out _);
+            var card = Pill("Card", overlay.transform, new Vector2(.5f, .5f), new Vector2(560, 600), Vector2.zero, Panel);
+            cardTitle = Text(card, MenuText.Title, 36, Ink, new Vector2(0, 256));
+            cardTitle.fontStyle = FontStyle.Bold;
+            cardDetail = Text(card, "Farm, craft, trade and explore.", 18, new Color(.38f, .32f, .23f), new Vector2(0, 208));
+            ((RectTransform)cardDetail.transform).sizeDelta = new Vector2(500, 54);
+            // The save line gets its own inset, so it reads as the state of the farm and never
+            // runs into the tagline or the failure message above it.
+            var summaryPlate = Pill("Save summary", card.transform, new Vector2(.5f, .5f), new Vector2(480, 70), new Vector2(0, 136), PanelSoft);
+            summaryPlate.GetComponent<Image>().sprite = page;
+            menuSummary = Text(summaryPlate, MenuText.Summary(null), 16, Ink);
+            ((RectTransform)menuSummary.transform).sizeDelta = new Vector2(450, 62);
+            FieldLabel(card, "Farmer name", new Vector2(0, 82));
+            nameField = Field("Farmer name", card.transform, defaultName, new Vector2(0, 48));
+            FieldLabel(card, "Valley server", new Vector2(0, 8));
+            urlField = Field("Server URL", card.transform, defaultUrl, new Vector2(0, -26));
+            connectButton = Button("Connect", card.transform, new Vector2(.5f, .5f), new Vector2(280, 68), new Vector2(0, -112), Moss, 26, out connectLabel, out _);
+            newGameButton = Button("New game", card.transform, new Vector2(.5f, .5f), new Vector2(230, 50), new Vector2(-122, -212), Apricot, 18, out newGameLabel, out _);
             newGameButton.onClick.AddListener(() => NewGameRequested?.Invoke());
             newGameButton.gameObject.SetActive(false);
-            quitButton = Button("Quit", card.transform, new Vector2(.5f, .5f), new Vector2(230, 54), new Vector2(122, -180), Terracotta, 18, out _, out _);
+            quitButton = Button("Quit", card.transform, new Vector2(.5f, .5f), new Vector2(230, 50), new Vector2(122, -212), PanelSoft, 18, out _, out _);
             quitButton.onClick.AddListener(() => QuitRequested?.Invoke());
+        }
+
+        private void FieldLabel(GameObject card, string label, Vector2 pos)
+        {
+            var text = Text(card, label, 14, new Color(.38f, .32f, .23f), pos);
+            ((RectTransform)text.transform).sizeDelta = new Vector2(460, 20);
+            text.alignment = TextAnchor.MiddleLeft;
         }
 
         private RectTransform Stretch(string name, Transform parent)

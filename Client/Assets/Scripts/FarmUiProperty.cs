@@ -40,7 +40,7 @@ namespace StorybookFarm.Client
             Text(card, "Your property", 30, Ink, new Vector2(0, 245));
             propertySummary = Text(card, "", 16, Ink, new Vector2(0, 210));
             ((RectTransform)propertySummary.transform).sizeDelta = new Vector2(620, 30);
-            Text(card, "Upgrades", 18, Apricot, new Vector2(0, 170));
+            Text(card, "Upgrades", 19, Moss, new Vector2(0, 170));
             for (int i = 0; i < upgradeButtons.Length; i++)
             {
                 var index = i;
@@ -50,7 +50,7 @@ namespace StorybookFarm.Client
                 upgradeDetails[i] = Text(card, "", 14, Ink, new Vector2(170, 125 - i * 54));
                 ((RectTransform)upgradeDetails[i].transform).sizeDelta = new Vector2(300, 40);
             }
-            Text(card, "Decorations", 18, Apricot, new Vector2(0, -50));
+            Text(card, "Decorations", 19, Moss, new Vector2(0, -50));
             for (int i = 0; i < decorButtons.Length; i++)
             {
                 var index = i;

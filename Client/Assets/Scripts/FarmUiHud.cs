@@ -48,18 +48,18 @@ namespace StorybookFarm.Client
             ((RectTransform)goalText.transform).sizeDelta = new Vector2(496, 30);
             goalPlate.SetActive(false);
 
-            modePlate = Pill("Mode plate", root, topMid, new Vector2(560, 32), new Vector2(0, -160), Apricot);
+            modePlate = Pill("Mode plate", root, topMid, new Vector2(560, 32), new Vector2(0, -168), Apricot);
             modeText = Text(modePlate, "", 15, Ink);
             ((RectTransform)modeText.transform).sizeDelta = new Vector2(540, 28);
             modePlate.SetActive(false);
 
             // Clock: the time is the headline, the season's farming rule is the footnote.
-            var clock = Pill("Clock plate", root, topRight, new Vector2(232, 58), Edge(topRight, new Vector2(232, 58), 22, 18), Panel);
-            clockText = Caption(clock, "", 16, Ink, TextAnchor.MiddleLeft, 14, 28);
+            var clock = Pill("Clock plate", root, topRight, new Vector2(248, 58), Edge(topRight, new Vector2(248, 58), 22, 18), Panel);
+            clockText = Caption(clock, "", 15, Ink, TextAnchor.MiddleLeft, 14, 24);
             clockText.supportRichText = true;
             // One dot says the line to the valley is alive. Nothing else on screen repeats it.
             var dot = Pill("Connection dot", clock.transform, topRight, new Vector2(14, 14), new Vector2(-14, -14), Moss);
-            dot.GetComponent<Image>().sprite = circle;
+            dot.GetComponent<Image>().sprite = circle; dot.GetComponent<Image>().type = Image.Type.Simple;
             connImage = dot.GetComponent<Image>();
             connText = Text(dot, "", 12, Ink);
             connText.gameObject.SetActive(false);
@@ -130,10 +130,10 @@ namespace StorybookFarm.Client
         {
             joystickPad = Pill("Joystick pad", parent, new Vector2(0f, 0f), new Vector2(188, 188), new Vector2(124, 122),
                 new Color(.97f, .92f, .80f, .38f));
-            joystickPad.GetComponent<Image>().sprite = circle;
+            joystickPad.GetComponent<Image>().sprite = circle; joystickPad.GetComponent<Image>().type = Image.Type.Simple;
             joystickPad.AddComponent<JoystickZone>();
             var handle = Pill("Stick", joystickPad.transform, new Vector2(.5f, .5f), new Vector2(76, 76), Vector2.zero, Apricot);
-            handle.GetComponent<Image>().sprite = circle;
+            handle.GetComponent<Image>().sprite = circle; handle.GetComponent<Image>().type = Image.Type.Simple;
             joystickPad.GetComponent<JoystickZone>().Handle = (RectTransform)handle.transform;
         }
 
@@ -182,16 +182,16 @@ namespace StorybookFarm.Client
             sound.onClick.AddListener(() => { if (MuteRequested != null) MuteRequested(); });
 
             // The four screens of the field journal, one column, each with its key.
-            var toolSize = new Vector2(232, 36);
+            var toolSize = new Vector2(248, 36);
             float first = -(18 + 58 + 8 + 32 + 8 + 18);
-            ToolButton("Map", "M", parent, topRight, toolSize, new Vector2(-138, first), out _)
+            ToolButton("Map", "M", parent, topRight, toolSize, new Vector2(-146, first), out _)
                 .onClick.AddListener(() => ToggleMap());
-            journalButton = ToolButton("Journal", "J", parent, topRight, toolSize, new Vector2(-138, first - 42), out _);
+            journalButton = ToolButton("Journal", "J", parent, topRight, toolSize, new Vector2(-146, first - 42), out _);
             journalButton.onClick.AddListener(() => ToggleBag());
-            farmBuildButton = ToolButton("Build", "B", parent, topRight, toolSize, new Vector2(-138, first - 84), out _);
+            farmBuildButton = ToolButton("Build", "B", parent, topRight, toolSize, new Vector2(-146, first - 84), out _);
             farmBuildButton.onClick.AddListener(() => FarmBuildModeRequested?.Invoke());
             toolBuildImage = farmBuildButton.GetComponent<Image>();
-            BuildPropertyButton(parent, new Vector2(-138, first - 126), toolSize);
+            BuildPropertyButton(parent, new Vector2(-146, first - 126), toolSize);
         }
 
         // A long offer ("E: Buy the cabin (400 coins)") shrinks and wraps inside its button instead of
@@ -273,8 +273,11 @@ namespace StorybookFarm.Client
             var rounded = Mathf.RoundToInt(value);
             survivalLabels[index].text = name + " " + rounded;
             if (index == 4) return;
-            survivalLabels[index].color = rounded < 25 ? Terracotta : Ink;
+            // A low need keeps its ink label but its empty track turns clay-red, so the warning
+            // is read from the bar and never from text laid over the fill.
             survivalLabels[index].fontStyle = rounded < 25 ? FontStyle.Bold : FontStyle.Normal;
+            survivalLabels[index].transform.parent.GetComponent<Image>().color =
+                rounded < 25 ? new Color(.86f, .58f, .50f, .95f) : new Color(.74f, .66f, .50f, .85f);
         }
     }
 }
