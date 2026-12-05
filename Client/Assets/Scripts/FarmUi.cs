@@ -4,6 +4,8 @@ using StorybookFarm.Client.World;
 using StorybookFarm.Protocol;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 namespace StorybookFarm.Client
 {
@@ -24,6 +26,7 @@ namespace StorybookFarm.Client
         public event Action FarmBuildModeRequested;
 
         private Canvas canvas; private RectTransform safeRoot;
+        private readonly ModalNavigation modalNavigation = new ModalNavigation();
         private Font font; private Sprite pill, circle, page;
         private Text inventoryText, targetText, statusText, connText, actLabel, zoneText, modeText;
         private Text clockText;
@@ -122,15 +125,18 @@ namespace StorybookFarm.Client
         private int mapSeed = 20261023;
         private Vector2 playerPosition;
 
-        private static readonly Color Ink = new Color(.18f, .14f, .10f, 1f);
-        // HUD plates are sheer: the world must stay readable behind them (chibi polish pass).
-        private static readonly Color Panel = new Color(1f, .96f, .88f, .92f);
-        private static readonly Color Moss = new Color(.45f, .58f, .32f, 1f);
-        private static readonly Color Terracotta = new Color(.80f, .47f, .30f, 1f);
-        private static readonly Color Apricot = new Color(.95f, .68f, .35f, 1f);
-        private static readonly Color Grey = new Color(.72f, .69f, .64f, 1f);
-        private static readonly Color Dim = new Color(.20f, .15f, .10f, .82f);
-        private static readonly Color Sky = new Color(.36f, .58f, .68f, 1f);
+        // Field-journal palette: parchment pages, ink, and the same four accents the world uses.
+        private static readonly Color Ink = new Color(.20f, .15f, .10f, 1f);
+        private static readonly Color Panel = new Color(.97f, .92f, .80f, .95f);
+        private static readonly Color PanelSoft = new Color(.91f, .84f, .68f, .96f);
+        private static readonly Color Cream = new Color(1f, .99f, .94f, 1f);
+        private static readonly Color Wood = new Color(.42f, .30f, .19f, .60f);
+        private static readonly Color Moss = new Color(.30f, .44f, .24f, 1f);
+        private static readonly Color Terracotta = new Color(.72f, .34f, .24f, 1f);
+        private static readonly Color Apricot = new Color(.96f, .70f, .34f, 1f);
+        private static readonly Color Grey = new Color(.78f, .74f, .66f, 1f);
+        private static readonly Color Dim = new Color(.16f, .11f, .07f, .74f);
+        private static readonly Color Sky = new Color(.30f, .50f, .58f, 1f);
 
         public bool IsTyping => (nameField != null && nameField.isFocused) || (urlField != null && urlField.isFocused);
         public event Action OverlayWantsRelaunch;
@@ -181,40 +187,7 @@ namespace StorybookFarm.Client
             scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = .5f;
 
             safeRoot = Stretch("Safe Root", go.transform);
-            var title = Pill("Title plate", safeRoot, new Vector2(.5f, 1f), new Vector2(400, 32), new Vector2(-120, -16), Panel);
-            zoneText = Text(title, "Storybook Valley", 18, Ink);
-            var inv = Pill("Inventory plate", safeRoot, new Vector2(.5f, 1f), new Vector2(340, 28), new Vector2(-120, -52), Panel);
-            inventoryText = Text(inv, "Coins 0 / Seeds 0 / Produce 0", 17, Ink);
-            var tgt = Pill("Target plate", safeRoot, new Vector2(.5f, 1f), new Vector2(360, 28), new Vector2(-120, -84), Panel);
-            targetPlate = tgt;
-            targetText = Text(tgt, "No target", 16, Ink);
-            var mode = Pill("Mode plate", safeRoot, new Vector2(.5f, 1f), new Vector2(360, 26), new Vector2(-120, -114),
-                new Color(1f, .96f, .88f, .88f));
-            modeText = Text(mode, "", 15, Ink);
-            var clock = Pill("Clock plate", safeRoot, new Vector2(1f, 1f), new Vector2(250, 28), new Vector2(-140, -52),
-                new Color(1f, .96f, .88f, .90f));
-            clockText = Text(clock, "", 15, Ink);
-            // The newcomer's goal sits under the clock: present, but out of the way of the
-            // action plates in the middle.
-            // Clear of the button column on the right: the plate is 420 wide, so its right
-            // edge has to stop short of the Map button or the goal loses its last words.
-            goalPlate = Pill("Goal plate", safeRoot, new Vector2(1f, 1f), new Vector2(420, 48), new Vector2(-440, -92),
-                new Color(1f, .96f, .88f, .92f));
-            goalText = Text(goalPlate, "", 15, Ink);
-            ((RectTransform)goalText.transform).sizeDelta = new Vector2(396, 44);
-            goalPlate.SetActive(false);
-            var conn = Pill("Connection", safeRoot, new Vector2(1f, 1f), new Vector2(170, 32), new Vector2(-100, -16), Moss);
-            connImage = conn.GetComponent<Image>(); connText = Text(conn, "Offline", 16, Color.white);
-            var status = Pill("Status", safeRoot, new Vector2(.5f, 0f), new Vector2(520, 30), new Vector2(0, 22), Panel);
-            statusText = Text(status, "", 16, Ink);
-            var feedback = Pill("Action feedback", safeRoot, new Vector2(.5f, 0f), new Vector2(560, 54), new Vector2(0, 76), Panel);
-            feedbackText = Text(feedback, "", 20, Ink);
-            feedback.gameObject.SetActive(false);
-
-            Survival(safeRoot);
-            Joystick(safeRoot);
-            Quicks(safeRoot);
-            ActionButtons(safeRoot);
+            BuildHud(safeRoot);
             Bag(safeRoot);
             Panels(safeRoot);
             BuildPropertyPanel(safeRoot);
@@ -255,112 +228,6 @@ namespace StorybookFarm.Client
             mapPanel.SetActive(show);
         }
 
-        private void Survival(Transform parent)
-        {
-            var block = new GameObject("Survival").AddComponent<RectTransform>();
-            block.SetParent(parent, false);
-            block.anchorMin = new Vector2(0f, 1f);
-            block.anchorMax = new Vector2(0f, 1f);
-            block.pivot = new Vector2(0f, 1f);
-            block.anchoredPosition = new Vector2(20, -20);
-            block.sizeDelta = new Vector2(250, 150);
-            var colors = new[]
-            {
-                new Color(1f, .6f, .2f), new Color(.3f, .6f, 1f), new Color(.65f, .45f, .85f),
-                new Color(.4f, .82f, .62f), new Color(1f, .3f, .3f)
-            };
-            var labels = new[] { "Hunger", "Thirst", "Rest", "Clean", "Health" };
-            for (int i = 0; i < 5; i++) Bar(block, labels[i], i, colors[i]);
-            // Profile, bag, skills and quest detail belong in the journal, not on the
-            // exploration HUD. Keeping only the five needs here leaves the landscape clear.
-        }
-
-        private void Bar(Transform parent, string label, int index, Color color)
-        {
-            var row = new GameObject(label + " row").AddComponent<RectTransform>();
-            row.SetParent(parent, false);
-            row.anchorMin = new Vector2(0f, 1f); row.anchorMax = new Vector2(1f, 1f);
-            row.pivot = new Vector2(0f, 1f);
-            row.anchoredPosition = new Vector2(0, -index * 26);
-            row.sizeDelta = new Vector2(0, 22);
-            var back = row.gameObject.AddComponent<Image>();
-            back.sprite = pill; back.color = new Color(1f, .96f, .88f, .82f);
-            var fill = new GameObject("Fill").AddComponent<RectTransform>();
-            fill.SetParent(row, false);
-            fill.anchorMin = Vector2.zero; fill.anchorMax = Vector2.one;
-            fill.offsetMin = new Vector2(2, 2); fill.offsetMax = new Vector2(-2, -2);
-            var fillImage = fill.gameObject.AddComponent<Image>();
-            fillImage.sprite = pill; fillImage.color = color;
-            fillImage.type = Image.Type.Filled; fillImage.fillMethod = Image.FillMethod.Horizontal;
-            fillImage.fillAmount = 1f;
-            var text = Text(row.gameObject, label, 14, Ink);
-            text.alignment = TextAnchor.MiddleLeft;
-            ((RectTransform)text.transform).sizeDelta = new Vector2(230, 20);
-            ((RectTransform)text.transform).anchoredPosition = new Vector2(0, 0);
-            survivalFills[index] = fillImage; survivalLabels[index] = text;
-        }
-
-        private void Joystick(Transform parent)
-        {
-            joystickPad = Pill("Joystick pad", parent, new Vector2(0f, 0f), new Vector2(230, 230), new Vector2(150, 140),
-                new Color(1f, .96f, .88f, .5f));
-            joystickPad.GetComponent<Image>().sprite = circle;
-            joystickPad.AddComponent<JoystickZone>();
-            var handle = Pill("Stick", joystickPad.transform, new Vector2(.5f, .5f), new Vector2(104, 104), Vector2.zero,
-                new Color(1f, .84f, .55f, .95f));
-            handle.GetComponent<Image>().sprite = circle;
-            joystickPad.GetComponent<JoystickZone>().Handle = (RectTransform)handle.transform;
-        }
-
-        private void Quicks(Transform parent)
-        {
-            var specs = new[] { "Eat", "Heal", "PvP", "Ride" };
-            var actions = new[] { "eatBest", "heal", "togglePvp", "mount" };
-            for (int i = 0; i < 4; i++)
-            {
-                var button = Button(specs[i], parent, new Vector2(0f, 0f), new Vector2(96, 44),
-                    new Vector2(340, 52 + i * 50), new Color(1f, .95f, .85f, .9f), 17, out var label, out _);
-                var action = actions[i];
-                button.onClick.AddListener(() => RaiseQuick(action));
-                quickButtons[i] = button; quickLabels[i] = label;
-            }
-        }
-
-        private void ActionButtons(Transform parent)
-        {
-            actButton = Button("Act", parent, new Vector2(1f, 0f), new Vector2(200, 92), new Vector2(-116, 74),
-                Apricot, 24, out actLabel, out actImage);
-            actButton.onClick.AddListener(() => RaisePrimary());
-            for (int i = 0; i < 4; i++)
-            {
-                var index = i;
-                var button = Button("Context", parent, new Vector2(1f, 0f), new Vector2(200, 48),
-                    new Vector2(-116, 176 + i * 52), Panel, 17, out var label, out _);
-                button.onClick.AddListener(() =>
-                {
-                    if (contextActions[index] != null && ContextRequested != null) ContextRequested(contextActions[index]);
-                });
-                contextButtons[i] = button; contextLabels[i] = label;
-                button.gameObject.SetActive(false);
-            }
-            leaveButton = Button("Leave", parent, new Vector2(1f, 1f), new Vector2(120, 44), new Vector2(-400, -22), Terracotta, 20, out _, out _);
-            // Sound switch sits beside Leave: a setting that is one tap away gets used, and the
-            // label is rewritten only when the state actually changes.
-            var sound = Button("Sound: on", parent, new Vector2(1f, 1f), new Vector2(120, 44),
-                new Vector2(-270, -22), Sky, 16, out soundLabel, out _);
-            sound.onClick.AddListener(() => { if (MuteRequested != null) MuteRequested(); });
-            Button("Map", parent, new Vector2(1f, 1f), new Vector2(112, 42), new Vector2(-132, -98),
-                new Color(.88f, .78f, .57f, 1f), 16, out _, out _)
-                .onClick.AddListener(() => ToggleMap());
-            journalButton = Button("Journal  J", parent, new Vector2(1f, 1f), new Vector2(132, 42),
-                new Vector2(-142, -148), new Color(.86f, .90f, .72f, 1f), 14, out _, out _);
-            journalButton.onClick.AddListener(() => ToggleBag());
-            farmBuildButton = Button("Build  B", parent, new Vector2(1f, 1f), new Vector2(132, 42), new Vector2(-142, -198),
-                new Color(.80f, .86f, .66f, 1f), 16, out _, out _);
-            farmBuildButton.onClick.AddListener(() => FarmBuildModeRequested?.Invoke());
-            BuildPropertyButton(parent);
-        }
-
         private void WorldMap(Transform parent)
         {
             mapPanel = Stretch("Valley map overlay", parent).gameObject;
@@ -387,7 +254,7 @@ namespace StorybookFarm.Client
             for (int i = 0; i < locations.Length; i++)
             {
                 var row = Pill("Map key " + locations[i].Name, legend.transform, new Vector2(.5f, .5f),
-                    new Vector2(220, 38), new Vector2(0, 148 - i * 40), new Color(.97f, .93f, .82f, 1f));
+                    new Vector2(220, 30), new Vector2(0, 150 - i * 31), new Color(.97f, .93f, .82f, 1f));
                 MapGlyph(row.transform, locations[i]);
                 var label = Text(row, (i + 1) + "  " + locations[i].Name, 14, Ink, new Vector2(20, 0));
                 label.alignment = TextAnchor.MiddleLeft;
@@ -630,7 +497,7 @@ namespace StorybookFarm.Client
             {
                 var index = i;
                 var button = Button("Recipe", card.transform, new Vector2(.5f, .5f), new Vector2(280, 40),
-                    new Vector2(i % 2 == 0 ? -150 : 150, 100 - (i / 2) * 46), new Color(1f, .99f, .94f, 1f), 15,
+                    new Vector2(i % 2 == 0 ? -150 : 150, 100 - (i / 2) * 46), Cream, 15,
                     out var label, out var image);
                 image.sprite = pill;
                 button.onClick.AddListener(() => SelectRecipe(index));
@@ -654,11 +521,11 @@ namespace StorybookFarm.Client
             marketActions = new GameObject("Market produce actions");
             marketActions.transform.SetParent(shopCard.transform, false);
             Button("Buy seeds  ·  3c", marketActions.transform, new Vector2(.5f, .5f), new Vector2(250, 44), new Vector2(-135, -85),
-                new Color(1f, .99f, .94f, 1f), 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("buySeeds"));
+                Cream, 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("buySeeds"));
             Button("Sell harvest", marketActions.transform, new Vector2(.5f, .5f), new Vector2(250, 44), new Vector2(135, -85),
-                new Color(1f, .99f, .94f, 1f), 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("sell"));
+                Cream, 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("sell"));
             Button("Sell goods", marketActions.transform, new Vector2(.5f, .5f), new Vector2(250, 44), new Vector2(0, -137),
-                new Color(1f, .99f, .94f, 1f), 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("sellAll"));
+                Cream, 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("sellAll"));
             marketActions.SetActive(false);
             Button("Close", shopCard.transform, new Vector2(.5f, 0f), new Vector2(160, 46), new Vector2(0, 26), Terracotta, 20, out _, out _)
                 .onClick.AddListener(() => ToggleShop(false));
@@ -715,14 +582,14 @@ namespace StorybookFarm.Client
             {
                 var index = i;
                 var take = Button("Take", card.transform, new Vector2(.5f, .5f), new Vector2(320, 40),
-                    new Vector2(-190, 120 - i * 46), new Color(1f, .99f, .94f, 1f), 16, out var takeLabel, out var takeImage);
+                    new Vector2(-190, 120 - i * 46), Cream, 16, out var takeLabel, out var takeImage);
                 takeImage.sprite = pill;
                 take.onClick.AddListener(() => Transfer("takeItem", takeItems[index]));
                 takeButtons[i] = take; takeLabels[i] = takeLabel;
                 take.gameObject.SetActive(false);
 
                 var store = Button("Store", card.transform, new Vector2(.5f, .5f), new Vector2(320, 40),
-                    new Vector2(190, 120 - i * 46), new Color(1f, .99f, .94f, 1f), 16, out var storeLabel, out var storeImage);
+                    new Vector2(190, 120 - i * 46), Cream, 16, out var storeLabel, out var storeImage);
                 storeImage.sprite = pill;
                 store.onClick.AddListener(() => Transfer("store", storeItems[index]));
                 storeButtons[i] = store; storeLabels[i] = storeLabel;
@@ -772,14 +639,14 @@ namespace StorybookFarm.Client
             {
                 var index = i;
                 var mine = Button("Give", card.transform, new Vector2(.5f, .5f), new Vector2(320, 42),
-                    new Vector2(-180, 130 - i * 50), new Color(1f, .99f, .94f, 1f), 17, out var mineLabel, out var mineImage);
+                    new Vector2(-180, 130 - i * 50), Cream, 17, out var mineLabel, out var mineImage);
                 mineImage.sprite = pill;
                 mine.onClick.AddListener(() => SelectTradeItem(true, index));
                 tradeMineButtons[i] = mine; tradeMineLabels[i] = mineLabel;
                 mine.gameObject.SetActive(false);
 
                 var theirs = Button("Get", card.transform, new Vector2(.5f, .5f), new Vector2(320, 42),
-                    new Vector2(180, 130 - i * 50), new Color(1f, .99f, .94f, 1f), 17, out var theirLabel, out var theirImage);
+                    new Vector2(180, 130 - i * 50), Cream, 17, out var theirLabel, out var theirImage);
                 theirImage.sprite = pill;
                 theirs.onClick.AddListener(() => SelectTradeItem(false, index));
                 tradeTheirsButtons[i] = theirs; tradeTheirsLabels[i] = theirLabel;
@@ -796,8 +663,8 @@ namespace StorybookFarm.Client
                 Terracotta, 18, out _, out _).onClick.AddListener(CloseTrade);
             tradePanel.SetActive(false);
 
-            tradeBanner = Pill("Trade banner", parent, new Vector2(.5f, 0f), new Vector2(820, 62),
-                new Vector2(0, 84), Panel);
+            tradeBanner = Pill("Trade banner", parent, new Vector2(.5f, 1f), new Vector2(820, 62),
+                new Vector2(0, -214), Panel);
             tradeBannerText = Text(tradeBanner, "", 18, Ink, new Vector2(-90, 0));
             ((RectTransform)tradeBannerText.transform).sizeDelta = new Vector2(560, 50);
             tradeBannerText.alignment = TextAnchor.MiddleLeft;
@@ -1043,7 +910,7 @@ namespace StorybookFarm.Client
             {
                 var entry = stock[i];
                 var button = Button(entry[1] + "  ·  " + entry[2] + "c", shopCard.transform, new Vector2(.5f, .5f),
-                    new Vector2(250, 44), new Vector2(i % 2 == 0 ? -135 : 135, 100 - (i / 2) * 54), new Color(1f, .99f, .94f, 1f), 16,
+                    new Vector2(250, 44), new Vector2(i % 2 == 0 ? -135 : 135, 100 - (i / 2) * 54), Cream, 16,
                     out _, out var image);
                 image.sprite = pill;
                 var id = entry[0];
@@ -1128,7 +995,7 @@ namespace StorybookFarm.Client
                 var id = recipe.id;
                 var selected = id == selectedRecipe;
                 recipeButtons[i].GetComponent<Image>().color = selected ? new Color(1f, .88f, .62f, 1f)
-                    : new Color(1f, .99f, .94f, 1f);
+                    : Cream;
             }
         }
 
@@ -1152,13 +1019,14 @@ namespace StorybookFarm.Client
 
         public void SetMuteState(bool muted)
         {
-            if (soundLabel != null) soundLabel.text = muted ? "Sound: off" : "Sound: on";
+            if (soundLabel != null) soundLabel.text = muted ? "Sound off" : "Sound on";
         }
 
         public void SetZone(string zone, string character, string mode)
         {
             Set(ref lastZone, zoneText, string.IsNullOrEmpty(character) ? zone : zone + "  ·  " + character);
             Set(ref lastMode, modeText, mode ?? "");
+            ShowIf(modePlate, !string.IsNullOrEmpty(lastMode));
         }
 
         public void SetFarmMode(bool on)
@@ -1168,12 +1036,9 @@ namespace StorybookFarm.Client
 
         public void SetBuildMode(bool on)
         {
-            if (farmBuildButton != null)
-            {
-                farmBuildButton.GetComponentInChildren<Text>().text = on ? "Build mode · B" : "Build  B";
-                farmBuildButton.GetComponent<Image>().color = on ? new Color(.98f, .78f, .44f, 1f) : new Color(.80f, .86f, .66f, 1f);
-            }
+            if (toolBuildImage != null) Recolor(toolBuildImage, on ? Apricot : PanelSoft);
             Set(ref lastMode, modeText, on ? "BUILD MODE  ·  choose land and press E to place a garden bed" : "");
+            ShowIf(modePlate, !string.IsNullOrEmpty(lastMode));
         }
 
         public void SetCinematic(bool on)
@@ -1195,6 +1060,9 @@ namespace StorybookFarm.Client
                 if (craftPanel != null && craftPanel.activeSelf) RefreshRecipes();
             }
             ApplySafeArea();
+            var modal = ActiveModal();
+            modalNavigation.Update(modal == null ? null : modal.transform,
+                EventSystem.current, Gamepad.current != null);
             if (feedbackText != null && feedbackText.transform.parent.gameObject.activeSelf)
             {
                 var left = Mathf.Max(0f, feedbackUntil - Time.unscaledTime);
@@ -1204,7 +1072,23 @@ namespace StorybookFarm.Client
             Marker(Time.deltaTime);
             RestoreSafeRootWhenOverlayIsDown();
             Set(ref lastTarget, targetText, targetLine);
+            ShowIf(targetPlate, !string.IsNullOrEmpty(targetLine) && targetLine != "No target");
             Set(ref lastStatus, statusText, statusLine ?? "");
+            ShowIf(statusPlate, !string.IsNullOrEmpty(statusLine));
+        }
+
+        private GameObject ActiveModal()
+        {
+            if (overlay != null && overlay.activeInHierarchy) return overlay;
+            if (mapPanel != null && mapPanel.activeInHierarchy) return mapPanel;
+            if (tradePanel != null && tradePanel.activeInHierarchy) return tradePanel;
+            if (containerPanel != null && containerPanel.activeInHierarchy) return containerPanel;
+            if (propertyPanel != null && propertyPanel.activeInHierarchy) return propertyPanel;
+            if (npcPanel != null && npcPanel.activeInHierarchy) return npcPanel;
+            if (bagPanel != null && bagPanel.activeInHierarchy) return bagPanel;
+            if (shopPanel != null && shopPanel.activeInHierarchy) return shopPanel;
+            if (craftPanel != null && craftPanel.activeInHierarchy) return craftPanel;
+            return null;
         }
 
         private void RestoreSafeRootWhenOverlayIsDown()
@@ -1239,7 +1123,7 @@ namespace StorybookFarm.Client
 
         public void SetProfile(PlayerSnapshot local, WorldSnapshot world, FarmSnapshot farm)
         {
-            if (farm != null) Set(ref lastInventory, inventoryText, HudText.Inventory(farm));
+            if (farm != null) SetWallet(HudText.Inventory(farm));
             if (local != null)
             {
                 survivalFills[0].fillAmount = local.hunger / 100f;
@@ -1247,16 +1131,14 @@ namespace StorybookFarm.Client
                 survivalFills[2].fillAmount = local.fatigue / 100f;
                 survivalFills[3].fillAmount = local.hygiene / 100f;
                 survivalFills[4].fillAmount = local.health / 100f;
-                survivalLabels[0].text = "Hunger " + Mathf.RoundToInt(local.hunger);
-                survivalLabels[1].text = "Thirst " + Mathf.RoundToInt(local.thirst);
-                survivalLabels[2].text = "Rest " + Mathf.RoundToInt(local.fatigue);
-                survivalLabels[3].text = "Clean " + Mathf.RoundToInt(local.hygiene);
-                survivalLabels[4].text = "Health " + local.health;
+                SetVitalLabel(0, "Hunger", local.hunger); SetVitalLabel(1, "Thirst", local.thirst);
+                SetVitalLabel(2, "Rest", local.fatigue); SetVitalLabel(3, "Clean", local.hygiene);
+                SetVitalLabel(4, "Health", local.health);
                 if (bagList != null)
                     bagList.text = HudText.Profile(local) + "\n\nPACK\n" + HudText.Bag(local) +
                                    "\n\nSKILLS\n" + HudText.Skills(local) + "\n\n" + HudText.Journal(local);
             }
-            Set(ref lastClock, clockText, HudText.Clock(world));
+            SetClockLine(HudText.Clock(world));
         }
 
         public void SetGoal(string line)
@@ -1300,7 +1182,7 @@ namespace StorybookFarm.Client
             quickMounted = mounted ? 1 : 0;
             quickLabels[3].text = mounted ? "On foot" : "Ride";
             quickLabels[2].text = pvp ? "PvP on" : "PvP off";
-            quickButtons[2].GetComponent<Image>().color = pvp ? Terracotta : new Color(1f, .95f, .85f, .9f);
+            Recolor(quickButtons[2].GetComponent<Image>(), pvp ? Terracotta : Panel);
             foreach (var button in quickButtons) button.interactable = connected;
         }
 
@@ -1401,6 +1283,8 @@ namespace StorybookFarm.Client
             var showNew = idle && !string.IsNullOrEmpty(newGame);
             if (newGameButton.gameObject.activeSelf != showNew) newGameButton.gameObject.SetActive(showNew);
             if (showNew && newGameLabel.text != newGame) newGameLabel.text = newGame;
+            // Without a farm to restart, Quit takes the middle of the row instead of hanging right.
+            ((RectTransform)quitButton.transform).anchoredPosition = new Vector2(showNew ? 122 : 0, -180);
         }
 
         private void ApplySafeArea()
@@ -1451,6 +1335,13 @@ namespace StorybookFarm.Client
             image.sprite = size.y > 110f || size.x > 620f ? page : pill;
             image.type = Image.Type.Sliced;
             image.color = color;
+            // A thin wood line gives plates and buttons an edge on any ground; chips and dots
+            // smaller than a button stay clean.
+            if (size.y >= 28f && color.a > .5f)
+            {
+                var edge = rt.gameObject.AddComponent<Outline>();
+                edge.effectColor = Wood; edge.effectDistance = new Vector2(1.5f, -1.5f);
+            }
             return rt.gameObject;
         }
 
@@ -1459,7 +1350,7 @@ namespace StorybookFarm.Client
         {
             var go = Pill(label + " button", parent, anchor, size, pos, color);
             image = go.GetComponent<Image>();
-            text = Text(go, label, fontSize, color == Moss || color == Terracotta || color == Sky ? Color.white : Ink);
+            text = Text(go, label, fontSize, TextOn(color));
             return go.AddComponent<Button>();
         }
 

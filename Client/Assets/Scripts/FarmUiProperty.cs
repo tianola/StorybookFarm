@@ -27,28 +27,27 @@ namespace StorybookFarm.Client
 
         public bool PropertyOpen => propertyPanel != null && propertyPanel.activeSelf;
 
-        private void BuildPropertyButton(Transform parent)
+        private void BuildPropertyButton(Transform parent, Vector2 pos, Vector2 size)
         {
-            Button("Property  U", parent, new Vector2(1f, 1f), new Vector2(116, 38), new Vector2(-72, -258),
-                Panel, 14, out _, out _).onClick.AddListener(() => ToggleProperty());
+            ToolButton("Property", "U", parent, new Vector2(1f, 1f), size, pos, out _).onClick.AddListener(() => ToggleProperty());
         }
 
         private void BuildPropertyPanel(Transform parent)
         {
             propertyPanel = Stretch("Property overlay", parent).gameObject;
             propertyPanel.AddComponent<Image>().color = Dim;
-            var card = Pill("Property card", propertyPanel.transform, new Vector2(.5f, .5f), new Vector2(680, 560), Vector2.zero, Panel);
-            Text(card, "Your property", 30, Paper, new Vector2(0, 245));
-            propertySummary = Text(card, "", 16, Paper, new Vector2(0, 210));
+            var card = Pill("Property card", propertyPanel.transform, new Vector2(.5f, .5f), new Vector2(680, 600), Vector2.zero, Panel);
+            Text(card, "Your property", 30, Ink, new Vector2(0, 245));
+            propertySummary = Text(card, "", 16, Ink, new Vector2(0, 210));
             ((RectTransform)propertySummary.transform).sizeDelta = new Vector2(620, 30);
             Text(card, "Upgrades", 18, Apricot, new Vector2(0, 170));
             for (int i = 0; i < upgradeButtons.Length; i++)
             {
                 var index = i;
                 upgradeButtons[i] = Button("Upgrade", card.transform, new Vector2(.5f, .5f), new Vector2(250, 44),
-                    new Vector2(-170, 125 - i * 54), new Color(1f, .99f, .94f, 1f), 16, out upgradeLabels[i], out _);
+                    new Vector2(-170, 125 - i * 54), Cream, 16, out upgradeLabels[i], out _);
                 upgradeButtons[i].onClick.AddListener(() => UpgradeTapped(index));
-                upgradeDetails[i] = Text(card, "", 14, Paper, new Vector2(170, 125 - i * 54));
+                upgradeDetails[i] = Text(card, "", 14, Ink, new Vector2(170, 125 - i * 54));
                 ((RectTransform)upgradeDetails[i].transform).sizeDelta = new Vector2(300, 40);
             }
             Text(card, "Decorations", 18, Apricot, new Vector2(0, -50));
@@ -56,7 +55,7 @@ namespace StorybookFarm.Client
             {
                 var index = i;
                 decorButtons[i] = Button("Decor", card.transform, new Vector2(.5f, .5f), new Vector2(300, 44),
-                    new Vector2(i % 2 == 0 ? -160 : 160, -95 - (i / 2) * 54), new Color(1f, .99f, .94f, 1f), 15,
+                    new Vector2(i % 2 == 0 ? -160 : 160, -95 - (i / 2) * 54), Cream, 15,
                     out decorLabels[i], out _);
                 decorButtons[i].onClick.AddListener(() => DecorTapped(index));
             }
@@ -99,13 +98,13 @@ namespace StorybookFarm.Client
                 if (!row.HasValue) continue;
                 upgradeLabels[i].text = row.Value.ButtonText;
                 upgradeDetails[i].text = row.Value.Detail;
-                upgradeButtons[i].GetComponent<Image>().color = row.Value.Enabled ? new Color(1f, .99f, .94f, 1f) : Grey;
+                upgradeButtons[i].GetComponent<Image>().color = row.Value.Enabled ? Cream : Grey;
             }
             decorRows = PropertyMenu.DecorShelf(property, coins);
             for (int i = 0; i < decorButtons.Length && i < decorRows.Length; i++)
             {
                 decorLabels[i].text = decorRows[i].ButtonText;
-                decorButtons[i].GetComponent<Image>().color = decorRows[i].Enabled ? new Color(1f, .99f, .94f, 1f) : Grey;
+                decorButtons[i].GetComponent<Image>().color = decorRows[i].Enabled ? Cream : Grey;
             }
         }
 
