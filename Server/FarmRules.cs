@@ -35,7 +35,7 @@ public static class FarmRules
     public const int StartingRichness = 55;
     public const int HarvestDrain = 14;
     public const int CompostRichness = 20;
-    public const int FallowRichnessPerMinute = 5;
+    public const int FallowRichnessPerMinute = 6;
     // Below this the ground is worth feeding before sowing again; the client offers composting
     // instead of planting on a bed this thin.
     public const int PoorSoil = 40;

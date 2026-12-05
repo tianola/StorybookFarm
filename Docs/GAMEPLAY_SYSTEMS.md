@@ -50,7 +50,7 @@ Coverage: `GameplayTests`, `PlaythroughTests`, `GameplayInvariantTests`, `scenar
 ### Soil and produce grade (save v7)
 
 - Each bed has a richness of 0-100 (`StartingRichness = 55`). A harvest takes `HarvestDrain = 14`
-  out of the ground; a bare bed recovers `FallowRichnessPerMinute = 5` up to `MaxRichness = 100`.
+  out of the ground; a bare bed recovers `FallowRichnessPerMinute = 6` up to `MaxRichness = 100`.
   The live value is `FarmRules.Richness(plot, now)`, and `Settle` writes it down on every change
   so the recovery is never banked twice.
 - `tend` composts one harvested crate into a bare bed for `CompostRichness = 20`. The crate spent
