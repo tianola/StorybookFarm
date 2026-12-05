@@ -22,10 +22,10 @@ published, and observable through the wire snapshot.
 | Item | State | Evidence |
 | --- | --- | --- |
 | Server tests | **479 passed, 0 failed** | `dotnet test` on a copy of the working tree, run 2026-12-05 ~19:00 Athens |
-| Unity EditMode | **141/141** on 2026-12-04 23:09 UTC | `Artifacts/unity-hud-results.xml`. That run predates `MainMenuTests` and `HomeFocusTests`; `PropertyMenuTests` ran in a separate batch copy. No full EditMode run covers all three yet. |
+| Unity EditMode | **172/172** on 2026-12-05 (batch, editor closed) | `Artifacts/editmode-20261205b.xml`. The first run (`editmode-20261205.xml`) was 161/162 (the first run, before other threads added tests): `FarmFocusTests.ClockLineNamesTheSeasonAndHowItTreatsTheBeds` still expected the old one-line clock; the working-tree `FarmFocus.cs` now writes two lines, so the test was updated to match. Commit that test together with `FarmFocus.cs`. |
 | Scenario harness | **9/10**: every functional scenario passes, `profile` p99 112 ms against 75 ms | `Artifacts/scenarios/run-20261205-005956/`; profile alone passed at `run-20261205-010639` (72 ms). No single 10/10 run yet. |
 | Short soak (4 game hours) | 1 pass, 1 memory-slope fail, 1 short run with no rest cycle | `Artifacts/soak/run-20261205-163949` (pass, 41.7 MB/h), `run-20261205-163517` (fail, 1284 MB/h, no heap cap) |
-| 4-hour soak | **running**, started 16:45 Athens, due about 20:45 | `Artifacts/soak/run-20261205-164525/`, `Tools/soak-4h.ps1` (heap capped at 100 MB). Result not read yet. |
+| 4-hour soak | **passed** (14401 s, 12 rest cycles, 0 failures, 0 5xx) | `Artifacts/soak/soak-4h.out.log`, `run-20261205-164525/samples.csv`. Working set 64 to 92 MB (slope 0.8 MB/h), request p95 0.47 ms at the end, save 10.5 KB flat, threads 26 to 22, handles 413 to 560. |
 | Week economy bot | 7 days, no collapse; spring 22.5, summer 44.5 coins/min | `Tests/WeekEconomyTests.cs` |
 | Save format | `FarmData.CurrentVersion = 8`, forward migrations, `.bak` + 5 dated boot copies | `Server/SaveMigrations.cs`, `Server/BootBackups.cs`, `Tests/SaveMigrationTests.cs` |
 | Pinewood 1080p | 60 fps cap holds (p95 16.7–17.7 ms) with nothing else on the GPU | `Docs/PERFORMANCE.md` (top two sections) |
@@ -56,9 +56,9 @@ Rule notes for each are in `Docs/GAMEPLAY_SYSTEMS.md`, `Docs/HOME.md`, `Docs/PRO
 
 ## 4. Open now
 
-1. **Read the 4-hour soak** (`Artifacts/soak/run-20261205-164525/summary.json`, about 20:45 Athens).
-2. **Unity editor checks** for the main menu, combat views and the property screen, plus a full
-   EditMode run that includes `MainMenuTests`, `PropertyMenuTests` and `HomeFocusTests`.
+1. ~~Read the 4-hour soak~~ done, passed (see §2). No `summary.json` was written for that run; the verdict is in `Artifacts/soak/soak-4h.out.log`.
+2. **Unity editor checks by hand** for the main menu, combat views and the property screen. The full
+   EditMode run is done (172/172, §2); what is left is looking at them in a player.
 3. **Cabin building art**: the cabin works from the snapshot but nothing is drawn at (-14, 24).
 4. **A played-week balance pass**: prices, expedition pay and upgrade costs were tuned by tests, not play.
 5. **Fresh GPU measurement** of Pinewood with Blender and other GPU users closed.

@@ -17,12 +17,12 @@ Sections H to P below record each one; `HANDOFF.md` §3 has the commit table.
 
 Open, in order:
 
-1. **4-hour soak result.** `Tools/soak-4h.ps1` started 16:45 Athens; read
+1. **4-hour soak result: passed 2026-12-05** (memory slope 0.8 MB/h, 0 errors, 12 rest cycles). Original note: `Tools/soak-4h.ps1` started 16:45 Athens; read
    `Artifacts/soak/run-20261205-164525/summary.json` after about 20:45. Of the short runs, one
    passed (41.7 MB/h) and one failed the memory check (1284 MB/h, no heap cap).
-2. **Unity editor checks** for the main menu, the combat views and the property screen, and one
-   EditMode run that includes `MainMenuTests`, `PropertyMenuTests` and `HomeFocusTests`
-   (the last full run, 141/141 on 2026-12-04, predates them).
+2. **Unity editor checks by hand** for the main menu, the combat views and the property screen.
+   The full EditMode run (172/172, 2026-12-05) now includes `MainMenuTests`, `PropertyMenuTests`
+   and `HomeFocusTests`.
 3. **Cabin building art.** The cabin door works from the snapshot; nothing is drawn there.
 4. **Played-week balance pass** over prices, upgrade costs, expedition pay and beast damage.
 5. **Fresh GPU measurement** of Pinewood at 1080p with Blender and other GPU users closed.
