@@ -38,10 +38,17 @@ chest, sleep, persistence and clamping).
 
 ## Not done
 
-- The client has no button for `upgrade` with `item = "home"` and does not show the new snapshot
-  fields yet.
 - Coins are one farm pot, so the cabin is paid from it even though one player owns it.
-- The client draws no cabin building yet and has no buy button.
+- The client draws no cabin building yet. Its door still works from the snapshot.
+- The client side (`Client/Assets/Scripts/HomeFocus.cs`) is compiled and exercised outside Unity only;
+  `HomeFocusTests` has not been run in the Unity editor.
+
+## Client
+
+`HomeFocus` adds two offers to the focus list (two one-line hooks in `FarmFocus`): at the cabin
+door, "Buy the cabin (400 coins)" while it is for sale (the door shows the owner once bought); at the
+cottage hearth, "Improve the cottage (N coins)" while a better level remains. Zeros from an older
+server mean no offer.
 
 ## The hillside cabin (per-player home)
 

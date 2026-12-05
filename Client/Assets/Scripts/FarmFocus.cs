@@ -276,6 +276,7 @@ namespace StorybookFarm.Client
                         action = "enter", interiorId = room.id,
                         label = room.open ? "Enter " + room.name : "Locked (" + room.hours + ")"
                     });
+                    HomeFocus.AddDoorActions(focus, room, farm);
                     best = focus; bestSlack = slack;
                 }
             if (farm.containers != null)
@@ -396,6 +397,7 @@ namespace StorybookFarm.Client
                             focus.actions.Add(new FocusAction { action = "heal", label = "Pray for healing" });
                             break;
                     }
+                    HomeFocus.AddIndoorActions(focus, room.id, fixture.kind, farm);
                     if (focus.actions.Count == 0) continue;
                     best = focus; bestSlack = slack;
                 }
