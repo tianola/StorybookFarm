@@ -212,3 +212,8 @@ The shell returns before Unity exits: wait for the XML, then read its `test-run`
 | `Docs/DEBUG_AND_POLISH_PLAN.md`, `Docs/GameDesignDocument.md`, `Docs/COMPREHENSIVE_GDD.md` | older plans and GDDs |
 | `.memory/STATE.md` | one-screen state for agents |
 | `HANDOVER_2026-10-23.md` | historical, stale |
+
+## HUD redesign, slice 1
+`FarmUiHud.cs` builds the play HUD (vitals, place + wallet, goal, clock, tools, quick actions, prompt, toast). `FarmUi.cs`
+now uses a parchment/ink palette for all panels; `Button` picks label colour by luminance and `Pill` adds a wood outline.
+Not yet checked on screen or by the EditMode run (editor lock). See ART_DIRECTION.md, "HUD layout".

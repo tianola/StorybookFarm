@@ -83,3 +83,20 @@ Review a Windows player built from current source at 16:9, 4:3, and phone-landsc
 homestead, village, forest, coast, night scene, journal, map, and one interaction panel. Reject a pass
 that only looks good in a single cinematic camera or that hides important play feedback.
 
+
+## HUD layout (field-journal pass)
+
+Every plate answers one question, and a plate with nothing to say is not drawn.
+
+| Where | Question | Contents |
+| --- | --- | --- |
+| top-left | How am I? | Health first and widest, then Hunger, Thirst, Rest, Clean; a need under 25 turns clay-red and bold |
+| top-centre | Where am I, what do I have, what next? | Place, three wallet chips (coins, seeds, produce), goal line, build-mode banner |
+| top-right | When is it, where do I go? | Clock with season rule, one dot for the connection, Menu and Sound, then Map / Journal / Build / Property with their keys |
+| bottom-centre | What can I do right now? | Prompt for the target, Eat / Heal / Ride / PvP, status log, toast |
+| bottom corners | Thumbs | Joystick left; Act and its context options right |
+
+Palette is parchment (`Panel`, `PanelSoft`) with ink text and a thin wood outline; Moss, Terracotta, Apricot and Sky are the
+only accents. Button text colour is chosen from the fill's luminance (`TextOn`), so a lit button never keeps a label picked
+for its resting colour. The old "Connected" pill, the always-on "No target" plate and the stacked mode plate are gone.
+Code: `FarmUiHud.cs` (layout) and `FarmUi.cs` (palette, `Pill`, `Button`).

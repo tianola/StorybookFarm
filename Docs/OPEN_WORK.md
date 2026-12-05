@@ -437,3 +437,9 @@ corresponding test/scenario green:
    from `Server/` and nothing referenced them.
 6. Rebuild the Unity player on a licensed machine and run the manual QA list in
    `DEBUG_AND_POLISH_PLAN.md`; that is the only way the client rows in this doc can move.
+
+## HUD and menu redesign (in progress)
+- Slice 1 (play HUD, parchment palette for every panel) is committed locally and compiles; it has not been looked at on
+  screen yet because the Unity editor could not be driven from the session. Needs a 16:9, 21:9 and phone-landscape check.
+- Slice 2: re-lay out the main menu card, journal, map, shop, crafting, dialogue, container, trade and property cards
+  (they now share the palette but keep their old geometry), then run the EditMode tests.
