@@ -1,3 +1,12 @@
+# State — 2026-12-05 (evening)
+
+- Start at `HANDOFF.md` (short, current); open work in order is `Docs/OPEN_WORK.md` §0.
+- Committed today (023be7c..1bc43ab): seasonal market, grade + action motion, main menu + save/load, save v8 migrations + boot backups, six-arc chain + two ruin levels, farm upgrades + `U` screen, hearth/cottage tier/hillside cabin, beasts + bosses + telegraphs, expedition pay, economy tuning, collapse-on-refusal fix, soak harness, Pinewood perf findings.
+- Verified: 479/479 xUnit (re-run 2026-12-05). Unity EditMode 141/141 on 2026-12-04, before the menu/property/home-offer tests. Scenario harness 9/10 (profile p99 tail).
+- Open: 4-hour soak result (run-20261205-164525, due ~20:45 Athens); Unity editor checks for menu, combat, property screen; cabin art; played-week balance; GPU rerun with Blender closed.
+- Working tree holds another agent's uncommitted camera/HUD/combat-review client code (`CameraObstacles.cs`, `CombatReview.cs`, edits to FarmUi/FarmGame/etc.). Do not discard it.
+- Local git `main`, no remote. Stage only your own paths.
+
 # State — 2026-11-28
 
 - Overhaul in progress (owner asked for a professional-quality game, fundamental changes allowed).

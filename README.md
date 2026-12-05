@@ -25,10 +25,10 @@ copy, persisted before it is published, and observable through the wire snapshot
 ```powershell
 # server + rule tests (no server process needed)
 dotnet build Server -v q --nologo          # expect 0 warnings / 0 errors
-cd Tests && dotnet test -v q --nologo      # 348 tests as of 2026-12-03
+cd Tests && dotnet test -v q --nologo      # 350 tests as of 2026-12-04
 
 # end-to-end harness: real HTTP, one fresh save per scenario, artifacts under Artifacts/scenarios/
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1                 # all nine
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1                 # all ten
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1 -Scenario hunt  # one
 ```
 
@@ -59,10 +59,17 @@ identify, waits for `/health`, launches the Unity player and writes its save to 
 with a one-generation `.bak`. `Play-StorybookFarm.cmd` is the same path from Explorer. Server and
 launcher logs are in `LocalData/`.
 
+Gamepad exploration controls: left stick or D-pad to move, South (A/Cross) to interact,
+North (Y/Triangle) for the journal, Select/View for the map, East (B/Circle) to close panels
+or leave build mode. Menus focus the first available control and cycle within the active panel.
+Keyboard and touch remain available. Selected controls have a dark outline, reviewed on the map.
+Controller text entry, remapping, all-panel focus review
+and device testing are still open.
+
 ## Where the plan and the status live
 
-- **`HANDOFF.md`** — read this first: verified state, first-ten-minutes commands, repository map,
-  the non-negotiable invariants, known gaps, and the gotchas that cost an hour.
+- **`HANDOFF.md`** — read this first: current state, what finished, what is open, first commands,
+  the invariants and the gotchas that cost an hour.
 - **`Docs/FULL_GAME_PLAN.md`** — the design ambition and milestone history.
 - **`Docs/OPEN_WORK.md`** — prioritised backlog, risks, and the do-not-regress list.
 - **`Docs/GAMEPLAY_SYSTEMS.md`** — what the server actually does today, with the constants quoted
@@ -71,13 +78,19 @@ launcher logs are in `LocalData/`.
 
 ## Status
 
-Verified on 2026-12-03: server builds clean, 348 xUnit tests pass, 125 Unity EditMode tests pass
-(including a 128-seed × 9-region alignment sweep), and all nine harness scenarios pass functionally
-except `profile`, whose sustained-p99 budget is a machine-load measurement and was tripped at ~79%
-CPU while passing at normal load.
+Verified on 2026-12-05: 479 xUnit tests pass. The last full Unity EditMode run (141/141, 2026-12-04)
+predates the menu, property and home-offer tests. The latest full HTTP harness is **9/10**: every
+functional scenario passes and `profile` exceeds its request-tail budget.
 
-Not verified: rendered playthrough, PlayMode behaviour, frame rate, mobile and 4:3 layouts. The
-current goals, in order, are in `HANDOFF.md` §3a and the prioritised gaps in `Docs/OPEN_WORK.md`.
+Playable on the server and covered by tests: seasons with seasonal prices and crop quality, soil,
+hens, a main menu with save/load, versioned saves with boot backups, the six-arc story chain and
+two ruin vault levels, farm upgrades and the property screen (`U`), hearth cooking, a three-level
+cottage and a buyable hillside cabin, beasts and a boss per wild region with telegraphed attacks,
+and expedition quests paid by route length.
+
+Not yet verified: the menu, combat views and property screen in the Unity editor, cabin art,
+a played-week balance pass, the 4-hour soak result, hardware controls and phone layout.
+`HANDOFF.md` §4 and `Docs/OPEN_WORK.md` §0 list what is open, in order.
 
 ## Contributing
 

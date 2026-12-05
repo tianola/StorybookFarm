@@ -1,191 +1,114 @@
-# Storybook Farm — Master Handoff
+# Storybook Farm — Handoff
 
-> Read this file first. It is the entry point for any engineer or AI agent taking over the
-> project. The stable architecture notes remain useful; verification rows below reflect the live 2026-12-03 worktree.
-> Detailed companion documents are listed at the end. For what changed day by day, see `Docs/CHANGELOG.md`.
-
----
+> **Start here.** Read this page, then `Docs/OPEN_WORK.md` (what is open, in order) and
+> `Docs/CHANGELOG.md` (what changed, newest first). Run `git status` before you touch anything:
+> the working tree can hold another agent's uncommitted work (see §4). Updated 2026-12-05 evening.
+> The long body this file used to carry is kept word for word in `Docs/HANDOFF_HISTORY.md`.
 
 ## 1. What this project is
 
-A four-player, server-authoritative **co-op storybook life-sim**:
+A four-player, server-authoritative co-op storybook life-sim, local git only (`main`, no remote).
 
-- **Unity 6 client** (`Client/`) — procedural painted valley, HUD, movement, animation, audio.
-  It is a *view*: it reads snapshots and sends commands, never decides outcomes.
-- **ASP.NET Core server** (`Server/`, .NET 8) — the whole game: world state, rules, combat,
-  economy, quests, NPCs, interiors, enemy AI, persistence. Loopback-only by design.
-- **Shared runtime package** (`Shared/Runtime/`) — DTOs and region anchors used by both sides. The
-  server links the needed source files and Unity imports the package as `com.storybookfarm.protocol`.
-- **Tests and tools** (`Tests/`, `Tools/`) — xUnit rule/HTTP/fuzz suite plus a scripted
-  end-to-end scenario harness that drives the real HTTP API.
+- **Unity 6 client** (`Client/`, 6000.6.7f1, URP): a view. It reads snapshots and sends commands.
+- **ASP.NET Core 8 server** (`Server/`): the whole game, loopback-only, 20 Hz world tick.
+- **Shared DTOs** (`Shared/Runtime/Contracts.cs`): additive changes only.
+- **Tests and tools** (`Tests/`, `Tools/`): xUnit suite, HTTP scenario harness, soak harness.
 
-The design philosophy is one sentence: **every world mutation is a validated command applied to
-an immutable copy, persisted before it is published, and observable through the wire snapshot.**
+Every world mutation is a validated command applied to an immutable copy, persisted before it is
+published, and observable through the wire snapshot.
 
----
+## 2. State on 2026-12-05
 
-## 2. Verified state (2026-12-03, latest evidence)
-
-| Item | State | How it was checked |
+| Item | State | Evidence |
 | --- | --- | --- |
-| Server build | **0 warnings / 0 errors** (`dotnet build Server`) | run in this checkout |
-| Test suite | **479 passed, 0 failed** (xUnit, 2026-12-05, whole working tree) | `dotnet test Tests` |
-| Week economy bot | **7 days, no collapse**: spring 22.5, summer 44.5 coins/min (farm six beds + shifts) | `WeekEconomyTests`; the first-summer-day hang was a refused command rolling back a collapse (`CollapseTests`) |
-| Hunt scenario | **PASS** (approach, chase, pack alert, lost sight, search, return) | full harness run below |
-| Farm scenario | **PASS** (soil drain, compost, quality-adjusted sale) | full harness run below |
-| Full scenario harness | **all nine scenarios pass functionally**; `profile`'s p99 budget is load-sensitive | `Tools/scenarios.ps1`; `run-20261203-210252` (8 PASS, profile p99 84.07 ms at 79% CPU); two passing profile runs at normal load (p99 15.28 / 14.51 ms, p95 5.80 / 2.75 ms). `Docs/PERFORMANCE.md` §3 notes the variance. |
-| Unity EditMode | **125 passed, 0 failed, 125 total** | `Artifacts/unity-world-results.xml`, `Artifacts/unity-world-tests.log` |
-| Seeded map/content alignment | **PASS: 128 seeds × 9 regions within 45 m of the shared anchors** | `SeededRegionCentersStayNearTheirSharedGameplayAnchors` (strict; do not relax) |
-| Performance baseline | request p50 **0.399 ms** / p95 8.995 ms, snapshot p95 **0.150 ms** (19 KB), save p50 **9.5 ms** (4 players, 30 s) | `scenario profile`, `Docs/PERFORMANCE.md` |
-| Server runtime | starts and answers real HTTP actions in `hunt` | current scenario artifact above |
-| Save format | `FarmData.CurrentVersion = 7`, atomic write + one-generation `<save>.bak` + lock file | source + `PersistenceTests` |
-| Unity compile | completed during EditMode run | Unity 6 `6000.6.7f1` |
-| Client visual playtest / PlayMode | **not verified** | no rendered gameplay review in this pass |
+| Server tests | **479 passed, 0 failed** | `dotnet test` on a copy of the working tree, run 2026-12-05 ~19:00 Athens |
+| Unity EditMode | **141/141** on 2026-12-04 23:09 UTC | `Artifacts/unity-hud-results.xml`. That run predates `MainMenuTests` and `HomeFocusTests`; `PropertyMenuTests` ran in a separate batch copy. No full EditMode run covers all three yet. |
+| Scenario harness | **9/10**: every functional scenario passes, `profile` p99 112 ms against 75 ms | `Artifacts/scenarios/run-20261205-005956/`; profile alone passed at `run-20261205-010639` (72 ms). No single 10/10 run yet. |
+| Short soak (4 game hours) | 1 pass, 1 memory-slope fail, 1 short run with no rest cycle | `Artifacts/soak/run-20261205-163949` (pass, 41.7 MB/h), `run-20261205-163517` (fail, 1284 MB/h, no heap cap) |
+| 4-hour soak | **running**, started 16:45 Athens, due about 20:45 | `Artifacts/soak/run-20261205-164525/`, `Tools/soak-4h.ps1` (heap capped at 100 MB). Result not read yet. |
+| Week economy bot | 7 days, no collapse; spring 22.5, summer 44.5 coins/min | `Tests/WeekEconomyTests.cs` |
+| Save format | `FarmData.CurrentVersion = 8`, forward migrations, `.bak` + 5 dated boot copies | `Server/SaveMigrations.cs`, `Server/BootBackups.cs`, `Tests/SaveMigrationTests.cs` |
+| Pinewood 1080p | 60 fps cap holds (p95 16.7–17.7 ms) with nothing else on the GPU | `Docs/PERFORMANCE.md` (top two sections) |
+| Hardware playthrough, phone layout | **not verified** | automated drivers only |
 
-Do not treat EditMode compilation as proof of visual quality, PlayMode behavior, frame rate or mobile readiness.
+## 3. Finished since 2026-12-03 (commit 023be7c onward)
 
----
+| Milestone | Commits | Tested by | Not verified |
+| --- | --- | --- | --- |
+| Seasonal prices, crop quality, hen feeding | 023be7c | `SeasonMarketTests` | in a running player |
+| Storybook grade and action-driven farmer motion | 51ea451 | — (art) | rendered review of the new grade |
+| Main menu: Continue, New game (archives old farm), Quit | 75418b8 | `SaveMenuTests`, `MainMenuTests` | Unity editor run of the menu |
+| Save versioning, migrations, boot backups | 50d714f | `SaveMigrationTests` | — |
+| Six-arc story chain, two ruin vault levels | 2989555 | `StoryArcTests` | played arc |
+| Hearth cooking | 97aea31, d598356 | `HearthTests` | — |
+| Farm upgrades (land, barn, well, decorations) and the `U` screen | 90aa387, 08e2ae2, 7311390 | `FarmUpgradeTests`, `PropertyMenuTests` | decorations have no world model; screen not played by hand |
+| Cottage home tier, hillside cabin, in-world offers | 47207ac, 7c8117d, 4416a86 | `HomeTests`, `HomeFocusTests` (outside Unity) | cabin has no building art; `HomeFocusTests` not run in Unity |
+| Combat: three beasts and a boss per region, telegraphs, hit-stop, i-frames; join catalogue | 5ca1991, 34b8825, 248ebf8 | `CombatTests`, `WorldTickTests`, `WorldCatalogTests` | client combat in a Unity editor/player |
+| Expedition pay by route length | 6eeedbd | `ExpeditionRouteTests` | played routes |
+| Economy tuning (bed 24, vehicles 1400–3000, faster fallow) | 85e61bc, d9fa51d | `EconomyTuningTests`, `WeekEconomyTests` | a played week |
+| Collapse kept when the command is refused | 1bc43ab | `CollapseTests` | — |
+| Pond collision | 9032edc | `SessionMovementTests`, `scenario pond` | — |
+| Load and soak harness | 56f32b9 | short runs above | 4-hour result |
+| Client perf probe and Pinewood findings | 2618256, 4f4737c, 8d4def9 | probe runs in `Docs/PERFORMANCE.md` | measurement with other GPU users closed, after this pass |
 
-## 3. First 10 minutes
+Rule notes for each are in `Docs/GAMEPLAY_SYSTEMS.md`, `Docs/HOME.md`, `Docs/PROPERTY.md` and
+`Docs/OPEN_WORK.md` §1 G (combat).
 
-```bash
-# from the repository root (C:\DATA\Games\StorybookFarm)
+## 4. Open now
 
-# 1. Build + all rule tests (fast, deterministic, no server process needed)
+1. **Read the 4-hour soak** (`Artifacts/soak/run-20261205-164525/summary.json`, about 20:45 Athens).
+2. **Unity editor checks** for the main menu, combat views and the property screen, plus a full
+   EditMode run that includes `MainMenuTests`, `PropertyMenuTests` and `HomeFocusTests`.
+3. **Cabin building art**: the cabin works from the snapshot but nothing is drawn at (-14, 24).
+4. **A played-week balance pass**: prices, expedition pay and upgrade costs were tuned by tests, not play.
+5. **Fresh GPU measurement** of Pinewood with Blender and other GPU users closed.
+6. Profile p99 tail, Highlands camera sight lines, HUD clock overflow, controller menus: see
+   `Docs/OPEN_WORK.md` §1.
+
+**Uncommitted in the working tree (not part of any commit above).** Camera obstacle and combat
+review work from another agent: `Client/Assets/Scripts/CameraObstacles.cs`, `CombatReview.cs`, and
+edits to `ClientLogic`, `FarmBootstrap`, `FarmFocus`, `FarmGame`, `FarmShapes`, `FarmUi`,
+`FarmWorld`, `InteriorView`, `SampleTour`, `TouchControls`, `OpenWorldView`, `WorldGen`,
+`WorldMarker`, three EditMode test files, `Server/Content/ContentLoader.cs` and
+`Tools/scenarios.ps1`. The docs describe its evidence (camera, Highlands, HUD) but the code is not
+committed. Whoever owns it should commit it with its tests; do not discard it.
+
+## 5. First 10 minutes
+
+```powershell
+# from C:\DATA\Games\StorybookFarm
 dotnet build Server -v q --nologo
-cd Tests && dotnet test -v q --nologo && cd ..
-
-# 2. Full end-to-end harness: fresh save per scenario, real HTTP, artifacts
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1
-
-# 3. One scenario only (much faster while iterating)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1 -Scenario hunt
-
-# 4. Four-session soak. Default window is 40 s; add -SoakIdlePrune for the full ~3 min proof
-#    (load window, then 128 s of polling to trip the 120 s idle prune).
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1 -Scenario soak -SoakIdlePrune
-
-# 4b. Performance profile: 30 s of four-player load sampled through /diagnostics; writes the
-#     baseline to Artifacts/scenarios/run-<ts>/profile/profile.json (budgets in Docs/PERFORMANCE.md).
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1 -Scenario profile
-
-# 5. Play it locally (server + Unity player, launcher verifies the process it stops)
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File Start-StorybookFarm.ps1
+cd Tests; dotnet test -v q --nologo; cd ..        # 479 on 2026-12-05
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1            # 10 scenarios
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1 -Scenario hunt
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/soak.ps1                 # ~4 min soak
+powershell -NoProfile -ExecutionPolicy Bypass -File Start-StorybookFarm.ps1        # play locally
 ```
 
-Artifacts from a harness run: `Artifacts/scenarios/run-<yyyyMMdd-HHmmss>/` with one
-`<scenario>.json` per scenario (pass flag, error, every check with its detail, log size) plus each
-scenario's `server.log` / `server.err.log`; the PASS/FAIL table is printed to the console.
-
-Unity EditMode command:
+A running server often locks `Server/bin`: run tests on a robocopy of `Server`, `Shared`, `Tests`
+and `Mods` in `%TEMP%` instead of stopping it. Unity EditMode:
 
 ```powershell
 & 'C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe' -batchmode -nographics `
   -projectPath Client -runTests -testPlatform EditMode `
-  -testResults 'C:\DATA\Games\StorybookFarm\Artifacts\unity-world-results.xml' `
-  -logFile 'C:\DATA\Games\StorybookFarm\Artifacts\unity-world-tests.log'
+  -testResults 'C:\DATA\Games\StorybookFarm\Artifacts\unity-results.xml'
 ```
 
-Wait for Unity to exit before reading the result XML: the shell can return before the batch Editor
-finishes. Its immediate shell exit status is not the EditMode result.
+The shell returns before Unity exits: wait for the XML, then read its `test-run` result.
 
-## 3a. Active goal and next action
-
-The user's active goal is the whole game: continue improving the full map, mechanics, movement and
-physics, progression and presentation toward a complete high-quality game. This is not complete.
-Continue making concrete changes; do not stop at this handoff or turn the goal into a plan-only
-deliverable.
-
-**Map/content mismatch — fixed and verified (2026-12-03, later session).** `WorldGen.Site` no
-longer moves a generated centre to resolve a collision: it stays within ±2 m of the shared nominal
-anchor and a tight neighbour gives up radius instead (floor 18 m, else generation refuses). The
-128-seed Unity sweep passes for all nine regions. Keep that strict assertion; do not relax the
-45 m threshold.
-
-**Next concrete work:** the client still has no PlayMode smoke test and no rendered playthrough of
-this pass (HUD flows, enemy marks, guide pacing, mobile layout, frame rate). The regional quest arcs
-now cover every wild region; what remains is balancing them after a played week and the M8 depth
-items in `Docs/FULL_GAME_PLAN.md`. In a rendered game inspect route time, resource density, NPC
-access, enemy visibility and movement/collision physics.
-
-## 3b. Recent work (2026-12-03)
-
-- **Soil and produce quality:** save v7 adds soil richness and quality per harvest crate; harvest
-  drains richness, fallow time recovers it, one crate composts a bed, and quality changes sale
-  value. Migration, `Tests/SoilTests.cs`, and `scenario farm` cover the slice.
-- **Regional quests:** Pinewood, Marsh and Badlands have local quest givers and objectives bound
-  to specific node IDs, so gathering the same item elsewhere does not count.
-- **Regional map placement:** Wood, Grotto, Coast, Meadow, Highlands and Ruins content moved out of
-  the hub; Bran/Ada schedules follow those regions by day/night; wolf pack spacing and scripted
-  playthrough routes were adapted.
-- **Enemy feedback:** client chase/flee markers distinguish authoritative enemy states; readable
-  size and occlusion still need player-side verification.
-- **Shared region anchors:** added `Shared/Runtime/WorldRegionAnchors.cs`, wired `WorldGen` to it,
-  and added server content-anchor plus Unity multi-seed tests. Server is green at 344 tests; Unity
-  found the Marsh seed-0 drift above (122/123).
-- **Map alignment fix (later 2026-12-03):** centres are clamped to their anchors and radius gives
-  way instead of scenery moving away from its content; Unity EditMode is green across all 128 seeds.
-- **Regional givers for the last four regions (later 2026-12-03):** Sela (Coast, node 16), Willa
-  (Meadow, node 26), Corin (Highlands, node 19) and Isolde (Grotto, node 13), each bound to its
-  own node and gated by the region's tool. Rewards feed the crafting loop (wool, pickaxe, splint).
-  `QuestTests` theory now covers all six regional rows; server and Unity anchor tests include the
-  four new posts.
-- **Reconnect against a rewound world (later 2026-12-03):** a server restarted on a fresh save or
-  on the one-generation backup hands back a lower revision; the client's stale-revision gate used
-  to reject every snapshot and burn the whole reconnect budget. A join (and a paused resume) now
-  rebases the gate once; `ClientLogicTests.RejoinRebasesTheGateWhenTheWorldRolledBack` pins it.
-- **Long-route scenario support:** `Tools/scenarios.ps1` resolves wolf post from the snapshot,
-  uses a far-map approach, keeps both sessions active during travel and allows longer routes.
-  `hunt` passed at `Artifacts/scenarios/run-20261203-161542/hunt.json`.
-
----
-
-## 4. Repository map
-
-```
-Server/                 authoritative game (ASP.NET Core, net8.0)
-  AppHost.cs            HTTP endpoints, rate limits, diagnostics, content bootstrap
-  FarmService.cs        the world lock, sessions, transactions, snapshot assembly
-  GameRules.cs          every non-farm action (combat, economy, quests, social, vehicles)
-  FarmRules.cs          the six-plus farm beds, seasons, market pricing
-  Profile.cs            persisted player progression + survival/skill rules
-  Enemies.cs            server-side enemy AI (perception, memory, pack, search)
-  FarmData.cs           persisted world document + version migrations
-  FileFarmStore.cs      atomic persistence, size limit, single-writer lock
-  Npcs.cs / Rhythm.cs   villagers, daily posts, daily quest steward
-  Interiors.cs          room catalog, entry rules, containers (chests, trunks)
-  Items.cs              item and recipe catalogs (plus mod registration)
-  GameWorld.cs          authored layout: nodes, enemies, vehicles, POIs, bounds
-  Content/              data-only mod pack loader
-  Trades.cs, Pings.cs, Emotes.cs, CrimeService.cs, VehicleService.cs, ...
-  CommandJournal.cs     optional record/replay of commands (dev only)
-  Diagnostics.cs        loopback-only percentiles and counters
-Shared/Runtime/         Contracts.cs, WorldRegionAnchors.cs + asmdef
-Client/Assets/Scripts/  Unity view: FarmSession, FarmGame, FarmUi, GameplayView, views
-Client/Assets/Editor/   StorybookBuild (menu items), scene + paint-pass builders
-Tests/                  xUnit: rules, HTTP, persistence, fuzz, invariants, AI
-Tools/scenarios.ps1     end-to-end harness (9 scenarios)
-Tools/camera-probe.ps1  camera measurements
-Docs/                   design, art direction, plans, and this handoff set
-Mods/sample-pack/       example data-only content pack
-Artifacts/              build/test/scenario outputs (not source)
-LocalData/              save file, lock file, launcher and server logs
-```
-
-## 5. Where to change what
+## 5a. Where to change what
 
 | I want to… | Start at | Then |
 | --- | --- | --- |
-| add a player verb | `GameRules.KnownActions` + `Validate` + `Apply` switch | add a rule method, a test, and (if needed) a scenario step |
-| add an item or recipe | `Items.cs` catalogs, or a pack under `Mods/` | content tests + `/api/content` shape |
-| add a farm rule | `FarmRules.cs` | `FarmRules` tests, `scenario farm` |
-| add a village NPC / post | `Npcs.cs`, `Rhythm.cs` | `RhythmTests`, quest wiring |
-| add a room | `InteriorCatalog.All` in `Interiors.cs` | interior tests, snapshot/UI |
-| change enemy behaviour | `Server/Enemies.cs` only | `Tests/EnemyAiTests.cs`, `scenario hunt` |
-| align generated map and server content | `Shared/Runtime/WorldRegionAnchors.cs`, `Client/.../WorldGen.cs`, `Server/GameWorld.cs`, `Server/Rhythm.cs` | xUnit `WorldTests`, Unity `WorldTests`, real scenarios |
-| add a wire field | `Shared/Runtime/Contracts.cs` (**additive only**) | server projection, client tolerance |
-| change persistence | `FarmData.cs` version + migration | `PersistenceTests`, `JournalTests` |
-| improve HUD/visuals | `Client/Assets/Scripts/FarmUi.cs`, `GameplayView.cs` | Unity Editor is required to verify |
+| add a player verb | `GameRules.KnownActions` + `Validate` + `Apply` | a rule test, a scenario step if HTTP-visible |
+| add a farm or property rule | `FarmRules.cs`, `FarmUpgrades.cs`, `Home.cs` | `FarmUpgradeTests`, `HomeTests`, `scenario farm` |
+| add an item or recipe | `Items.cs`, or a pack under `Mods/` | content tests |
+| add a beast or attack | `GameWorld.cs` (roster), `Combat.cs` (styles), `Enemies.cs` (brain) | `CombatTests`, `EnemyAiTests`, `scenario hunt` |
+| add a quest or arc | `Npcs.cs` (chain by `PrerequisiteId`) | `StoryArcTests`, `ExpeditionRouteTests` for gather quests |
+| add a room | `InteriorCatalog` in `Interiors.cs` | `InteriorTests` |
+| add a wire field | `Shared/Runtime/Contracts.cs` (additive only) | server projection, client tolerance |
+| change the save | `FarmData.CurrentVersion` + a step in `SaveMigrations.cs` | `SaveMigrationTests` fails until the step exists |
+| HUD or visuals | `FarmUi*.cs`, `GameplayView.cs` | needs the Unity editor or a player to verify |
 
 ## 6. Non-negotiable invariants
 
@@ -209,24 +132,7 @@ LocalData/              save file, lock file, launcher and server logs
 8. **Honest verification.** Say "compiled" when you compiled, "ran" when you ran it. Do not
    claim Unity visuals, framerate or balance numbers from source inspection.
 
-## 7. Known gaps (details in `Docs/OPEN_WORK.md`)
-
-- Enemies bite on their own since 2026-11-28 (server tick, `Tests/WorldTickTests.cs`). Fleeing
-  wildlife and a threat hierarchy (`OPEN_WORK.md` §1.C) are still open.
-- The Unity client still polls through its 10 Hz `/api/move` heartbeat; it does not use the
-  `/api/stream` WebSocket yet.
-- A hunt cut short by the 22 m leash now quarters the ground where the tether stopped it (swept
-  legs clamped inside the leash) and then walks home, ignoring that prey until it is back on its
-  post (`df6a976`; `EnemyAiTests.A_hunt_the_tether_stops_sweeps_...`).
-- Client visual/PlayMode verification and mobile layout are open. The server-side performance
-  baseline exists (`Docs/PERFORMANCE.md`, `scenario profile`); the client-side frame rate does not.
-- Save backup/recovery and the four-session soak are **done**: every save rotates one
-  `<save>.bak` (`Load` recovers from it), and `scenario soak` drives four clients under load with
-  budgets on save size, 5xx, wire size and idle prune.
-- Git branch is `main`; the worktree is dirty with multiple ongoing edits. Preserve them. Do not
-  reset/clean, commit or push unless asked.
-
-## 8. Gotchas that will cost you an hour
+## 7. Gotchas that will cost you an hour
 
 - **Two ports.** Launcher/player use `127.0.0.1:5274`; the scenario harness starts its own
   server on `127.0.0.1:5299`. Do not assume one port for both.
@@ -238,11 +144,15 @@ LocalData/              save file, lock file, launcher and server logs
   `Set-StrictMode` compatibility and avoid `??`/ternary operators.
 - **`Tests/FuzzEconomyTests.cs` has a UTF-8 BOM.** Edit it with a BOM-preserving tool or the
   diff will rewrite the whole file.
+- **Shared working tree.** Several agents work in one checkout. Stage only your own paths
+  (`git commit -F msg -- <paths>`), run git from the Windows shell (a Linux mount leaves `.lock`
+  files), and check `git diff <yours> HEAD -- <paths>` after committing.
+- **Close GPU users before perf runs.** Blender on the GPU produced the earlier Pinewood p95 miss.
 - **`Artifacts/` is huge.** Do not scan it to understand the code; it holds logs and captures.
 - Unity Editor 6 `6000.6.7f1` is available for compile/EditMode tests. EditMode does not establish
   rendered quality, PlayMode interaction, frame rate or mobile behavior.
 
-## 9. Definition of done for any change
+## 8. Definition of done for any change
 
 1. `dotnet build Server -v q --nologo` → 0 errors (0 warnings preferred).
 2. `dotnet test` in `Tests/` → all green, including a test that **fails before** your fix and
@@ -251,22 +161,25 @@ LocalData/              save file, lock file, launcher and server logs
    relevant scenario extended and its artifact quoted in the report.
 4. Explicitly list what you did **not** verify (Unity visuals, performance, mobile).
 
-## 10. Document index
+## 9. Document index
 
 | File | Contents |
 | --- | --- |
-| `Docs/ARCHITECTURE.md` | layers, request lifecycle, transactions, persistence, determinism |
-| `Docs/GAMEPLAY_SYSTEMS.md` | every implemented rule system with its files and invariants |
-| `Docs/PROPERTY.md` | land, barn, well and decoration upgrades: numbers, rules, save and the `U` screen |
-| `Docs/HTTP_API.md` | endpoints, auth, status codes, rate limits, snapshot semantics |
-| `Docs/CODEBASE_MAP.md` | file-by-file responsibilities and entry points |
-| `Docs/DEVELOPMENT_WORKFLOW.md` | build/test/harness workflow, how to add features, debugging |
-| `Docs/PERFORMANCE.md` | measured four-player baseline, budgets and how to re-profile |
-| `Docs/OPEN_WORK.md` | prioritised backlog, risks, and the "do not regress" list |
-| `Docs/CLAUDE_TASK_PROMPT.md` | ready-to-paste bootstrap prompt for another AI agent |
-| `Docs/PROGRESS_2026-12-03.md` | latest work, evidence, and exact resume task for the active game goal |
-| `Docs/FULL_GAME_PLAN.md` | design ambition and milestone history (living design doc) |
-| `Docs/DEBUG_AND_POLISH_PLAN.md` | debug/polish checklist and progress log |
+| `Docs/OPEN_WORK.md` | prioritised backlog, risks and the "do not regress" list |
+| `Docs/CHANGELOG.md` | what changed, newest first |
+| `Docs/FULL_GAME_PLAN.md` | design ambition and milestone checklist (M7–M9) |
+| `Docs/GAMEPLAY_SYSTEMS.md` | every implemented rule system with its files |
+| `Docs/HOME.md` | cottage tier, hearth cooking, hillside cabin |
+| `Docs/PROPERTY.md` | land, barn, well and decorations; the `U` screen |
+| `Docs/ARCHITECTURE.md` | layers, request lifecycle, persistence, determinism |
+| `Docs/HTTP_API.md` | endpoints, verbs, auth, status codes |
+| `Docs/CODEBASE_MAP.md` | file-by-file responsibilities |
+| `Docs/DEVELOPMENT_WORKFLOW.md` | build/test/harness workflow and real-client drivers |
+| `Docs/PERFORMANCE.md` | server profile, client frame samples, budgets |
+| `Docs/HANDOFF_HISTORY.md` | the old long handoff body, verbatim |
+| `Docs/PROGRESS_2026-12-03.md` | the 2026-12-03 session report |
 | `Docs/ART_DIRECTION.md` | palette, materials, lighting, UI typography |
-| `Docs/GameDesignDocument.md`, `Docs/COMPREHENSIVE_GDD.md` | original long-form GDDs |
-| `HANDOVER_2026-10-23.md` | historical snapshot; **stale**, kept for context only |
+| `Docs/CLAUDE_TASK_PROMPT.md` | bootstrap prompt for another agent |
+| `Docs/DEBUG_AND_POLISH_PLAN.md`, `Docs/GameDesignDocument.md`, `Docs/COMPREHENSIVE_GDD.md` | older plans and GDDs |
+| `.memory/STATE.md` | one-screen state for agents |
+| `HANDOVER_2026-10-23.md` | historical, stale |
