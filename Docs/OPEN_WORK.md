@@ -442,7 +442,7 @@ corresponding test/scenario green:
    `DEBUG_AND_POLISH_PLAN.md`; that is the only way the client rows in this doc can move.
 
 ## HUD and menu redesign (in progress)
-- Slice 1 (play HUD, parchment palette for every panel) is committed locally and compiles; it has not been looked at on
-  screen yet because the Unity editor could not be driven from the session. Needs a 16:9, 21:9 and phone-landscape check.
-- Slice 2: re-lay out the main menu card, journal, map, shop, crafting, dialogue, container, trade and property cards
-  (they now share the palette but keep their old geometry), then run the EditMode tests.
+- Done and seen on screen at 1280x720 in a review player: play HUD, title card, journal tabs (Pack, Skills, Quests), map,
+  property card; EditMode 172/172 passed.
+- Still to do: shop, crafting, dialogue, container and trade cards keep their old geometry on the new palette (not yet
+  looked at); the map key's glyphs are clipped by the row's rounded end; check 21:9, 4:3 and phone-landscape layouts.

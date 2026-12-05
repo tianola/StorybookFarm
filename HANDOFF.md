@@ -216,4 +216,5 @@ The shell returns before Unity exits: wait for the XML, then read its `test-run`
 ## HUD redesign, slice 1
 `FarmUiHud.cs` builds the play HUD (vitals, place + wallet, goal, clock, tools, quick actions, prompt, toast). `FarmUi.cs`
 now uses a parchment/ink palette for all panels; `Button` picks label colour by luminance and `Pill` adds a wood outline.
-Not yet checked on screen or by the EditMode run (editor lock). See ART_DIRECTION.md, "HUD layout".
+Checked in a review player (1280x720) and by the EditMode run (172/172). Slice 2 added the title card layout, journal tabs
+and a cleaner map. See ART_DIRECTION.md, "HUD layout".
