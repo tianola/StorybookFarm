@@ -126,7 +126,7 @@ Boot / orchestration:
 | `MainMenu.cs` | title menu: Continue, New game, Quit (reads `/api/save`) |
 | `HomeFocus.cs` | in-world offers: buy the cabin, improve the cottage |
 | `PropertyMenu.cs`, `FarmUiProperty.cs` | `U` property screen logic and its `FarmUi` partial |
-| `ModalNavigation.cs`, `ControlFocus.cs` | controller focus inside the active panel |
+| `ModalNavigation.cs`, `ControlFocus.cs` | **uncommitted** (2026-12-05): controller focus inside the active panel |
 
 Presentation:
 
@@ -148,7 +148,7 @@ Art / world:
 | `Atmosphere.cs`, `AmbientLife.cs`, `AudioDirector.cs` | sky/sun/fog from server clock, particles, generated audio |
 | `World/WorldGen.cs`, `World/OpenWorldView.cs`, `World/BiomeCatalog.cs` | seeded regions, authored village/landmarks, biome definitions |
 | `SampleTour.cs` | cinematic capture tour (`-sampleTour`) used for visual review |
-| `FarmPlaytest.cs`, `HighlandsPlaytest.cs` | opt-in real-client drivers (`-farmPlaytest`, `-highlandsPlaytest`) |
+| `FarmPlaytest.cs`, `HighlandsPlaytest.cs` | **uncommitted** (2026-12-05): opt-in real-client drivers (`-farmPlaytest`, `-highlandsPlaytest`) |
 | `CharacterRig.cs`, `ModelLibrary.cs`, `WorldMarker.cs` | poseable rigs and action motion, model lookup, ground markers |
 | `CameraObstacles.cs`, `CombatReview.cs` | **uncommitted** (2026-12-05): camera scenery clearance and the `-combatReview` fixture |
 | `ClientContent.cs`, `ClientLogic.cs` | `/api/content` wire shapes; input/pointer abstractions |

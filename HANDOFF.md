@@ -66,11 +66,14 @@ Rule notes for each are in `Docs/GAMEPLAY_SYSTEMS.md`, `Docs/HOME.md`, `Docs/PRO
    `Docs/OPEN_WORK.md` §1.
 
 **Uncommitted in the working tree (not part of any commit above).** Camera obstacle and combat
-review work from another agent: `Client/Assets/Scripts/CameraObstacles.cs`, `CombatReview.cs`, and
-edits to `ClientLogic`, `FarmBootstrap`, `FarmFocus`, `FarmGame`, `FarmShapes`, `FarmUi`,
+review work from another agent. New files: `CameraObstacles.cs`, `CombatReview.cs`,
+`ControlFocus.cs`, `ModalNavigation.cs`, `FarmPlaytest.cs`, `HighlandsPlaytest.cs` (all in
+`Client/Assets/Scripts/`), EditMode tests `CameraObstaclesTests`, `EnemyViewTests`,
+`JoystickZoneTests`, `ModalNavigationTests`, and `Shared/Runtime/WorldCollision.cs.meta`. Edits to `ClientLogic`, `FarmBootstrap`, `FarmFocus`, `FarmGame`, `FarmShapes`, `FarmUi`,
 `FarmWorld`, `InteriorView`, `SampleTour`, `TouchControls`, `OpenWorldView`, `WorldGen`,
-`WorldMarker`, three EditMode test files, `Server/Content/ContentLoader.cs` and
-`Tools/scenarios.ps1`. The docs describe its evidence (camera, Highlands, HUD) but the code is not
+`WorldMarker`, three EditMode test files, `Server/Content/ContentLoader.cs`, `Tools/scenarios.ps1`
+and `Docs/PROGRESS_2026-12-03.md`. The Unity 141/141 run and the real-client drivers ran against
+this uncommitted code. The docs describe its evidence (camera, Highlands, HUD) but the code is not
 committed. Whoever owns it should commit it with its tests; do not discard it.
 
 ## 5. First 10 minutes
