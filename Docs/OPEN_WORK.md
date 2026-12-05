@@ -24,7 +24,10 @@ Open, in order:
    The full EditMode run (172/172, 2026-12-05) now includes `MainMenuTests`, `PropertyMenuTests`
    and `HomeFocusTests`.
 3. **Cabin building art.** The cabin door works from the snapshot; nothing is drawn there.
-4. **Played-week balance pass** over prices, upgrade costs, expedition pay and beast damage.
+4. **Played-week balance pass: bot week done (`e056f77`, section Q).** Farm, shifts, gathering,
+   quests, expeditions and hunting balance in `PlayedWeekTests`; non-boss beast coins doubled.
+   Still open: beast damage against armour and bosses (the bot fights only wolves) and a week
+   played by a person.
 5. **Fresh GPU measurement** of Pinewood at 1080p with Blender and other GPU users closed.
 6. The items in §1 below (profile tail, camera sight lines, HUD clock, controller menus,
    collision), most of which belong to uncommitted camera/HUD work in the working tree.
@@ -302,7 +305,39 @@ reward, and 10–20 coins per 100 m of village round trip. New expedition quests
 First bed 24 coins, vehicles 1400–3000, faster fallow recovery. The week bot plays 7 days (spring
 22.5, summer 44.5 coins/min, 0 collapses). A refused command that finds health 0 now still saves the
 revival (`CollapseTests`); before, it rolled back and the player collapsed on every command.
-Open: a played week.
+Open: a played week. The bot half is done in section Q.
+
+### Q. Played-week balance - DONE by a bot (2026-12-05, `e056f77`)
+`Tests/PlayedWeekTests.cs` plays 7 days on the real server with real walking: village quests and
+the chore board each morning, near gathering between office shifts, and one evening trip (the
+next expedition in chain order, or a Whisperwood wolf hunt with a sword and bandages). Every coin
+is booked to its source.
+
+| | Before (beast coins as authored) | After (non-boss beast coins x2) |
+| --- | --- | --- |
+| Week total | 7656 | 7716 (about 46 coins/min) |
+| Farm / gathering / shifts / quests / combat | 47 / 38 / 8 / 5 / 3 % | 46 / 37 / 7 / 5 / 3 % |
+| Wolf hunt, coins a minute from drops | 4.6-5.2 | 9.3-10.5 |
+| Combat earned against bandages bought | 198 vs 80 | 258 vs 80 |
+| Week-one property (4150) affordable | day 4.3 | day 4.3 |
+| Expeditions, coins a minute of trip | 25.8-30.0 | unchanged |
+
+The one change: every non-boss beast's coin drop doubled (wolf 6 to 12, highland wolf 8 to 16,
+bandit 18 to 36, golem 30 to 60, boar 10 to 20, rams 9/10 to 18/20, toads 10 to 20, brutes
+20/20/16 to 40/40/32, ember shades 25 to 50). At the old rate a kill paid 6 coins for about a
+minute of fighting and about 8 coins of bandages. Nothing else needed a change: the farm stays
+under half, the week-one property lands on day 4.3, and the SUV and truck stay out of reach
+(end budget 7054 against 9550). The SUV alone would fit at the very end of the week (6550), but
+only for a bot that never wastes a minute; a person will get there in week two.
+
+Pinned: no source above 50%, week-one property between day 3.5 and 6.5, budget below week one
+plus SUV and truck, combat at least twice its bandages, every expedition 1x to 3x the base shift
+rate a minute (11), and 0 collapses.
+
+Watch next: near-home gathering pays about 69 coins a minute of attention (berries and fiber on
+45 s respawns), more than an expedition. It is under the 50% line, so it was left alone; lowering
+it alone would push the farm over half. The bot never fights bosses, wears armour or reinvests in
+land, so beast damage and late upgrade costs are still untested by play.
 
 ### P. Soak harness and client perf probe — DONE, results partly pending
 `56f32b9`: `Tools/soak.ps1` (about 4 minutes) and `Tools/soak-4h.ps1`; 4-hour result pending (§0).

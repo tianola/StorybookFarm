@@ -21,12 +21,13 @@ published, and observable through the wire snapshot.
 
 | Item | State | Evidence |
 | --- | --- | --- |
-| Server tests | **479 passed, 0 failed** | `dotnet test` on a copy of the working tree, run 2026-12-05 ~19:00 Athens |
+| Server tests | **480 passed, 0 failed** | `dotnet test` on a copy of the working tree, run 2026-12-05 ~23:00 Athens (479 at ~19:00, plus `PlayedWeekTests`) |
 | Unity EditMode | **172/172** on 2026-12-05 (batch, editor closed) | `Artifacts/editmode-20261205b.xml`. The first run (`editmode-20261205.xml`) was 161/162 (the first run, before other threads added tests): `FarmFocusTests.ClockLineNamesTheSeasonAndHowItTreatsTheBeds` still expected the old one-line clock; the working-tree `FarmFocus.cs` now writes two lines, so the test was updated to match. Commit that test together with `FarmFocus.cs`. |
 | Scenario harness | **9/10**: every functional scenario passes, `profile` p99 112 ms against 75 ms | `Artifacts/scenarios/run-20261205-005956/`; profile alone passed at `run-20261205-010639` (72 ms). No single 10/10 run yet. |
 | Short soak (4 game hours) | 1 pass, 1 memory-slope fail, 1 short run with no rest cycle | `Artifacts/soak/run-20261205-163949` (pass, 41.7 MB/h), `run-20261205-163517` (fail, 1284 MB/h, no heap cap) |
 | 4-hour soak | **passed** (14401 s, 12 rest cycles, 0 failures, 0 5xx) | `Artifacts/soak/soak-4h.out.log`, `run-20261205-164525/samples.csv`. Working set 64 to 92 MB (slope 0.8 MB/h), request p95 0.47 ms at the end, save 10.5 KB flat, threads 26 to 22, handles 413 to 560. |
 | Week economy bot | 7 days, no collapse; spring 22.5, summer 44.5 coins/min | `Tests/WeekEconomyTests.cs` |
+| Played-week bot (e056f77) | 7716 coins; farm 46%, gathering 37%, shifts 7%, quests 5%, combat 3%; week-one property on day 4.3, SUV/truck week two | `Tests/PlayedWeekTests.cs`; full suite 480 passed on a copy of the working tree, 2026-12-05 ~23:00 Athens |
 | Save format | `FarmData.CurrentVersion = 8`, forward migrations, `.bak` + 5 dated boot copies | `Server/SaveMigrations.cs`, `Server/BootBackups.cs`, `Tests/SaveMigrationTests.cs` |
 | Pinewood 1080p | 60 fps cap holds (p95 16.7–17.7 ms) with nothing else on the GPU | `Docs/PERFORMANCE.md` (top two sections) |
 | Hardware playthrough, phone layout | **not verified** | automated drivers only |
@@ -46,6 +47,7 @@ published, and observable through the wire snapshot.
 | Combat: three beasts and a boss per region, telegraphs, hit-stop, i-frames; join catalogue | 5ca1991, 34b8825, 248ebf8 | `CombatTests`, `WorldTickTests`, `WorldCatalogTests` | client combat in a Unity editor/player |
 | Expedition pay by route length | 6eeedbd | `ExpeditionRouteTests` | played routes |
 | Economy tuning (bed 24, vehicles 1400–3000, faster fallow) | 85e61bc, d9fa51d | `EconomyTuningTests`, `WeekEconomyTests` | a played week |
+| Played-week bot; non-boss beast coins doubled | e056f77 | `PlayedWeekTests` | a week played by a person; bosses and armour |
 | Collapse kept when the command is refused | 1bc43ab | `CollapseTests` | — |
 | Pond collision | 9032edc | `SessionMovementTests`, `scenario pond` | — |
 | Load and soak harness | 56f32b9 | short runs above | 4-hour result |
@@ -60,7 +62,8 @@ Rule notes for each are in `Docs/GAMEPLAY_SYSTEMS.md`, `Docs/HOME.md`, `Docs/PRO
 2. **Unity editor checks by hand** for the main menu, combat views and the property screen. The full
    EditMode run is done (172/172, §2); what is left is looking at them in a player.
 3. **Cabin building art**: the cabin works from the snapshot but nothing is drawn at (-14, 24).
-4. **A played-week balance pass**: prices, expedition pay and upgrade costs were tuned by tests, not play.
+4. **A played-week balance pass**: the bot week is done (e056f77, `Docs/OPEN_WORK.md` Q; non-boss
+   beast coins doubled). Open: beast damage against armour and bosses, and a week played by a person.
 5. **Fresh GPU measurement** of Pinewood with Blender and other GPU users closed.
 6. Profile p99 tail, Highlands camera sight lines, HUD clock overflow, controller menus: see
    `Docs/OPEN_WORK.md` §1.
@@ -75,6 +78,22 @@ review work from another agent. New files: `CameraObstacles.cs`, `CombatReview.c
 and `Docs/PROGRESS_2026-12-03.md`. The Unity 141/141 run and the real-client drivers ran against
 this uncommitted code. The docs describe its evidence (camera, Highlands, HUD) but the code is not
 committed. Whoever owns it should commit it with its tests; do not discard it.
+
+## Double-click player
+
+Launch: double-click **Storybook Farm** on the Desktop, or run `Play\Play-StorybookFarm.cmd`.
+
+Rebuild the player (Unity 6000.6.7f1; close the Unity editor first, batch mode fails on the project lock):
+
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath "C:\DATA\Games\StorybookFarm\Client" -executeMethod StorybookFarm.EditorBuild.StorybookBuild.BuildWindowsPlay -logFile "C:\DATA\Games\StorybookFarm\Play\unity-build.log"
+```
+
+Build the server (after server changes too): `dotnet build Server -c Release -v q --nologo`.
+Recreate the Desktop shortcut: `powershell -NoProfile -ExecutionPolicy Bypass -File Play\Create-Desktop-Shortcut.ps1`.
+
+`Play\` is gitignored except its launcher scripts. The launcher refuses to start when the player or
+the Release server is missing, and never builds anything itself.
 
 ## 5. First 10 minutes
 

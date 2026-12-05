@@ -101,7 +101,8 @@ Line counts change; the responsibilities do not.
 | `HearthTests.cs`, `HomeTests.cs`, `FarmUpgradeTests.cs` | hearth cooking, cottage tier and cabin, land/barn/well/decor |
 | `CombatTests.cs`, `EnemyCourageTests.cs`, `WildlifeTests.cs` | attack styles, bosses, hit-stop, i-frames; fleeing; animals |
 | `ExpeditionRouteTests.cs` | pay and placement rules for every gather quest |
-| `EconomyTuningTests.cs`, `WeekEconomyTests.cs`, `CollapseTests.cs` | prices, a played 7-day bot week, collapse on a refused command |
+| `EconomyTuningTests.cs`, `WeekEconomyTests.cs`, `CollapseTests.cs` | prices, a farm-and-shifts 7-day bot week, collapse on a refused command |
+| `PlayedWeekTests.cs` | a mixed 7-day bot week (farm, shifts, gathering, quests, expeditions, hunting) with income by source |
 | `WorldTickTests.cs`, `StreamTests.cs`, `WorldCatalogTests.cs`, `WorldTests.cs`, `GuideTests.cs`, `DiagnosticsTests.cs` | tick, WebSocket stream, join catalogue, world layout, guide, diagnostics |
 
 ## Tools

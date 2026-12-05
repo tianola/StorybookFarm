@@ -137,9 +137,12 @@ expanded direction in §1.1. New scope should be added as connected, testable ve
    lie down on the client), and the chore board on Odo rotates one of three daily chores at each
    dawn. Fresh valleys wake at 10:00. `Tests/RhythmTests.cs` pins the whole schedule; the live
    snapshot was verified against the real save (deep night = all asleep except 24h staff).
-4. **Progression economy — tuned by tests, played week open (85e61bc, d9fa51d, 1bc43ab).** First
+4. **Progression economy — tuned by tests and a played-week bot (85e61bc, d9fa51d, 1bc43ab, e056f77).** First
    bed 24 coins, vehicles 1400–3000, faster fallow recovery; the week bot plays 7 days with no
-   collapse (spring 22.5, summer 44.5 coins/min; `WeekEconomyTests`). Original brief: a coin sink/income audit: what does a day of play earn, what does
+   collapse (spring 22.5, summer 44.5 coins/min; `WeekEconomyTests`). `PlayedWeekTests` adds
+   gathering, quests, expeditions and hunting: 7716 coins a week, no source above half, week-one
+   property on day 4.3, SUV and truck left for week two; non-boss beast coins doubled. A week
+   played by a person is still open. Original brief: a coin sink/income audit: what does a day of play earn, what does
    the mid-game want to buy, and is there scarcity at hour 8? Tune `FarmRules` prices after a
    scripted playthrough of a full in-game week.
 5. **Combat brush-up — done on the server (5ca1991, 34b8825).** Ram charge, toad volley, brute

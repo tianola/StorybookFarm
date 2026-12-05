@@ -7,6 +7,18 @@ document, so a squashed or amended branch can move a hash without changing what 
 
 ---
 
+## 2026-12-05 (late) - played-week balance by a bot
+
+- `Tests/PlayedWeekTests.cs` (e056f77): a 7-day bot that farms, takes shifts, gathers, runs village
+  quests, the chore board and the expedition chain, and hunts wolves, with every coin booked to its
+  source. Pins source shares, when the week-one property is affordable, the week-two vehicles,
+  combat against bandages and expedition pay against the shift rate.
+- `Server/GameWorld.cs` (e056f77): every non-boss beast's coin drop doubled (wolf 6 to 12 and so
+  on); bosses unchanged. Before, a hunt lost money next to gathering.
+- `Tests/EconomyTuningTests.cs`: header comment now quotes the measured 46 coins a minute.
+- Docs: `OPEN_WORK.md` section Q with before/after, `GAMEPLAY_SYSTEMS.md` (played week, beast
+  coins), `FULL_GAME_PLAN.md` item 4, `CODEBASE_MAP.md`, `HANDOFF.md`. Server suite 480 passed.
+
 ## 2026-12-05 — documentation brought in line with the day's commits
 
 No code changed. The docs now match commits `023be7c` to `1bc43ab`.

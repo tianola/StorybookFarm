@@ -66,6 +66,15 @@ Coverage: `GameplayTests`, `PlaythroughTests`, `GameplayInvariantTests`, `scenar
   (2026-12-05). Summer roughly doubles it: two crates a harvest at 1.5x growth, sold at 90%. The
   test pins spring 18-28 and summer 36-54. This is the floor; the 60 a minute in
   `EconomyTuningTests` assumes gathering as well.
+- What a played week pays (`PlayedWeekTests`, e056f77): the same bot also runs village quests
+  and the chore board in the morning, gathers the near nodes between shifts, and takes one trip
+  each evening (the next expedition, or a wolf hunt with a sword and bandages). Measured: 7716
+  coins in 7 days (about 46 a minute), farm 46%, gathering 37%, shifts 7%, quests 5%, combat 3%.
+  The week-one property (land, barn, well, cottage, cabin, bicycle, scooter, car: 4150) is
+  affordable on day 4.3; the SUV and truck are not reached. Expeditions paid 26-30 coins a minute
+  of trip, against 11 for the base shift roster. The test pins: no source above 50%, week-one
+  property between day 3.5 and 6.5, budget below week one plus SUV and truck, combat at least
+  twice the bandages it uses, and every expedition between 1x and 3x the shift rate.
 - `tend` composts one harvested crate into a bare bed for `CompostRichness = 20`. The crate spent
   is of the barn's average quality, so what is left is worth the same per crate as before.
 - Quality is money: the barn stores `HarvestPoints` (the summed quality of its crates) and the
@@ -133,7 +142,9 @@ Two distinct verbs:
 - Non-lethal hit: retaliation damage scales 75–125 % with how wounded the beast is; heavy beasts
   cause bleeding.
 - Lethal hit: enemy health 0, respawn timer = `RespawnMs`, loot added if it fits, quest progress
-  `defeat:<kind>`, coins and xp awarded.
+  `defeat:<kind>`, coins and xp awarded. Non-boss beasts pay double since e056f77 (wolf 12,
+  highland wolf 16, bandit 36, golem 60, boar 20, rams 18-20, toads 20, brutes 32-40, shades 50);
+  bosses are unchanged. See "What a played week pays" above.
 - Enemies respawn at full health when their timer elapses (projection in `BuildSnapshot`).
 
 ### `strike` (player vs player)
