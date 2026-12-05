@@ -128,8 +128,10 @@ public sealed class PlayerSession
         var room = InteriorCatalog.Find(InteriorId);
         if (room is null)
         {
-            X = (float)Math.Clamp(X + x / divisor * step, MinX, MaxX);
-            Z = (float)Math.Clamp(Z + z / divisor * step, MinZ, MaxZ);
+            WorldCollision.WalkAroundPond(X, Z, (float)(x / divisor * step),
+                (float)(z / divisor * step), out var nextX, out var nextZ);
+            X = Math.Clamp(nextX, MinX, MaxX);
+            Z = Math.Clamp(nextZ, MinZ, MaxZ);
         }
         else
         {

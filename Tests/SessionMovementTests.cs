@@ -121,6 +121,39 @@ public sealed class SessionMovementTests
     }
 
     [Fact]
+    public void The_village_pond_blocks_a_walk_through_water_but_allows_shoreline_travel()
+    {
+        var w = new TestWorld();
+        var token = w.Player().token;
+        w.Walk(token, 21f, 28f);
+        for (var i = 0; i < 12; i++)
+        {
+            w.Clock.Advance(.25);
+            var player = TestWorld.Good(w.Farm.Move(token, new MoveRequest { x = 1 })).players.Single();
+            var distance = Math.Sqrt(Math.Pow(player.x - 29f, 2) + Math.Pow(player.z - 28f, 2));
+            Assert.True(distance >= 7.84, $"Player entered the pond at ({player.x}, {player.z}).");
+        }
+        var againstBank = w.Me(token);
+        Assert.InRange(againstBank.x, 21f, 21.17f);
+        for (var i = 0; i < 8; i++)
+        {
+            w.Clock.Advance(.25);
+            TestWorld.Good(w.Farm.Move(token, new MoveRequest { x = 1, z = 1 }));
+        }
+        var alongBank = w.Me(token);
+        Assert.True(alongBank.z > againstBank.z + 2f);
+        Assert.True(Math.Sqrt(Math.Pow(alongBank.x - 29f, 2) + Math.Pow(alongBank.z - 28f, 2)) >= 7.84);
+    }
+
+    [Fact]
+    public void Pond_collision_sweeps_the_whole_step_instead_of_checking_only_its_end()
+    {
+        WorldCollision.WalkAroundPond(15f, 28f, 30f, 0f, out var x, out var z);
+        Assert.InRange(x, 21.14f, 21.17f);
+        Assert.Equal(28f, z);
+    }
+
+    [Fact]
     public void Movement_is_bounded_handles_huge_finite_axes_and_zero_input()
     {
         var w = new TestWorld();
