@@ -74,7 +74,9 @@ that buys and places them. Full description in `Docs/PROPERTY.md`.
   closing it followed.
 - Tests: `FarmUpgradeTests` (8), Unity `PropertyMenuTests` (9) and `PropertyPanelTests` (2). The
   decoration shelf is pinned on both sides.
-- Not done: no world model for decorations, no drawn boundary, charm has no effect.
+- `Client/Assets/Scripts/FarmDecor.cs`, `FarmWorld.cs`, `FarmGame.cs`: placed decorations are drawn where
+  they stand and the property line shows as gold-capped posts while placing. `FarmDecorTests` (8).
+- Not done: charm has no effect, and the decorations are plain shapes, not kit models, except hedge and lantern.
 
 ---
 

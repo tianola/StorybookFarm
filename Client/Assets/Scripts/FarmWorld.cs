@@ -20,6 +20,7 @@ namespace StorybookFarm.Client
         private readonly Dictionary<int, CropView> beds = new Dictionary<int, CropView>();
         private readonly Transform root;
         private Transform buildPreview;
+        private FarmDecor decor;
         private readonly List<Rect> blocked = new List<Rect>();
         private readonly List<Transform> chickens = new List<Transform>();
         private readonly float[] chickenSeed = new float[5];
@@ -549,6 +550,8 @@ namespace StorybookFarm.Client
         {
             // Offline (and review captures, which never join) have no snapshot to mirror.
             if (snapshot?.plots == null) return;
+            decor ??= new FarmDecor(s, p, models, root);
+            decor.Apply(snapshot.property);
             foreach (var plot in snapshot.plots)
             {
                 if (!beds.TryGetValue(plot.id, out var bed))
@@ -566,6 +569,13 @@ namespace StorybookFarm.Client
         public void Pulse(int plotId, FarmSnapshot snapshot)
         {
             if (beds.TryGetValue(plotId, out var bed)) bed.Pulse();
+        }
+
+        // The property line is drawn only while placing, so the open farm stays clean.
+        public void SetPropertyLine(PropertySnapshot property, bool visible)
+        {
+            decor ??= new FarmDecor(s, p, models, root);
+            decor.SetBoundary(property, visible);
         }
 
         public void SetBuildPreview(Vector2 point, bool visible)

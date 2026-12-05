@@ -248,6 +248,7 @@ namespace StorybookFarm.Client
 
             focus = ResolveFocusIfChanged(farm);
             world.SetBuildPreview(GridPoint(predicted), buildMode && !Inside);
+            world.SetPropertyLine(farm?.property, buildMode && !Inside);
             var countdown = 0;
             if (focus != null && focus.plotId >= 0)
             {

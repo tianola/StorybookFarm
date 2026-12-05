@@ -70,9 +70,15 @@ and unit tested. Escape closes it.
 `Tests/SaveMigrationTests.cs`, and in Unity `PropertyMenuTests` (rows, gating, actions) and
 `PropertyPanelTests` (the panel opens, counts as an open panel, closes).
 
+## In the world
+
+`FarmDecor.cs` mirrors the snapshot: each decoration is built where it stands (hedge and lantern use the
+kit models, the rest are plain shapes) and taken down when it leaves the list. The property line, a
+ring of gold-capped posts on the same circle the server enforces, shows only while build mode is on, so
+the open farm stays clean. `FarmDecorTests` pins the diffing and the ring geometry.
+
 ## Not done
 
-- The boundary is not drawn in the world, and placed decorations have no model yet: they exist in
-  the save and the snapshot, and the client does not draw them.
 - Charm has no effect on prices, moods or visitors.
-- The screen has not been looked at in a running game.
+- Most decorations are simple shapes and would look better as kit models.
+- The screen and the world pieces have not been looked at in a running game.
