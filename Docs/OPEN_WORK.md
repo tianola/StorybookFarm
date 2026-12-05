@@ -28,9 +28,12 @@ Open, in order:
    that put the Retry/Quit card in front of the menu (`FarmSession.OnApplicationPause`), the
    property screen's bottom buttons covering the last decoration row, the Act button's long label
    ("E: Buy the cabin (400 coins)") spilling off screen, Quit sitting off-centre without a farm, and
-   the Mire Horror drawn black on the meadow. **Still not seen:** a gamepad on the menu (no pad on
-   the review PC), "Improve the cottage" at the hearth (needs 120 coins), and the beasts moving
-   (the fixture is still frames). Open polish: ram, stag, matriarch and frostmane share one hog
+   the Mire Horror drawn black on the meadow, and the cottage interior hidden behind a solid ceiling
+   slab (the camera sits above the wall tops, so the room showed as one cream plane; the slab is
+   gone, the beams stay). "Improve the cottage" at the hearth was then seen working (120 coins,
+   label fits, tier 1 "Furnished cottage", next cost 320). **Still not seen:** a gamepad on the menu
+   (no pad on the review PC) and the beasts moving (the fixture is still frames). The south wall
+   still hides the near half of the room and the farmer behind it; a cutaway for that wall is open. Open polish: ram, stag, matriarch and frostmane share one hog
    model, and Frostmane's white coat does not read; the combat shots have depth-of-field blur at
    the boss camera. Screenshots: `.sbf-qa/shots/` (untracked, 17 MB).
 3. **Cabin building art.** The cabin door works from the snapshot; nothing is drawn there.

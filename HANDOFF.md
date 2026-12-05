@@ -61,8 +61,8 @@ Rule notes for each are in `Docs/GAMEPLAY_SYSTEMS.md`, `Docs/HOME.md`, `Docs/PRO
 1. ~~Read the 4-hour soak~~ done, passed (see §2). No `summary.json` was written for that run; the verdict is in `Artifacts/soak/soak-4h.out.log`.
 2. **In-player checks, mostly done 2026-12-05 evening** (menu, New game, `U` screen, cabin offer,
    clock HUD at three aspects, all 15 beast kinds with telegraphs; details and the fixes in
-   `Docs/OPEN_WORK.md` item 2). Left: a gamepad on the menus, "Improve the cottage" at the hearth,
-   beasts in motion. Committed fix: boot auto-join in `FarmSession.cs`, Mire colour in
+   `Docs/OPEN_WORK.md` item 2). Cottage hearth upgrade seen working; the interior camera no longer
+   looks at a ceiling slab. Left: a gamepad on the menus, beasts in motion. Committed fix: boot auto-join in `FarmSession.cs`, Mire colour in
    `GameplayView.cs`. **Uncommitted, sitting in other agents' files:** `-server <url>` in
    `FarmBootstrap.cs` (point a player at a scratch server), the two-scene `CombatReview.cs`, the
    Act-label fit in `FarmUiHud.cs`, the taller property card in `FarmUiProperty.cs`, the centred

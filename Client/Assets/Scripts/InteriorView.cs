@@ -92,8 +92,7 @@ namespace StorybookFarm.Client
                 new Vector3(halfWall, wall, .18f));
             Wall(holder, baseAt + new Vector3(0, wall - .35f, -d), new Vector3(1.7f, .7f, .18f));
 
-            // Ceiling with exposed beams.
-            s.Box("Ceiling", baseAt + new Vector3(0, wall, 0), new Vector3(w * 2f, .16f, d * 2f), p.Ivory, holder);
+            // Exposed beams only: the camera looks down from above the wall tops, so a solid slab would hide the room.
             for (int i = 0; i < 4; i++)
                 s.Beam("Ceiling beam", baseAt + new Vector3(-w + .5f + i * (w * 2f - 1f) / 3f, wall - .16f, -d),
                     baseAt + new Vector3(-w + .5f + i * (w * 2f - 1f) / 3f, wall - .16f, d), .14f, p.Wood, holder);
