@@ -12,7 +12,7 @@ namespace StorybookFarm.Client
         // The boundary is a circle in grid cells around (0, 0.5) cells, the same test the server's
         // FarmUpgrades.InsideLand uses, so the posts sit exactly on the line the rules enforce.
         public const float CenterZ = 1.5f;
-        public const float PostSpacing = 2.5f;
+        public const float PostSpacing = 2f;
 
         private readonly FarmShapes s;
         private readonly StorybookPalette p;
@@ -77,7 +77,7 @@ namespace StorybookFarm.Client
             Diff(have, property.decor, add, remove);
             foreach (var id in remove)
             {
-                if (placed.TryGetValue(id, out var gone) && gone.Object != null) Object.Destroy(gone.Object);
+                if (placed.TryGetValue(id, out var gone)) Gone(gone.Object);
                 placed.Remove(id);
             }
             foreach (var d in add) Build(d);
@@ -89,6 +89,13 @@ namespace StorybookFarm.Client
             if (property == null || property.landRadius <= 0f) visible = false;
             if (visible && !Mathf.Approximately(lineRadius, property.landRadius)) BuildLine(property.landRadius);
             if (line != null && line.gameObject.activeSelf != visible) line.gameObject.SetActive(visible);
+        }
+
+        // Tooling and edit-mode tests run outside play mode, where Destroy is an error.
+        private static void Gone(GameObject go)
+        {
+            if (go == null) return;
+            if (Application.isPlaying) Object.Destroy(go); else Object.DestroyImmediate(go);
         }
 
         private Transform Container()
@@ -103,13 +110,13 @@ namespace StorybookFarm.Client
 
         private void BuildLine(float radius)
         {
-            if (line != null) Object.Destroy(line.gameObject);
+            if (line != null) Gone(line.gameObject);
             line = new GameObject("Property line").transform;
             line.SetParent(Container(), false);
             foreach (var post in BoundaryPosts(radius))
             {
-                s.Cylinder("Boundary post", new Vector3(post.x, .45f, post.y), new Vector3(.14f, .45f, .14f), p.Wood, line);
-                s.Ball("Boundary cap", new Vector3(post.x, .98f, post.y), new Vector3(.2f, .2f, .2f), p.Gold, line);
+                s.Cylinder("Boundary post", new Vector3(post.x, .6f, post.y), new Vector3(.18f, .6f, .18f), p.Wood, line);
+                s.Ball("Boundary cap", new Vector3(post.x, 1.32f, post.y), new Vector3(.32f, .32f, .32f), p.Ivory, line);
             }
             s.CombineBranch(line);
             lineRadius = radius;
@@ -131,19 +138,19 @@ namespace StorybookFarm.Client
                 default: s.Box("Decoration", new Vector3(0, .3f, 0), new Vector3(.6f, .6f, .6f), p.Gold, group); break;
             }
             s.CombineBranch(group);
-            if (placed.TryGetValue(d.id, out var old) && old.Object != null) Object.Destroy(old.Object);
+            if (placed.TryGetValue(d.id, out var old)) Gone(old.Object);
             placed[d.id] = new Placed { Kind = d.kind, X = d.x, Z = d.z, Object = group.gameObject };
         }
 
         private void Hedge(Transform g)
         {
-            if (models.Has("Town/hedge")) { models.Fit("Town/hedge", g, Vector3.zero, 0f, new Vector3(2.2f, .9f, .9f)); return; }
+            if (models != null && models.Has("Town/hedge")) { models.Fit("Town/hedge", g, Vector3.zero, 0f, new Vector3(2.2f, .9f, .9f)); return; }
             s.Box("Hedge", new Vector3(0, .4f, 0), new Vector3(2.2f, .8f, .8f), p.LeafDeep, g);
         }
 
         private void Lantern(Transform g)
         {
-            if (models.Has("Town/lantern")) { models.Spawn("Town/lantern", g, Vector3.zero, 0f, 2.1f); return; }
+            if (models != null && models.Has("Town/lantern")) { models.Spawn("Town/lantern", g, Vector3.zero, 0f, 2.1f); return; }
             s.Cylinder("Lantern post", new Vector3(0, .8f, 0), new Vector3(.12f, .8f, .12f), p.Wood, g);
             s.Ball("Lantern glow", new Vector3(0, 1.75f, 0), new Vector3(.34f, .44f, .34f), p.Gold, g);
         }
@@ -153,6 +160,14 @@ namespace StorybookFarm.Client
             s.Box("Flower bed soil", new Vector3(0, .12f, 0), new Vector3(1.9f, .24f, 1.0f), p.Soil, g);
             for (int side = -1; side <= 1; side += 2)
                 s.Box("Flower bed edge", new Vector3(0, .16f, side * .52f), new Vector3(2.0f, .2f, .1f), p.Wood, g);
+            var kit = new[] { "Nature/flower_redA", "Nature/flower_yellowA", "Nature/flower_purpleA" };
+            if (models != null && models.Has(kit[0]))
+            {
+                // Kit flowers, scaled to the same height the cottage window boxes use.
+                for (int i = 0; i < 5; i++)
+                    models.Spawn(kit[i % kit.Length], g, new Vector3(-.76f + i * .38f, .22f, i % 2 == 0 ? -.18f : .18f), i * 70f, .38f);
+                return;
+            }
             for (int i = 0; i < 5; i++)
             {
                 var x = -.76f + i * .38f;
@@ -168,7 +183,8 @@ namespace StorybookFarm.Client
             s.Box("Scarecrow arms", new Vector3(0, 1.3f, 0), new Vector3(1.3f, .1f, .1f), p.Wood, g);
             s.Box("Scarecrow coat", new Vector3(0, 1.1f, 0), new Vector3(.5f, .6f, .3f), p.Denim, g);
             s.Ball("Scarecrow head", new Vector3(0, 1.72f, 0), new Vector3(.36f, .36f, .36f), p.Gold, g);
-            s.Cone("Scarecrow hat", new Vector3(0, 2.0f, 0), new Vector3(.5f, .36f, .5f), p.Hat, g);
+            s.Cylinder("Scarecrow hat brim", new Vector3(0, 1.88f, 0), new Vector3(.6f, .03f, .6f), p.Hat, g);
+            s.Cone("Scarecrow hat", new Vector3(0, 2.02f, 0), new Vector3(.4f, .26f, .4f), p.Hat, g);
         }
 
         private void Bench(Transform g)

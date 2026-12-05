@@ -88,7 +88,11 @@ that buys and places them. Full description in `Docs/PROPERTY.md`.
   decoration shelf is pinned on both sides.
 - `Client/Assets/Scripts/FarmDecor.cs`, `FarmWorld.cs`, `FarmGame.cs`: placed decorations are drawn where
   they stand and the property line shows as gold-capped posts while placing. `FarmDecorTests` (8).
-- Not done: charm has no effect, and the decorations are plain shapes, not kit models, except hedge and lantern.
+- `Client/Assets/Editor/PropertyReview.cs`: renders the farm, each decoration and the screen to PNGs without a
+  server (see `Docs/PROPERTY.md`). Its first run found the property line leaving a stale ring in edit-mode
+  renders and the line posts blending into the fence, so the posts are now taller with ivory caps; the
+  flower bed uses the kit flowers.
+- Not done: charm has no effect, and the scarecrow, bench and fountain are plain shapes.
 
 ---
 

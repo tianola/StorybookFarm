@@ -72,13 +72,27 @@ and unit tested. Escape closes it.
 
 ## In the world
 
-`FarmDecor.cs` mirrors the snapshot: each decoration is built where it stands (hedge and lantern use the
-kit models, the rest are plain shapes) and taken down when it leaves the list. The property line, a
-ring of gold-capped posts on the same circle the server enforces, shows only while build mode is on, so
-the open farm stays clean. `FarmDecorTests` pins the diffing and the ring geometry.
+`FarmDecor.cs` mirrors the snapshot: each decoration is built where it stands and taken down when it
+leaves the list. The flower bed uses the kit flowers and the hedge and lantern are kit models; the
+scarecrow, bench and fountain are plain shapes (the kit has none). The property line, a ring of
+ivory-capped posts on the same circle the server enforces, shows only while build mode is on, so the
+open farm stays clean. `FarmDecorTests` pins the diffing and the ring geometry.
+
+## Looking at it
+
+`Client/Assets/Editor/PropertyReview.cs` renders the pieces without a server or a player build:
+
+```
+Unity.exe -batchmode -projectPath <copy of Client> -executeMethod StorybookFarm.EditorBuild.PropertyReview.Capture -reviewOut <dir>
+```
+
+Do not pass `-nographics` (it needs a GPU) and run it on a copy of `Client` plus `Shared`, not the shared
+editor project. It writes the farm with and without the line, each decoration close up, and the screen
+with a full and an empty purse. Last run: 2026-12-06, in `Artifacts/property-review/`. The UI shots turn
+off post-processing, because the look's depth of field blurs a camera-space canvas.
 
 ## Not done
 
 - Charm has no effect on prices, moods or visitors.
-- Most decorations are simple shapes and would look better as kit models.
-- The screen and the world pieces have not been looked at in a running game.
+- Scarecrow, bench and fountain would look better as authored models.
+- Nobody has played it: the captures are renders of fixed snapshots, not a session against the server.
