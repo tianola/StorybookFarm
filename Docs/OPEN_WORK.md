@@ -344,6 +344,16 @@ land, so beast damage and late upgrade costs are still untested by play.
 `2618256`, `4f4737c`, `8d4def9`: perf probe with render counters, VSync/cap switches and a
 per-frame series; Pinewood's p95 miss was GPU contention from Blender. See `PERFORMANCE.md`.
 
+### Cabin building (home loop, 2026-12-05)
+
+The server side of the hillside cabin is done (see `Docs/HOME.md`): door at (-14, 24), `buyHome`,
+a deed per player, a private chest. The client offers the purchase from the door's focus list, but
+**no building is drawn at the door yet**. Add one in `World/WorldGen.cs` / `World/OpenWorldView.cs`
+(and its interior in `InteriorView.cs`) next to the other village doors, and check it in the Unity
+editor. Those files held other threads' uncommitted edits when this was written, so it was left
+undone rather than mixed in. Run `HomeFocusTests` in the editor at the same time: it has only been
+checked outside Unity.
+
 ## 2. Hardening backlog
 
 | Item | Evidence it is missing | Suggested proof |
