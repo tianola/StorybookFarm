@@ -185,7 +185,7 @@ public sealed class FarmService
             // The pre-action world anchors a journal segment: a replay must start from the state
             // the command actually saw, including the probe grant below.
             var stateBefore = state;
-            var farmAction = request.action is "plant" or "water" or "harvest" or "tend" or "sell" or "buySeeds" or "buildPlot";
+            var farmAction = request.action is "plant" or "water" or "harvest" or "tend" or "sell" or "buySeeds" or "buildPlot" or "upgrade" or "placeDecor" or "removeDecor";
             var validationError = farmAction ? FarmRules.Validate(request) : GameRules.Validate(request);
             if (validationError is not null) return ApiResult<ActionReply>.Failure(400, validationError);
             if (request.action is "plant" or "water" or "harvest" or "tend" && state.Plots.All(plot => plot.Id != request.plotId))
@@ -878,6 +878,18 @@ public sealed class FarmService
             harvestQualityName = FarmRules.SoilName(FarmRules.HarvestQuality(state)),
             harvestValue = FarmRules.HarvestValue(state, time.Season),
             plots = plots, players = players.ToArray(),
+            property = new PropertySnapshot
+            {
+                landTier = state.LandTier, landRadius = FarmUpgrades.Radius(state.LandTier) * 3f,
+                nextLandCost = FarmUpgrades.NextLandCost(state.LandTier) ?? -1,
+                barnTier = state.BarnTier, barnCapacity = FarmUpgrades.Capacity(state.BarnTier),
+                nextBarnCost = FarmUpgrades.NextBarnCost(state.BarnTier) ?? -1,
+                wellTier = state.WellTier, growPercent = FarmUpgrades.GrowPercent(state.WellTier),
+                nextWellCost = FarmUpgrades.NextWellCost(state.WellTier) ?? -1,
+                charm = FarmUpgrades.Charm(state),
+                decor = (state.Decor ?? Array.Empty<DecorData>())
+                    .Select(d => new DecorSnapshot { id = d.Id, kind = d.Kind, x = d.X, z = d.Z }).ToArray()
+            },
             nodes = nodes, wildlife = wildlife, enemies = enemyViews, vehicles = vehicles.ToArray(), npcs = npcs,
             interiors = interiors, containers = containers, trades = trades.ToArray(),
             world = new WorldSnapshot

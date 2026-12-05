@@ -126,6 +126,8 @@ namespace StorybookFarm.Protocol
         // the quality bonus. Sent rather than derived, so the HUD and the ledger agree exactly.
         public int harvestValue;
         public PlotSnapshot[] plots;
+        // Property boundary, barn/well levels and decorations; -1 costs mean "already maxed".
+        public PropertySnapshot property;
         public PlayerSnapshot[] players;
         public NodeSnapshot[] nodes;
         public WildlifeSnapshot[] wildlife;
@@ -274,6 +276,31 @@ namespace StorybookFarm.Protocol
         public int cropDemand;
         public int cropQualityShift;
         public string seasonMarket;
+    }
+
+    [Serializable]
+    public sealed class PropertySnapshot
+    {
+        public int landTier;
+        public float landRadius;
+        public int nextLandCost;
+        public int barnTier;
+        public int barnCapacity;
+        public int nextBarnCost;
+        public int wellTier;
+        public int growPercent;
+        public int nextWellCost;
+        public int charm;
+        public DecorSnapshot[] decor;
+    }
+
+    [Serializable]
+    public sealed class DecorSnapshot
+    {
+        public int id;
+        public string kind;
+        public float x;
+        public float z;
     }
 
     [Serializable]

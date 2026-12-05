@@ -177,13 +177,13 @@ public static class FarmRules
     {
         if (request is null || !Guid.TryParse(request.commandId, out var id) || id == Guid.Empty)
             return "A nonempty GUID commandId is required.";
-        if (request.action is not ("plant" or "water" or "harvest" or "tend" or "sell" or "buySeeds" or "buildPlot"))
+        if (request.action is not ("plant" or "water" or "harvest" or "tend" or "sell" or "buySeeds" or "buildPlot" or "upgrade" or "placeDecor" or "removeDecor"))
             return "Unknown action.";
         if (request.action is "plant" or "water" or "harvest" or "tend" && request.plotId < 0)
             return "Unknown plot ID.";
         if (request.action == "buildPlot" && (!float.IsFinite(request.plotX) || !float.IsFinite(request.plotZ)))
             return "Plot placement must use finite coordinates.";
-        return null;
+        return FarmUpgrades.Validate(request);
     }
 
     public static CommandOutcome Apply(FarmData current, FarmAction request, float x, float z,
@@ -193,6 +193,8 @@ public static class FarmRules
         var farming = Farming(season);
         var market = Market(season);
         var marketAction = request.action is "sell" or "buySeeds";
+        if (request.action is "upgrade" or "placeDecor" or "removeDecor")
+            return FarmUpgrades.Apply(current, request, x, z, out candidate);
         if (request.action == "buildPlot")
             return BuildPlot(current, request, x, z, out candidate);
         var plotIndex = request.action is "plant" or "water" or "harvest" or "tend"
@@ -224,19 +226,22 @@ public static class FarmRules
             case "water":
                 if (plot!.Stage != "planted") return new(false, "Only a planted crop needs water.");
                 candidate = current.Copy();
+                var grow = Math.Max(1, GrowMilliseconds(growMilliseconds, season) * FarmUpgrades.GrowPercent(current.WellTier) / 100);
                 candidate.Plots[plotIndex] = plot with
                 {
                     Stage = "watered",
-                    ReadyAtUnixMs = checked(now + GrowMilliseconds(growMilliseconds, season))
+                    ReadyAtUnixMs = checked(now + grow)
                 };
                 message = "Crop watered. Ready in " +
-                          Math.Max(1, (int)Math.Round(GrowMilliseconds(growMilliseconds, season) / 1000.0)) +
+                          Math.Max(1, (int)Math.Round(grow / 1000.0)) +
                           "s (" + farming.Label + ").";
                 break;
             case "harvest":
                 if (Stage(plot!, now) != "ready") return new(false, "This crop is not ready.");
                 // What the ground gave travels with the crates: the market pays for it, and the
                 // bed is poorer for it until it is fed or rested.
+                if (current.Harvest + farming.HarvestYield > FarmUpgrades.Capacity(current.BarnTier))
+                    return new(false, "The barn is full (" + FarmUpgrades.Capacity(current.BarnTier) + " crates). Sell produce or upgrade the barn.");
                 var gave = Richness(plot!, now);
                 var quality = CropQuality(gave, season);
                 candidate = current.Copy() with
@@ -303,6 +308,10 @@ public static class FarmRules
         if (MathF.Abs(request.plotX - px) > .01f || MathF.Abs(request.plotZ - pz) > .01f ||
             MathF.Abs(gx) > 9 || gz < -6 || gz > 9 || gx * gx + (gz - .5f) * (gz - .5f) > 100)
             return new(false, "That land is outside your farm expansion area.");
+        if (!FarmUpgrades.InsideLand(gx, gz, current.LandTier))
+            return new(false, "That land is beyond your property line. Upgrade the property first.");
+        if ((current.Decor ?? Array.Empty<DecorData>()).Any(d => MathF.Abs(d.X - px) < .01f && MathF.Abs(d.Z - pz) < .01f))
+            return new(false, "A decoration stands there.");
         if (Distance(x, z, px, pz) > 3f) return new(false, "Walk closer to the placement marker.");
         if (Distance(px, pz, -7f, 6f) < 5.2f || Distance(px, pz, 6f, -3f) < 4f)
             return new(false, "That spot needs to stay clear for the cottage or market.");
