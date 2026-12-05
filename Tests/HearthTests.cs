@@ -13,13 +13,14 @@ public sealed class HearthTests
         public FarmService Farm { get; }
         public string Token { get; }
 
-        public Kitchen(Dictionary<string, int> items)
+        public Kitchen(Dictionary<string, int> items, int homeTier = 0)
         {
             var now = Clock.GetUtcNow().ToUnixTimeMilliseconds();
             var start = now - (long)(9 / 24.0 * WorldClock.DaySeconds * 1000);
             var store = new MemoryStore();
             store.Save(new FarmData
             {
+                HomeTier = homeTier,
                 WorldStartUnixMs = start,
                 Profiles = new Dictionary<string, ProfileData>(StringComparer.Ordinal)
                 {
@@ -113,6 +114,36 @@ public sealed class HearthTests
         var cooked = k.Act("craft", action => action.recipe = "bread");
         Assert.True(cooked.ok, cooked.message);
         Assert.Equal(0, k.Count("crop"));
+        Assert.Equal(1, k.Count("bread"));
+    }
+
+    [Theory]
+    [InlineData(0, "Common", 1)]
+    [InlineData(1, "Rare", 1)]
+    [InlineData(2, "Rare", 2)]
+    public void A_better_cottage_cooks_better_and_at_the_top_in_bigger_batches(int tier, string label, int bread)
+    {
+        var k = new Kitchen(Pack(("crop", 2)), tier);
+        k.EnterCottage();
+        k.WalkTo("cottage", "hearth");
+        var cooked = k.Act("craft", action => { action.recipe = "bread"; action.precision = .72f; });
+        Assert.True(cooked.ok, cooked.message);
+        Assert.Contains(label, cooked.message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(bread, k.Count("bread"));
+    }
+
+    [Fact]
+    public void The_cottage_bonus_does_not_follow_the_cook_to_the_inn_hearth()
+    {
+        var def = InteriorCatalog.Find("inn")!;
+        var k = new Kitchen(Pack(("crop", 2)), 2);
+        k.Walk(def.DoorX, def.DoorZ);
+        var entered = k.Act("enter", action => action.interiorId = "inn");
+        Assert.True(entered.ok, entered.message);
+        k.WalkTo("inn", "hearth");
+        var cooked = k.Act("craft", action => { action.recipe = "bread"; action.precision = .72f; });
+        Assert.True(cooked.ok, cooked.message);
+        Assert.Contains("Common", cooked.message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1, k.Count("bread"));
     }
 

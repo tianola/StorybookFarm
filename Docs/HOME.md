@@ -41,4 +41,9 @@ chest, sleep, persistence and clamping).
 - The client has no button for `upgrade` with `item = "home"` and does not show the new snapshot
   fields yet.
 - Ownership is the farm's. There is no purchasable second home or per-player deed.
-- Cooking quality does not depend on the hearth's level.
+
+## Cooking at the cottage hearth
+
+The cottage's own hearth adds to the cook's precision (+0.08 at level 1, +0.16 at level 2) and at
+level 2 makes one extra portion per batch. The inn's hearth never gets either (`HomeRules.CookQuality`,
+`HomeRules.ExtraPortions`; checked in `GameRules.Craft`).

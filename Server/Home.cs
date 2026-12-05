@@ -17,7 +17,14 @@ public static class HomeRules
     private static readonly float[] ChestKg = { 60f, 100f, 160f };
     private static readonly int[] SleepHealth = { 15, 25, 35 };
 
+    // Cooking at the cottage hearth: a quality bonus on the cook's precision, and at the top
+    // level one extra portion per batch. Other hearths (the inn's) never get either.
+    private static readonly float[] CookBonus = { 0f, .08f, .16f };
+    private static readonly int[] CookPortions = { 0, 0, 1 };
+
     public static int MaxTier => Names.Length - 1;
+    public static float CookQuality(int tier) => CookBonus[Math.Clamp(tier, 0, MaxTier)];
+    public static int ExtraPortions(int tier) => CookPortions[Math.Clamp(tier, 0, MaxTier)];
     public static string Name(int tier) => Names[Math.Clamp(tier, 0, MaxTier)];
     public static int? NextCost(int tier) => tier < MaxTier ? Cost[Math.Max(0, tier)] : null;
     public static float ChestCapacity(int tier) => ChestKg[Math.Clamp(tier, 0, MaxTier)];

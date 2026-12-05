@@ -157,7 +157,7 @@ public static class GameRules
                 ok = Feed(ref profile, next, request, session, sessions, now, time, out message);
                 break;
             case "craft":
-                ok = Craft(ref profile, request, session, now, out message);
+                ok = Craft(ref profile, request, session, now, next.HomeTier, out message);
                 break;
             case "eat":
             case "eatBest":
@@ -457,7 +457,7 @@ public static class GameRules
 
     // ---- crafting ----
 
-    private static bool Craft(ref ProfileData profile, FarmAction request, PlayerSession session, long now, out string message)
+    private static bool Craft(ref ProfileData profile, FarmAction request, PlayerSession session, long now, int homeTier, out string message)
     {
         var recipe = RecipeCatalog.Find(request.recipe);
         if (recipe is null) { message = "Unknown recipe."; return false; }
@@ -480,17 +480,20 @@ public static class GameRules
                 .Select(cost => (cost.Value - Inventory.Count(carried, cost.Key)) + " " + ItemCatalog.Get(cost.Key).Name));
             return false;
         }
-        if (!ProfileRules.CanCarry(profile, recipe.Output, recipe.OutputCount))
+        // A better cottage cooks better and, at the top, in bigger batches. Only its own hearth counts.
+        var cottageFire = recipe.Station == "hearth" && InteriorCatalog.Find(session.InteriorId)?.Id == HomeRules.CottageId;
+        var outputCount = recipe.OutputCount + (cottageFire ? HomeRules.ExtraPortions(homeTier) : 0);
+        if (!ProfileRules.CanCarry(profile, recipe.Output, outputCount))
         {
             message = "Your pack is full.";
             return false;
         }
 
         var precision = Math.Clamp(request.precision < 0 ? .55f : request.precision, 0, 1);
-        var effective = precision * (1 - recipe.Difficulty * .25f);
+        var effective = Math.Min(1f, precision * (1 - recipe.Difficulty * .25f) + (cottageFire ? HomeRules.CookQuality(homeTier) : 0f));
         var tier = Quality.Tier(effective);
         var items = Inventory.Take(profile.Items, recipe.Cost);
-        items = Inventory.Add(items, recipe.Output, recipe.OutputCount);
+        items = Inventory.Add(items, recipe.Output, outputCount);
         var quality = new Dictionary<string, float>(profile.Quality, StringComparer.Ordinal);
         var best = quality.TryGetValue(recipe.Output, out var previous) ? Math.Max(previous, effective) : effective;
         quality[recipe.Output] = best;
