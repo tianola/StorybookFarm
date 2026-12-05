@@ -41,6 +41,7 @@ Coverage: `SeasonTests`, `WorldTests`.
 - Costs: `StartingCoins = 30`, `StartingSeeds = 6`, seed price 3, harvest price 8, base plot cost
   12 with a rising step every 4 plots (`PlotBuildCost`).
 - Verbs: `plant`, `water`, `harvest`, `tend`, `sell`, `buySeeds`, `buildPlot`.
+- Property upgrades and decorations (`upgrade`, `placeDecor`, `removeDecor`) are in `Docs/PROPERTY.md`.
 - Growth is stored as `ReadyAtUnixMs`; `stage` is computed at snapshot time from the season-aware
   grow duration (`DefaultGrowSeconds = 60` base).
 - Market interaction requires standing within `MarketRadius = 3` of `(6, -3)`.

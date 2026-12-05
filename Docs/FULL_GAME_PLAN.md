@@ -125,8 +125,9 @@ expanded direction in §1.1. New scope should be added as connected, testable ve
 2. **Expandable farm — first slice implemented.** `B` toggles placement; `E`/the action button places
    adjacent grid beds. Server validates range, adjacency, collisions, cost and cap (256); snapshots
    stream saved positions. Version 3 saves migrate the six authored beds to version 4. The gold
-   placement outline is live; add property boundaries, storage/building upgrades and performance
-   limits in follow-up slices.
+   placement outline is live. Property boundaries, barn and well upgrades and decorations are in
+   (server, snapshot and the `U` screen; `Docs/PROPERTY.md`); decorations still have no model in the
+   world, and performance limits are a follow-up slice.
 3. **Daily rhythm — done (2026-11, server + client + 11 pinned tests).** The server clock now
    drives village life through `Server/Rhythm.cs`, one pure owner: market stall trades
    07:00–19:00, office shifts run 08:00–17:00, shop counters keep their room's open hours,

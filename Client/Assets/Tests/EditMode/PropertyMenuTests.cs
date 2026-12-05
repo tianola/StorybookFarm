@@ -102,4 +102,43 @@ namespace StorybookFarm.Client.Tests
             Assert.That(remove.plotId, Is.EqualTo(4));
         }
     }
+
+    // The screen is a real panel of the HUD, so these build one and drive it the way the keys do:
+    // Escape in FarmGame calls ToggleProperty(false) along with the other panels.
+    public sealed class PropertyPanelTests
+    {
+        private FarmUi ui;
+        private GameObject hud;
+
+        [SetUp] public void Build()
+        {
+            ui = new FarmUi();
+            ui.Build("Tester", "http://127.0.0.1:1");
+            hud = GameObject.Find("Valley HUD");
+        }
+
+        [TearDown] public void Clear()
+        {
+            if (hud != null) Object.DestroyImmediate(hud);
+        }
+
+        [Test] public void OpeningTheScreenCountsAsAnOpenPanelAndEscapeClosesIt()
+        {
+            Assert.That(ui.PropertyOpen, Is.False);
+            ui.ToggleProperty(true);
+            Assert.That(ui.PropertyOpen, Is.True);
+            Assert.That(ui.PanelsOpen, Is.True);   // movement and the action keys stand down while it is up
+            ui.ToggleProperty(false);               // what the Escape key does
+            Assert.That(ui.PropertyOpen, Is.False);
+            Assert.That(ui.PanelsOpen, Is.False);
+        }
+
+        [Test] public void ToggleWithoutAnArgumentFlipsIt()
+        {
+            ui.ToggleProperty();
+            Assert.That(ui.PropertyOpen, Is.True);
+            ui.ToggleProperty();
+            Assert.That(ui.PropertyOpen, Is.False);
+        }
+    }
 }

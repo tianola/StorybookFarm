@@ -7,6 +7,25 @@ document, so a squashed or amended branch can move a hash without changing what 
 
 ---
 
+## 2026-12-05 — property: land, barn, well and decorations
+
+The farm can now grow past its first fence. The server takes `upgrade` (land, barn, well),
+`placeDecor` and `removeDecor`; a `property` block rides on every snapshot; and `U` opens a screen
+that buys and places them. Full description in `Docs/PROPERTY.md`.
+
+- `Server/FarmUpgrades.cs`, `Server/FarmRules.cs`, `Server/FarmService.cs`, `Shared/Runtime/Contracts.cs`:
+  the three upgrades, the decoration shelf, the property line for new beds, the barn cap on harvest
+  and the well's effect on growth. Commit `90aa387`; save version 8 and `TierCovering` came with
+  `50d714f`.
+- `Client/Assets/Scripts/FarmUiProperty.cs`, `PropertyMenu.cs`, small hunks in `FarmUi.cs` and
+  `FarmGame.cs`: the screen, build-mode placement and Take down nearest. Commit `08e2ae2`; Escape
+  closing it followed.
+- Tests: `FarmUpgradeTests` (8), Unity `PropertyMenuTests` (9) and `PropertyPanelTests` (2). The
+  decoration shelf is pinned on both sides.
+- Not done: no world model for decorations, no drawn boundary, charm has no effect.
+
+---
+
 ## 2026-12-03 — soil that runs out, a map that agrees with itself, staying joined across a rewind
 
 Worked day (two sessions). Everything below went into one commit, `501618d` — 42 files,

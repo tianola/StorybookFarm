@@ -256,6 +256,7 @@ LocalData/              save file, lock file, launcher and server logs
 | --- | --- |
 | `Docs/ARCHITECTURE.md` | layers, request lifecycle, transactions, persistence, determinism |
 | `Docs/GAMEPLAY_SYSTEMS.md` | every implemented rule system with its files and invariants |
+| `Docs/PROPERTY.md` | land, barn, well and decoration upgrades: numbers, rules, save and the `U` screen |
 | `Docs/HTTP_API.md` | endpoints, auth, status codes, rate limits, snapshot semantics |
 | `Docs/CODEBASE_MAP.md` | file-by-file responsibilities and entry points |
 | `Docs/DEVELOPMENT_WORKFLOW.md` | build/test/harness workflow, how to add features, debugging |

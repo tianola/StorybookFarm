@@ -534,7 +534,7 @@ namespace StorybookFarm.Client
             {
                 if (buildMode) ToggleBuildMode();
                 ui.ToggleCraft(false); ui.ToggleShop(false); ui.ToggleBag(false); ui.HideNpc();
-                ui.HideContainer(); ui.CloseTrade(); ui.ToggleMap(false);
+                ui.HideContainer(); ui.CloseTrade(); ui.ToggleMap(false); ui.ToggleProperty(false);
             }
             if (!ui.IsTyping && !ui.PanelsOpen && session.Connected)
             {
