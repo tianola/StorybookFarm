@@ -252,7 +252,10 @@ the beast) and volley (a circle on the spot the prey stood when the wind-up bega
 announces itself: the beast locks an aim, holds still for the wind-up, then resolves against
 whoever is still inside the shape. Three archetypes use one style each (ram charges, toad spits and
 keeps 6 m off, brute slams), and nine bosses, one per region, rotate two or three (`Styles`).
-Below half health a boss recovers 30 % faster; wind-ups never shrink. A landed player blow freezes
+Below half health a boss recovers 30 % faster; wind-ups never shrink. Two bosses also get a second
+phase (`CombatRules.PhaseTwo`): the Ruined Warden adds a nova, a slam-shaped ring of 5.5 m with a
+1.4 s wind-up (the client draws it as a slam), and the Meadow Matriarch starts to charge. The first
+phase's rotation stays whole, so the new attack is added rather than swapped in. A landed player blow freezes
 the beast for `HitStopMs` (33 ms) and pushes a pending attack back by the same amount, and one
 beast hit per player per `InvulnerableMs` (500 ms) is applied across all beasts, so a pack or a
 combo cannot land twice on the same frame. Enemy ids 11-27 are new; ids only ever grow, and a farm
@@ -273,7 +276,10 @@ hit-stop delay, i-frame window, enrage cooldown, old save gains the beasts), `Wo
   wyrms and tyrants), the charge lane is five rings and the volley a ring at the aim point, and the
   client holds a struck beast for 33 ms. Check readability at normal camera distance and at night.
 - Damage, health and respawns are a first pass. Tune only after a played week.
-- Bosses share the generic `StopRadius` approach; none of them has a phase or an arena yet.
+- Seven bosses still have one phase, and none has an arena (a bounded ring the player cannot be
+  chased out of). The nova's 5.5 m is the first piece of "space"; a leash-like boundary is not built.
+  The Warden's and the Matriarch's phase changes are proven in `CombatTests` as rotation and geometry,
+  not yet watched in a live fight.
 - The state-only share of a four-player poll is 0.604 of the whole (the floor is 0.62) and a
   four-player snapshot is about 39.9 KB against a 40 KB budget. A numeric field cannot be omitted,
   only zeroed, so the next saving is a smaller `EnemySnapshot` for beasts that are idle and far away.
