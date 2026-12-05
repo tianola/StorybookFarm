@@ -39,9 +39,16 @@ Coverage: `SeasonTests`, `WorldTests`.
   inside a radius, minimum spacing from the cottage/market, and the original six positions
   preserved exactly. A tampered save fails validation instead of producing a broken farm.
 - Costs: `StartingCoins = 30`, `StartingSeeds = 6`, seed price 3, harvest price 8, base plot cost
-  12 with a rising step every 4 plots (`PlotBuildCost`).
+  24 (`PlotBuildBaseCost`) rising by 6 every 4 plots (`PlotBuildCost`; 85e61bc, pinned by
+  `EconomyTuningTests`).
+- Seasonal demand (023be7c): `FarmRules.DemandPercent(season, item)` scales sale prices per item
+  kind, for example winter crops 150 %, autumn crops 75 %, spring eggs 125 %, summer berries 75 %;
+  unlisted pairs pay 100 %. `CropQuality` shifts a harvested crate's quality by the season.
+  Hens can be fed with `feed` (`Server/Wildlife.cs`). Coverage: `Tests/SeasonMarketTests.cs`.
 - Verbs: `plant`, `water`, `harvest`, `tend`, `sell`, `buySeeds`, `buildPlot`.
 - Property upgrades and decorations (`upgrade`, `placeDecor`, `removeDecor`) are in `Docs/PROPERTY.md`.
+- The cottage tier (`upgrade` with `item = "home"`), hearth cooking and the buyable hillside cabin
+  (`buyHome`) are in `Docs/HOME.md`.
 - Growth is stored as `ReadyAtUnixMs`; `stage` is computed at snapshot time from the season-aware
   grow duration (`DefaultGrowSeconds = 60` base).
 - Market interaction requires standing within `MarketRadius = 3` of `(6, -3)`.
@@ -135,10 +142,21 @@ Two distinct verbs:
 - A downed victim respawns at the homestead with 50 health; the attacker does not loot them.
 
 ### Law
-`CrimeService`/`ProfileRules`: `rob` (60 s cooldown, 15 coins), `payFine`, wanted stars decay over
+`ProfileRules`: `rob` (60 s cooldown, 15 coins), `payFine`, wanted stars decay over
 time and block some services. `togglePvp` is refused inside interiors.
 
 Coverage: `GameplayTests`, `PlaythroughTests`, `scenario combat`.
+
+### Beast attacks, bosses and telegraphs (5ca1991)
+`Server/Combat.cs` holds each attack as data: `bite` (follows its prey), `charge` (a lane),
+`slam` (a ring around the beast) and `volley` (a circle where the prey stood). Every attack locks
+an aim and holds for a wind-up the client draws on the ground, then hits only whoever is still
+inside. Rams charge, toads volley, brutes slam; nine bosses, one per region, rotate two or three
+styles and recover faster below half health. A landed player blow holds the beast for
+`HitStopMs = 33`; one beast hit per player per `InvulnerableMs = 500`. Enemy ids 11–27 are new,
+and an older save gains them at full health. Each beast's kind and name travel once in the join
+catalogue (34b8825). Coverage: `CombatTests`, `WorldTickTests`, `WorldCatalogTests`. Details and
+open items: `OPEN_WORK.md` §1 G.
 
 ## 6. Enemy AI (server-side)
 
@@ -209,6 +227,10 @@ See `OPEN_WORK.md` for what is deliberately missing (autonomous damage, fleeing 
   player with that quest active receives the same delta, clamped to the objective, in the same
   save transaction (`FarmService.ShareQuestProgress`).
 - Prerequisites are exposed on the NPC snapshot so the client can explain locked quests.
+- **Story arcs (2989555):** the six arcs are chained through `PrerequisiteId`; the last ones send
+  the player into the ruin vaults (Warden's key, Vault Keeper, beacon quests with Orrin, Ysolt and
+  Anselm). `StoryArcTests` walks the chain; a test that uses a chained quest must seed its
+  prerequisite as completed.
 - **Regional expeditions:** all nine wild regions have content, and six of them have a local
   giver whose objective names one specific node there — `gatherNode` counters only advance for
   that node id, so the same item from anywhere else does not count. The coast and grotto tasks
@@ -226,7 +248,9 @@ Coverage: `QuestTests` (including the six regional-expedition theory rows), `Exp
 
 ## 8. Interiors and containers
 
-- `InteriorCatalog.All` defines 8 rooms; each lives at a fixed offset in the same coordinate
+- `InteriorCatalog.All` defines 11 rooms (cottage, smithy, shop, office, inn, clinic, police,
+  ruinhall, the key-locked dungeon rooms `ruindepths1` and `ruindepths2`, and the deedable
+  `cabin`); each lives at a fixed offset in the same coordinate
   space (`baseX = 400 + index * 26`) so one snapshot and one movement clamp cover both worlds.
 - Entry requires standing at the door within `EnterRadius` and the room being open
   (per-room hours, e.g. smithy 7–19). Entering dismounts and parks the vehicle at the exit.

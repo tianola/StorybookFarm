@@ -14,8 +14,10 @@ Line counts change; the responsibilities do not.
 | `Program.cs` | process entry | `AppHost.Build(args).Run()` |
 | `AppHost.cs` | HTTP host: endpoint mapping, method guards, rate limiting, loopback guards, diagnostics endpoint, content bootstrap, config parsing (`Farm:SavePath`, `Farm:GrowSeconds`, `Farm:ModsPath`, `Farm:DiagnosticsToken`, `Farm:JournalPath`, `Farm:ProbeVehicle`), shutdown summary | `Build`, `ResolveUrls`, `GuardAgainstPublicExposure`, `ReadGrowSeconds` |
 | `FarmService.cs` | the single world instance: sessions, `gate` lock, join/leave/reclaim, transaction on `Act`, snapshot assembly, static view cache, quest sharing, claim hashing, vehicle persistence, probe grant | `Join`, `GetFarm`, `Move`, `Act`, `Leave`, `BuildSnapshot`, `Snapshot` |
-| `FarmData.cs` | persisted world document (version 7) + normalization/migration | `FarmData`, `Normalize`, `Copy`, `FarmData.CurrentVersion` |
-| `FileFarmStore.cs` | atomic JSON persistence, 1 MiB limit, exclusive lock file, validation | `Load`, `Save`, `Validate`, `IFarmStore` |
+| `FarmData.cs` | persisted world document (version 8) + normalization; also `HomeTier`, `Deeds` | `FarmData`, `Normalize`, `Copy`, `FarmData.CurrentVersion` |
+| `FileFarmStore.cs` | atomic JSON persistence, 1 MiB limit, exclusive lock file, validation, archive on New game | `Load`, `Save`, `Validate`, `Archive`, `IFarmStore` |
+| `SaveMigrations.cs` | forward-only, one-version-at-a-time save migrations | `SaveMigrations` (coverage test fails while a version has no step) |
+| `BootBackups.cs` | dated copy of the save on each boot into `Backups/`, keeps 5 | `Rotate`, `List`, `Folder` |
 | `AtomicFile.cs` | durable write helper (temp + flush + replace/rotate) | `Write`, used by the store and logs |
 | `ApiResult.cs` | `(status, value, error)` result carrier | `Success`, `Failure` |
 
@@ -24,12 +26,18 @@ Line counts change; the responsibilities do not.
 | File | Responsibility | Key entry points |
 | --- | --- | --- |
 | `GameRules.cs` | every non-farm verb: validation, apply switch, gathering, crafting, survival verbs, combat, vehicles, work/law, shops, quests, interiors, containers, emotes, pings, trades; collapse/respawn preamble | `Validate`, `Apply`, `Attack`, `Strike`, `Gather`, `Craft`, `Work`, `Rob` |
-| `FarmRules.cs` | farm beds: plot geometry/validation, costs, season growth/yield, market prices | `Farming`, `GrowMilliseconds`, `ValidPlotLayout`, `PlotPosition`, `PlotBuildCost` |
+| `FarmRules.cs` | farm beds: plot geometry/validation, costs, season growth/yield, seasonal demand and crop quality, routing of `upgrade`/decor verbs | `Farming`, `GrowMilliseconds`, `ValidPlotLayout`, `PlotPosition`, `PlotBuildCost` |
 | `Profile.cs` | persisted player progression: needs, health, skills, carry weight, outfits, damage, xp, wanted stars | `ProfileRules.Survival`, `Damage`, `AddXp`, `SkillLevel`, `AttackPower`, `CanCarry` |
-| `Enemies.cs` | enemy AI: constants, `EnemyBrain`, `EnemySimulation` tick, perception, pack alert | `EnemySimulation.Step`, `Brain`, `Position`, `Alert` |
-| `Interiors.cs` | room catalog and geometry, enter/exit rules, container transfer model | `InteriorCatalog`, `InteriorRules`, `ContainerRules` |
+| `Enemies.cs` | enemy AI: constants, `EnemyBrain`, `EnemySimulation` tick, perception, pack alert, boss cooldowns | `EnemySimulation.Step`, `Brain`, `Position`, `Alert` |
+| `Combat.cs` | beast attacks as data (bite, charge, slam, volley), wind-ups, hit-stop, i-frames, boss enrage | `CombatRules`, `AttackStyle` |
+| `FarmUpgrades.cs` | land, barn, well upgrades and decorations | `FarmUpgrades.Apply` (see `Docs/PROPERTY.md`) |
+| `Home.cs` | cottage tier, sleep healing, chest capacity, hillside cabin deed | `HomeRules.Upgrade`, `HomeRules.WithChestCapacity`, `CabinId` (see `Docs/HOME.md`) |
+| `Wildlife.cs` | farm animals and wild critters, hen feeding | `feed`, `coax` |
+| `Guide.cs` | nine-goal newcomer guide | |
+| `WorldTicker.cs`, `SnapshotStream.cs` | 20 Hz world tick; `/api/stream` WebSocket push | |
+| `Interiors.cs` | 11 rooms (incl. dungeon `ruindepths1/2`, deedable `cabin`), geometry, enter/exit and key rules, container transfer model | `InteriorCatalog`, `InteriorRules`, `ContainerRules` |
 | `Items.cs` | item and recipe catalogs, shop stock, inventory helpers, tool/quality stats | `ItemCatalog`, `RecipeCatalog`, `Inventory` |
-| `Npcs.cs` | villagers and quest catalog/definitions | `NpcCatalog`, `QuestCatalog` |
+| `Npcs.cs` | villagers and quest catalog/definitions, story arcs chained by `PrerequisiteId`, expedition quests | `NpcCatalog`, `QuestCatalog` |
 | `Rhythm.cs` | daily schedule: shop/shift hours, villager posts, daily chore rotation | `Stage`, `DailyQuest`, hour constants |
 | `GameWorld.cs` | authored layout: nodes, enemies, POIs, vehicles, village/spawn, bounds, clock; regional content must align to shared anchors | `WorldClock.At`, `Node`, `Enemy`, `Vehicle`, `InSafeZone` |
 | `Trades.cs` | per-session barter offers, expiry, atomic exchange | `TradeRules`, `TradeOffer` |
@@ -46,8 +54,6 @@ Line counts change; the responsibilities do not.
 | `Diagnostics.cs` | fixed-ring p50/p95/p99 for requests, snapshot build and save, status histogram, snapshot bytes, summary |
 | `CommandJournal.cs` | opt-in record of pre-command worlds + command envelopes |
 | `JournalReplay.cs` | deterministic clock and replay driver used by journal tests |
-| `CrimeService.cs` | **unused legacy** wanted-level helper (gameplay law lives in `GameRules`/`Profile`); no call sites — candidate for deletion |
-| `VehicleService.cs` | **unused legacy** in-memory vehicle spawner; the shipped model is profile + session state — candidate for deletion |
 | `PlayerSession.cs` | connection state: position, movement maths, vehicle in use, emote/ping, trade offers, command receipts, capture/restore, respawn |
 
 ## Shared
@@ -55,11 +61,12 @@ Line counts change; the responsibilities do not.
 | File | Responsibility |
 | --- | --- |
 | `Shared/Runtime/Contracts.cs` | every wire DTO + `WorldBounds`. Plain `[Serializable]` classes, public fields — Unity `JsonUtility` compatible. **Additive changes only.** |
+| `Shared/Runtime/WorldCollision.cs` | swept-circle pond collision with shore sliding, used by server and client prediction |
 | `Shared/Runtime/WorldRegionAnchors.cs` | shared nominal biome bearings, reaches and radii used by `WorldGen` and server content alignment; not wire data |
 | `Shared/Runtime/StorybookFarm.Protocol.asmdef` | Unity assembly definition so the client sees the contracts as a package |
 | `Shared/package.json` | package id `com.storybookfarm.protocol` |
 
-## Tests (`Tests/`, xUnit; 348 pass as of 2026-12-03)
+## Tests (`Tests/`, xUnit; 479 pass as of 2026-12-05)
 
 | File | Covers |
 | --- | --- |
@@ -88,12 +95,21 @@ Line counts change; the responsibilities do not.
 | `LogVolumeTests.cs` | log noise stays bounded |
 | `ContentTests.cs` | pack validation, hashing, duplicate refusal, catalogs |
 | `ProbeVehicleTests.cs` | dev-only probe vehicle grant and limits |
+| `SeasonMarketTests.cs`, `SoilTests.cs` | seasonal demand, crop quality, hen feeding; soil drain/fallow/compost |
+| `SaveMenuTests.cs`, `SaveMigrationTests.cs` | `/api/save`, `/api/new-farm` and archiving; migration steps and boot backups |
+| `StoryArcTests.cs` | the six-arc chain and the ruin vault levels |
+| `HearthTests.cs`, `HomeTests.cs`, `FarmUpgradeTests.cs` | hearth cooking, cottage tier and cabin, land/barn/well/decor |
+| `CombatTests.cs`, `EnemyCourageTests.cs`, `WildlifeTests.cs` | attack styles, bosses, hit-stop, i-frames; fleeing; animals |
+| `ExpeditionRouteTests.cs` | pay and placement rules for every gather quest |
+| `EconomyTuningTests.cs`, `WeekEconomyTests.cs`, `CollapseTests.cs` | prices, a played 7-day bot week, collapse on a refused command |
+| `WorldTickTests.cs`, `StreamTests.cs`, `WorldCatalogTests.cs`, `WorldTests.cs`, `GuideTests.cs`, `DiagnosticsTests.cs` | tick, WebSocket stream, join catalogue, world layout, guide, diagnostics |
 
 ## Tools
 
 | File | Purpose |
 | --- | --- |
-| `Tools/scenarios.ps1` | end-to-end harness: 9 scenarios on `127.0.0.1:5299`, fresh save per scenario, JSON artifacts, pass/fail summary; `profile` writes its measured baseline |
+| `Tools/scenarios.ps1` | end-to-end harness: 10 scenarios on `127.0.0.1:5299` (incl. `pond`), fresh save per scenario, JSON artifacts, pass/fail summary; `profile` writes its measured baseline |
+| `Tools/soak.ps1`, `Tools/soak-4h.ps1` | four-player load and soak on `127.0.0.1:5298`: memory, save, census, prune/rejoin; `Artifacts/soak/run-<ts>/summary.json` |
 | `Tools/camera-probe.ps1` | camera speed/height measurements against a running player |
 | `Tools/generate-audio.py` | generates the shipped audio loops |
 
@@ -107,6 +123,10 @@ Boot / orchestration:
 | `FarmGame.cs` | per-frame input → session axes, prediction vs server correction, camera, prompts |
 | `FarmSession.cs` | the only coroutine that talks HTTP; beacon-style polling, reconnect, join, actions |
 | `FarmFocus.cs` | coarse connection state driving UI affordances |
+| `MainMenu.cs` | title menu: Continue, New game, Quit (reads `/api/save`) |
+| `HomeFocus.cs` | in-world offers: buy the cabin, improve the cottage |
+| `PropertyMenu.cs`, `FarmUiProperty.cs` | `U` property screen logic and its `FarmUi` partial |
+| `ModalNavigation.cs`, `ControlFocus.cs` | controller focus inside the active panel |
 
 Presentation:
 
@@ -128,6 +148,9 @@ Art / world:
 | `Atmosphere.cs`, `AmbientLife.cs`, `AudioDirector.cs` | sky/sun/fog from server clock, particles, generated audio |
 | `World/WorldGen.cs`, `World/OpenWorldView.cs`, `World/BiomeCatalog.cs` | seeded regions, authored village/landmarks, biome definitions |
 | `SampleTour.cs` | cinematic capture tour (`-sampleTour`) used for visual review |
+| `FarmPlaytest.cs`, `HighlandsPlaytest.cs` | opt-in real-client drivers (`-farmPlaytest`, `-highlandsPlaytest`) |
+| `CharacterRig.cs`, `ModelLibrary.cs`, `WorldMarker.cs` | poseable rigs and action motion, model lookup, ground markers |
+| `CameraObstacles.cs`, `CombatReview.cs` | **uncommitted** (2026-12-05): camera scenery clearance and the `-combatReview` fixture |
 | `ClientContent.cs`, `ClientLogic.cs` | `/api/content` wire shapes; input/pointer abstractions |
 
 Editor (`Client/Assets/Editor`):
@@ -153,7 +176,7 @@ Unity.exe -batchmode -quit -projectPath Client \
 | --- | --- |
 | `Start-StorybookFarm.ps1` | dev launcher: verifies the dotnet/PID identity it later stops, starts the server on 5274, health-checks it, launches the player, rotates logs |
 | `Play-StorybookFarm.cmd` | convenience wrapper for the launcher |
-| `HANDOFF.md` | entry point for a new engineer/agent |
+| `HANDOFF.md` | entry point for a new engineer/agent (long history in `Docs/HANDOFF_HISTORY.md`) |
 | `HANDOVER_2026-10-23.md` | historical snapshot, stale |
 | `Mods/sample-pack/` | example data-only pack (`mod.json`, `items.json`, `recipes.json`) |
 | `LocalData/` | save (`farm.json`), lock, launcher/server logs |

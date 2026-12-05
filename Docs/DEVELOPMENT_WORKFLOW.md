@@ -18,7 +18,7 @@ the repository root (`C:\DATA\Games\StorybookFarm`).
 ### Level 1 — rules (seconds)
 ```bash
 dotnet build Server -v q --nologo        # expect: 0 Warning(s), 0 Error(s)
-cd Tests && dotnet test -v q --nologo    # 348 passed on 2026-12-03; expect all current tests green
+cd Tests && dotnet test -v q --nologo    # 479 passed on 2026-12-05; expect all current tests green
 ```
 
 ### Level 2 — one end-to-end scenario (tens of seconds)
@@ -38,15 +38,44 @@ and can keep a second client alive during travel with `-KeepAliveToken`.
 ```bash
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tools/scenarios.ps1
 ```
-Nine scenarios: `farm`, `trade`, `interior`, `combat`, `reconnect`, `ping`, `hunt`, `soak`,
-`profile`. Expect `9/9` PASS. Two are long: the soak's `-SoakSeconds` (default 40) sets its load
+Ten scenarios: `farm`, `pond`, `trade`, `interior`, `combat`, `reconnect`, `ping`, `hunt`, `soak`,
+`profile`. Expect `10/10` PASS. Two are long: the soak's `-SoakSeconds` (default 40) sets its load
 window and `-SoakIdlePrune` adds the ~128 s idle-prune phase; the profile's `-ProfileSeconds`
 (default 30) sets how long it samples `/diagnostics` and how much of a baseline it records in
 `Artifacts/scenarios/run-<timestamp>/profile/profile.json` (see `Docs/PERFORMANCE.md`). Run either
 alone with `-Scenario soak` / `-Scenario profile`. The runner always finishes every scenario and
 always writes artifacts, even after a failure.
 
+Profile sample series and final diagnostics are written before budget assertions, including on
+failure. `-Scenario profile -ProfileSeconds 1` deliberately fails insufficient load and can verify
+that the nested `profile/profile.json` survives. Do not report that negative check as a gameplay
+failure or a passing benchmark. The normal 30-second run still applies every existing budget.
+
 ### Unity EditMode
+
+Real-client farming scenario: start a dedicated server on 5274 with a fresh save and
+`--Farm:GrowSeconds=8`, then launch the visible Windows player with
+`-farmPlaytest <absolute-output-directory>`. The opt-in driver uses FarmGame movement input and
+FarmSession commands for approach → plant → water → grow → harvest → market → sell. It writes
+`result.json` with authoritative seed/currency checks and action PNGs. Allow up to 90 seconds.
+It requires starter bed 0 to be empty and validates a fresh farm's sale revenue. This exercises
+client prediction, rendering and HTTP, but does not validate keyboard/touch hardware input.
+
+Real-client Highlands encounter: start a dedicated server on 5274 with a fresh save and no
+probe grants, then run a visible player with `-highlandsPlaytest <absolute-output-directory>`
+and `-logFile <absolute-output-directory>/player.log`. Allow up to 150 seconds; first run takes
+70.4 seconds. It walks from spawn to the region, approaches wolf 5, stops on a real warning,
+checks the warning due time precedes a damaging bite, escapes north and verifies targeting
+ends. `result.json` includes health/timestamps, warning lead, and camera-to-head obstruction
+samples near Highlands; four PNGs capture arrival/warning/bite/escape. Obstruction counts are
+diagnostic and do not determine the encounter PASS. Inspect them separately. No actual mount,
+hardware input or performance benchmark is implied. Stop only the owned player/server after
+the terminal report; the player remains open. Avoid combining this flag with other input drivers.
+
+Combat rendering fixture: launch the visible Windows review player with
+`-combatReview <absolute-output-directory>` to capture idle/chasing/preparing/fleeing states.
+It uses synthetic snapshots and the real actor views, skips server connection and writes no
+save. Use it for geometry/marker visibility; use actual gameplay for timing, damage and control.
 
 On the current machine, run Unity batch tests with `-runTests -testPlatform EditMode` and write
 XML output under `Artifacts/`. The command may return before its Unity process exits: wait for that
@@ -178,3 +207,26 @@ End every change with:
 2. the exact commands you ran and their results (build/tests/scenarios, with counts);
 3. what you did **not** verify (Unity visuals, framerate, mobile, manual play);
 4. any remaining risk or follow-up.
+
+## 12. Offline regional camera traversal
+
+Use the latest Windows review build with a separate output directory per run. This opt-in
+probe uses normal client prediction/camera/scenery streaming, starts at a seeded wild-region
+centre and executes the existing short northbound movement script:
+
+```powershell
+Artifacts\Windows-review\StorybookFarm.exe -cameraProbe -cameraProbeRegion Highlands -cameraProbeDir Artifacts\highlands-review -perfProbe 15 -perfDiscard 2 -perfUncapped -logFile Artifacts\highlands-review\player.log -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
+```
+
+Create the directory first; prefer absolute output/log paths in automation. Valid region values:
+Pinewood, Wood, Grotto, Coast, Meadow, Highlands, Ruins, Marsh, Badlands. The offline seed is
+20261023; `CameraProbeStart` logs the chosen centre. `-cameraProbeRegion` only affects offline
+`-cameraProbe`, not `-cameraProbeNet`. Speed phases approximate faster travel without mounting
+vehicles, and there are no server actors. Do not report this as networked physics/combat evidence.
+
+Wait for both `StorybookFarm.PerfDist` and `StorybookFarm.CameraProbe` in the same live log.
+The probe does not exit the player: stop only the process started for that run after both reports.
+Do not launch a duplicate because an observation call timed out. Frame samples cover 15 seconds
+after discard/guard; camera metrics cover the full script. PNG capture is skipped while perf
+probing. Preserve hitches even when a repeat is clean; record thresholds, build, hardware and
+settings. Numeric camera smoothness does not prove continuous visibility or human comfort.

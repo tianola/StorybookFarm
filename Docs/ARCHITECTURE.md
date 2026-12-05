@@ -101,8 +101,14 @@ The split is the design rule: **anything a restart may legitimately forget stays
   move/rotation semantics). After a load that used the backup, the rotation is skipped once so
   the corrupt main file can never overwrite the good backup.
 - Serialization is camelCase, indented, `UnmappedMemberHandling.Disallow`, with `[JsonRequired]`
-  on identity fields; save-format migrations run in `FarmData.Normalize`, keyed by
-  `CurrentVersion` (currently 5).
+  on identity fields. `CurrentVersion` is 8 (2026-12-05). `SaveMigrations` walks an older save
+  forward one version at a time (an identity step when a change is purely additive), then
+  `FarmData.Normalize` repairs what it can; `SaveMigrationTests` fails while a version has no step.
+- On every boot with a save that parses, `BootBackups.Rotate` copies it to
+  `<save folder>/Backups/<name>-boot-<utc stamp>-NN.json`, skipping a copy identical to the newest
+  and keeping 5. This covers a whole bad session or a bad migration, which `.bak` does not.
+- `POST /api/new-farm` (refused while anyone is connected) archives the current save through
+  `FileFarmStore.Archive` before the fresh farm is written, and reports where it went.
 
 `CommandJournal` (opt-in via `--Farm:JournalPath=...`) records the pre-command world and each
 command envelope (never tokens) so `JournalReplay` can re-run a session and compare revision

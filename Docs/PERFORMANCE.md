@@ -1,5 +1,14 @@
 # Performance Profile
 
+
+**Open on 2026-12-05 evening.** (1) Rerun the Pinewood 1080p probe with Blender and every other GPU
+user closed (check `\GPU Engine(*)\Utilization Percentage` first); the numbers below were taken on
+a shared GPU or reconstructed after the fact. (2) Read the 4-hour soak at
+`Artifacts/soak/run-20261205-164525/summary.json` (started 16:45 Athens, `Tools/soak-4h.ps1`,
+heap capped at 100 MB). Short soaks: `run-20261205-163949` passed (memory slope 41.7 MB/h);
+`run-20261205-163517` failed only the memory check (1284 MB/h, no heap cap). (3) The scenario
+`profile` p99 tail (§ "Server profile gate" below).
+
 ## Pinewood slow-frame investigation: display, VSync, caps and background load — 2026-12-05
 
 Same scene, build and settings as the section below (PC tier, held `13-pinewood`, 1920×1080,

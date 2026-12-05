@@ -16,6 +16,8 @@ All bodies are JSON, camelCase (Unity `JsonUtility` field names). Error bodies a
 | GET | `/health` | – | 200 `ok` (text) | readiness probe used by the launcher and harness |
 | GET | `/diagnostics` | optional token | 200 counters | loopback-only percentiles, status counts, session summary |
 | GET | `/api/content` | – | 200 manifest | item shop, item catalog, recipe catalog + content hash |
+| GET | `/api/save` | – | 200 `SaveSummary` | title-menu summary of the save before anyone joins: started, day, season, coins, harvest, plots, farmers, online |
+| POST | `/api/new-farm` | – | 200 `SaveSummary` | start a fresh farm; refused while anyone is connected; the old save is archived first and its path returned |
 | POST | `/api/join` | – | 200 `JoinReply` | claim a name, get a token and the first snapshot |
 | GET | `/api/farm` | Bearer | 200 `FarmSnapshot` | poll the world view (steps the simulation only when the world tick is off) |
 | GET (WebSocket) | `/api/stream` | Bearer | 101, then text frames | pushes this session's `FarmSnapshot` `Farm:StreamHz` times a second (default 10). A plain GET gets 400; a bad token gets the normal 401 before the upgrade; an expired session is closed with status 4401. Frames are the same JSON as `/api/farm`. |
@@ -104,8 +106,10 @@ plus the latest snapshot, so the client can always re-render and show the messag
 
 ### Farm verbs (routed to `FarmRules`)
 
-`plant`, `water`, `harvest`, `sell`, `buySeeds`, `buildPlot` — these take `plotId` and are
-validated against the saved plot layout.
+`plant`, `water`, `harvest`, `tend`, `sell`, `buySeeds`, `buildPlot` — the bed verbs take `plotId`
+and are validated against the saved plot layout. `upgrade` (`item` = land, barn, well, or `home`
+for the cottage tier), `placeDecor` and `removeDecor` are routed to `FarmUpgrades` / `HomeRules`;
+see `PROPERTY.md` and `HOME.md`.
 
 ### World verbs (routed to `GameRules`)
 
@@ -113,11 +117,13 @@ validated against the saved plot layout.
 `strike`, `buyVehicle`, `mount`, `dismount`, `refuel`, `repair`, `work`, `payFine`, `rob`,
 `sellItem`, `sellAll`, `buyItem`, `togglePvp`, `acceptQuest`, `turnInQuest`, `enter`,
 `exitInterior`, `store`, `takeItem`, `emote`, `ping`, `tradeOffer`, `tradeAccept`,
-`tradeDecline`.
+`tradeDecline`, `coax`, `feed`, `buyHome`. Cooking is `craft` with a hearth recipe and must be done
+at a hearth.
 
 Outdoors-only verbs (refused indoors with "You are indoors. Step outside to do that."):
-`gather`, `attack`, `strike`, `rob`, `buyVehicle`, `mount`, `refuel`, `repair`, `togglePvp`
-(and `ping`, which has its own indoor refusal).
+`gather`, `attack`, `strike`, `rob`, `buyVehicle`, `mount`, `refuel`, `repair`, `togglePvp`,
+`coax`, `feed`, `buyHome` (and `ping`, which has its own indoor refusal). `attack` is allowed indoors
+only in dungeon rooms (`ruindepths1`, `ruindepths2`).
 
 ## 7. `GET /api/farm` — snapshot semantics
 
