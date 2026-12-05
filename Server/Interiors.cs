@@ -97,7 +97,15 @@ public static class InteriorCatalog
             5f, 4.5f, 0f, 24f, new[]
             {
                 new FixtureDef("beacon", "altar", "The final beacon", 0f, 2.6f, 2.6f)
-            }, "anselm", "emberKey")
+            }, "anselm", "emberKey"),
+        // A second home one player can buy (HomeRules): a bed, a hearth and a private chest.
+        Room("cabin", "Hillside cabin", "home", "Cabin door", -14f, 24f, 2.4f, 10,
+            3.4f, 3f, 0f, 24f, new[]
+            {
+                new FixtureDef("bed", "bed", "Cabin bed", -1.4f, -1f, 2.2f),
+                new FixtureDef("chest", "chest", "Cabin chest", 2.2f, -1.8f, 1.6f, "chest:cabin", 80f),
+                new FixtureDef("hearth", "hearth", "Cabin hearth", 2f, 1.8f, 2f)
+            })
     };
 
     private static readonly Dictionary<string, InteriorDef> Index =

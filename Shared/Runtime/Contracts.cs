@@ -300,6 +300,9 @@ namespace StorybookFarm.Protocol
         public int nextHomeCost;
         public float homeChestKg;
         public int homeSleepHealing;
+        // The hillside cabin (HomeRules): who holds its deed ("" while it is for sale) and its price.
+        public string cabinOwner;
+        public int cabinCost;
         public int charm;
         public DecorSnapshot[] decor;
     }

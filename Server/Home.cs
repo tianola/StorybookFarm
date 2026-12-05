@@ -22,6 +22,65 @@ public static class HomeRules
     private static readonly float[] CookBonus = { 0f, .08f, .16f };
     private static readonly int[] CookPortions = { 0, 0, 1 };
 
+    // A second home that one player owns: the hillside cabin. The deed is bought with the farm's
+    // coins at the cabin door and recorded under the buyer's name; only that player can go in,
+    // so the cabin chest is theirs alone. Its bed heals a fixed amount and its hearth cooks.
+    public const string CabinId = "cabin";
+    public const int CabinCost = 400;
+    public const int CabinSleepHealing = 25;
+
+    public static string? Owner(FarmData farm, string roomId) =>
+        farm.Deeds is not null && farm.Deeds.TryGetValue(roomId, out var owner) && !string.IsNullOrWhiteSpace(owner)
+            ? owner : null;
+
+    // Keeps only deeds for rooms that can be deeded, so a hand-edited save cannot own the inn.
+    public static Dictionary<string, string> CleanDeeds(Dictionary<string, string>? deeds)
+    {
+        var clean = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (deeds is null) return clean;
+        foreach (var pair in deeds)
+            if (pair.Key == CabinId && !string.IsNullOrWhiteSpace(pair.Value)) clean[pair.Key] = pair.Value;
+        return clean;
+    }
+
+    // Null when the player may go through the door, otherwise what to tell them.
+    public static string? EntryRefusal(FarmData farm, InteriorDef room, string player)
+    {
+        if (room.Id != CabinId) return null;
+        var owner = Owner(farm, room.Id);
+        if (owner is null) return "The cabin is for sale: " + CabinCost + " coins at its door.";
+        return owner == player ? null : "The cabin belongs to " + owner + ".";
+    }
+
+    public static bool TryBuyCabin(FarmData farm, string player, float x, float z, ref int coins,
+        out FarmData updated, out string message)
+    {
+        updated = farm;
+        var room = InteriorCatalog.Find(CabinId)!;
+        if (GameWorld.Distance(x, z, room.DoorX, room.DoorZ) > room.DoorRadius)
+        {
+            message = "Walk up to the cabin door to buy it.";
+            return false;
+        }
+        var owner = Owner(farm, CabinId);
+        if (owner is not null)
+        {
+            message = owner == player ? "The cabin is already yours." : "The cabin belongs to " + owner + ".";
+            return false;
+        }
+        if (coins < CabinCost)
+        {
+            message = "The cabin costs " + CabinCost + " coins.";
+            return false;
+        }
+        coins -= CabinCost;
+        var deeds = CleanDeeds(farm.Deeds);
+        deeds[CabinId] = player;
+        updated = farm with { Deeds = deeds };
+        message = "You bought the cabin for " + CabinCost + " coins. Its chest and bed are yours alone.";
+        return true;
+    }
+
     public static int MaxTier => Names.Length - 1;
     public static float CookQuality(int tier) => CookBonus[Math.Clamp(tier, 0, MaxTier)];
     public static int ExtraPortions(int tier) => CookPortions[Math.Clamp(tier, 0, MaxTier)];

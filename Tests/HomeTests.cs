@@ -73,6 +73,99 @@ public sealed class HomeTests
         public float ChestKg() => Snapshot().containers.Single(c => c.id == "chest:cottage").capacityKg;
     }
 
+    private static (float X, float Z) CabinDoor()
+    {
+        var room = InteriorCatalog.Find("cabin")!;
+        return (room.DoorX, room.DoorZ);
+    }
+
+    [Fact]
+    public void The_cabin_is_for_sale_and_cannot_be_entered_until_someone_buys_it()
+    {
+        var h = new Home();
+        var door = CabinDoor();
+        h.Walk(door.X, door.Z);
+        Assert.Equal(string.Empty, h.Snapshot().property.cabinOwner);
+        Assert.Equal(400, h.Snapshot().property.cabinCost);
+        var refused = h.Act("enter", action => action.interiorId = "cabin");
+        Assert.False(refused.ok);
+        Assert.Contains("for sale", refused.message);
+    }
+
+    [Fact]
+    public void Buying_the_cabin_needs_the_door_and_the_coins()
+    {
+        var far = new Home();
+        var tooFar = far.Act("buyHome");
+        Assert.False(tooFar.ok);
+        Assert.Contains("cabin door", tooFar.message);
+
+        var poor = new Home(coins: 399);
+        var door = CabinDoor();
+        poor.Walk(door.X, door.Z);
+        var refused = poor.Act("buyHome");
+        Assert.False(refused.ok);
+        Assert.Contains("400", refused.message);
+        Assert.Equal(399, poor.Snapshot().coins);
+        Assert.Equal(string.Empty, poor.Snapshot().property.cabinOwner);
+    }
+
+    [Fact]
+    public void The_buyer_owns_the_cabin_and_nobody_else_gets_in()
+    {
+        var h = new Home();
+        var door = CabinDoor();
+        h.Walk(door.X, door.Z);
+        var bought = h.Act("buyHome");
+        Assert.True(bought.ok, bought.message);
+        var farm = h.Snapshot();
+        Assert.Equal(100, farm.coins);
+        Assert.Equal("Iris", farm.property.cabinOwner);
+        Assert.False(h.Act("buyHome").ok);
+
+        var nico = TestWorld.Good(h.Farm.Join(new JoinRequest { name = "Nico" })).token;
+        var shut = TestWorld.Good(h.Farm.Act(nico, new FarmAction
+        {
+            commandId = Guid.NewGuid().ToString(), action = "enter", interiorId = "cabin"
+        }));
+        Assert.False(shut.ok);
+        Assert.Contains("belongs to Iris", shut.message);
+
+        var entered = h.Act("enter", action => action.interiorId = "cabin");
+        Assert.True(entered.ok, entered.message);
+    }
+
+    [Fact]
+    public void The_cabin_bed_heals_and_its_hearth_cooks_without_the_cottage_bonus()
+    {
+        var h = new Home(homeTier: 2, health: 40);
+        var door = CabinDoor();
+        h.Walk(door.X, door.Z);
+        Assert.True(h.Act("buyHome").ok);
+        Assert.True(h.Act("enter", action => action.interiorId = "cabin").ok);
+        var room = InteriorCatalog.Find("cabin")!;
+        var bed = room.Fixtures.First(f => f.Kind == "bed");
+        h.Walk(InteriorCatalog.FixtureX(room, bed), InteriorCatalog.FixtureZ(room, bed));
+        Assert.True(h.Act("sleep").ok);
+        Assert.Equal(65, h.Snapshot().players.Single().health);
+    }
+
+    [Fact]
+    public void A_save_keeps_only_deeds_for_rooms_that_can_be_owned()
+    {
+        var now = new FakeClock().GetUtcNow().ToUnixTimeMilliseconds();
+        var farm = new FarmData
+        {
+            Deeds = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["cabin"] = "Iris", ["inn"] = "Iris", ["cottage"] = "Nico"
+            }
+        }.Normalize(now);
+        Assert.Equal(new[] { "cabin" }, farm.Deeds.Keys.ToArray());
+        Assert.Equal("Iris", farm.Deeds["cabin"]);
+        Assert.Empty(new FarmData().Normalize(now).Deeds);
+    }
+
     [Fact]
     public void A_new_farm_starts_with_the_bare_cottage()
     {

@@ -40,7 +40,16 @@ chest, sleep, persistence and clamping).
 
 - The client has no button for `upgrade` with `item = "home"` and does not show the new snapshot
   fields yet.
-- Ownership is the farm's. There is no purchasable second home or per-player deed.
+- Coins are one farm pot, so the cabin is paid from it even though one player owns it.
+- The client draws no cabin building yet and has no buy button.
+
+## The hillside cabin (per-player home)
+
+A second home at the cabin door (-14, 24). `buyHome` at the door costs 400 farm coins and records
+the buyer in `FarmData.Deeds["cabin"]`. Only the owner can enter (others hear "belongs to X", and
+anyone hears "for sale" before it is bought), so the cabin chest (80 kg, `chest:cabin`) is theirs
+alone. Its bed heals 25, its hearth cooks (without the cottage's bonus). A save keeps only deeds for
+deedable rooms. `PropertySnapshot` gains `cabinOwner` and `cabinCost`.
 
 ## Cooking at the cottage hearth
 

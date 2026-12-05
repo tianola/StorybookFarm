@@ -18,7 +18,7 @@ public static class GameRules
         "attack", "strike", "buyVehicle", "mount", "dismount", "refuel", "repair",
         "work", "payFine", "rob", "sellItem", "sellAll", "buyItem", "togglePvp",
         "acceptQuest", "turnInQuest", "enter", "exitInterior", "store", "takeItem",
-        "emote", "ping", "tradeOffer", "tradeAccept", "tradeDecline", "coax", "feed"
+        "emote", "ping", "tradeOffer", "tradeAccept", "tradeDecline", "coax", "feed", "buyHome"
     };
 
     // Outdoors-only verbs. Inside a room the server answers with a readable refusal instead of
@@ -26,7 +26,7 @@ public static class GameRules
     private static readonly HashSet<string> IndoorForbidden = new(StringComparer.Ordinal)
     {
         "gather", "attack", "strike", "rob", "buyVehicle", "mount", "refuel", "repair", "togglePvp",
-        "coax", "feed"
+        "coax", "feed", "buyHome"
     };
 
     private static readonly HashSet<string> WorldActions = new(KnownActions, StringComparer.Ordinal);
@@ -68,6 +68,7 @@ public static class GameRules
                 if (request.amount < 0) return "Amount cannot be negative.";
                 return null;
             case "exitInterior":
+            case "buyHome":
                 return null;
             case "emote":
                 return EmoteCatalog.Find(request.emote) is null ? "Unknown emote." : null;
@@ -228,6 +229,12 @@ public static class GameRules
             case "enter":
             {
                 var room = InteriorCatalog.Find(request.interiorId)!;
+                var refusal = HomeRules.EntryRefusal(next, room, profile.Name);
+                if (refusal is not null)
+                {
+                    candidate = current;
+                    return new CommandOutcome(false, refusal);
+                }
                 if (room.KeyItem is not null && !Inventory.Has(profile.Items, room.KeyItem))
                 {
                     candidate = current;
@@ -245,6 +252,12 @@ public static class GameRules
             case "exitInterior":
                 ok = InteriorRules.TryExit(session, out message);
                 break;
+            case "buyHome":
+            {
+                ok = HomeRules.TryBuyCabin(next, profile.Name, session.X, session.Z, ref coins, out var deeded, out message);
+                if (ok) next = deeded;
+                break;
+            }
             case "store":
             {
                 ok = ContainerRules.Store(next, ref profile, session, request, out var withStored, out message);
@@ -653,8 +666,10 @@ public static class GameRules
             return false;
         }
         // Only the cottage's own bed carries the home's level; the clinic cot and the inn do not.
-        var healing = InteriorCatalog.Find(session.InteriorId)?.Id == HomeRules.CottageId
-            ? HomeRules.SleepHealing(homeTier) : HomeRules.SleepHealing(0);
+        var sleepRoom = InteriorCatalog.Find(session.InteriorId)?.Id;
+        var healing = sleepRoom == HomeRules.CottageId ? HomeRules.SleepHealing(homeTier)
+            : sleepRoom == HomeRules.CabinId ? HomeRules.CabinSleepHealing
+            : HomeRules.SleepHealing(0);
         profile = profile with
         {
             Fatigue = 100,

@@ -89,6 +89,8 @@ public sealed record FarmData
     public int WellTier { get; init; }
     // The cottage's level (HomeRules). Additive: a save without it reads as the bare cottage.
     public int HomeTier { get; init; }
+    // Deeded rooms and who owns them (HomeRules.CabinId). Additive: an older save owns none.
+    public Dictionary<string, string> Deeds { get; init; } = new(StringComparer.Ordinal);
     public DecorData[] Decor { get; init; } = Array.Empty<DecorData>();
     public Dictionary<string, ContainerData> Containers { get; init; } = new(StringComparer.Ordinal);
 
@@ -101,6 +103,7 @@ public sealed record FarmData
         Wildlife = (Wildlife ?? Array.Empty<WildlifeData>()).Select(animal => animal with { }).ToArray(),
         Containers = (Containers ?? new Dictionary<string, ContainerData>(StringComparer.Ordinal))
             .ToDictionary(pair => pair.Key, pair => pair.Value.Copy(), StringComparer.Ordinal),
+        Deeds = HomeRules.CleanDeeds(Deeds),
         Profiles = Profiles.ToDictionary(
             pair => pair.Key,
             pair => pair.Value.Copy(),
@@ -149,6 +152,7 @@ public sealed record FarmData
         {
             Version = CurrentVersion,
             HomeTier = Math.Clamp(HomeTier, 0, HomeRules.MaxTier),
+            Deeds = HomeRules.CleanDeeds(Deeds),
             HarvestPoints = migrated.HarvestPoints,
             WorldSeed = migrated.WorldSeed == 0 ? RandomNumberGenerator.GetInt32(1, int.MaxValue) : migrated.WorldSeed,
             Plots = plots,
