@@ -203,8 +203,15 @@ See `OPEN_WORK.md` for what is deliberately missing (autonomous damage, fleeing 
   giver whose objective names one specific node there — `gatherNode` counters only advance for
   that node id, so the same item from anywhere else does not count. The coast and grotto tasks
   are gated by the rod and pickaxe their regions already require.
+- **Expedition pay rules** (`Tests/ExpeditionRouteTests.cs`, read from the catalog so new tasks
+  are held to them): the marked node stands in its giver's region within 12 m of the giver; one
+  gather at the node's smallest yield finishes the task; the tool is on the market shelf, costs
+  less than the coins paid, and is never the reward; coins are 10 to 20 per 100 m of the round
+  trip village, giver, node, giver, village. Current pay (round trip / coins): Pinewood 379 m / 55,
+  Meadow 351 m / 40, Grotto 373 m / 70, Ruins 442 m / 80, Marsh 460 m / 60, Coast 463 m / 55,
+  Highlands 527 m / 70, Badlands 570 m / 75. First pass only; retune after a played week.
 
-Coverage: `QuestTests` (including the six regional-expedition theory rows), `SocialQuestTests`,
+Coverage: `QuestTests` (including the six regional-expedition theory rows), `ExpeditionRouteTests`, `SocialQuestTests`,
 `RhythmTests`, `scenario interior`.
 
 ## 8. Interiors and containers

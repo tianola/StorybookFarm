@@ -126,10 +126,13 @@ public static class QuestCatalog
             "The Ruined Warden has guarded the ruins since before the village had a name.",
             new[] { new QuestObjective("defeat", "warden", 1, "Ruined Warden felled") },
             Rewards(("crystal", 3)), 150, 300, "wolvesAtTheEdge"),
+        // Regional expeditions. Coins follow the round trip from the village (giver, node and
+        // back) at 10 to 20 per 100 m, one gather at the node's smallest yield finishes the
+        // task, and no task pays out the tool it needs. ExpeditionRouteTests holds all three.
         new("heartwoodForTamsin", "Heartwood for Tamsin", "pinekeeper",
             "Tamsin needs timber from the old stand, far beyond the village road.",
             new[] { new QuestObjective("gatherNode", "30", 2, "Heartwood from the north stand") },
-            Rewards(("axe", 1)), 55, 90),
+            Rewards(("bandage", 2)), 55, 90),
         new("clearTheMarshChannel", "Clear the Marsh Channel", "ferryman",
             "The ferry needs reed cut from the deep channel in Lilyfen.",
             new[] { new QuestObjective("gatherNode", "35", 4, "Reed from the marsh channel") },
@@ -141,7 +144,7 @@ public static class QuestCatalog
         new("theTideflatsHaul", "The Tideflats Catch", "tidewatcher",
             "Sela needs a catch from the Tideflats before the ferry carries the day's trade away.",
             new[] { new QuestObjective("gatherNode", "16", 1, "Fish from the Tideflats") },
-            Rewards(("grilledFish", 2)), 45, 80, "clearTheMarshChannel"),
+            Rewards(("grilledFish", 2)), 55, 80, "clearTheMarshChannel"),
         new("stoneForTheSheepfold", "Stone for the Sheepfold", "willa",
             "Willa is walling the flock in before the cold, and the outcrop by the road holds the stone.",
             new[] { new QuestObjective("gatherNode", "26", 2, "Stone for the sheepfold") },
@@ -153,12 +156,12 @@ public static class QuestCatalog
         new("lightForTheGrotto", "Light for the Grotto", "delver",
             "Isolde knows the grotto's light is worth the climb, once the stone is opened with a pick.",
             new[] { new QuestObjective("gatherNode", "13", 1, "Crystal from the grotto") },
-            Rewards(("splint", 2)), 90, 140, "ironFromDustbreak"),
+            Rewards(("splint", 2)), 70, 140, "ironFromDustbreak"),
         // Arc 6, the ruin complex: warden -> key -> vault keeper -> beacon. Keys are rewards, so
         // each door opens only to someone who finished the step before.
         new("keyOfTheDepths", "Key of the Depths", "orrin",
             "Orrin will cut a key to the vaults once he has iron from the ruined seam.",
-            new[] { new QuestObjective("gatherNode", "23", 2, "Iron from the ruined seam") },
+            new[] { new QuestObjective("gatherNode", "23", 1, "Iron from the ruined seam") },
             Rewards(("ruinKey", 1)), 80, 140, "wardenOfTheRuins"),
         new("vaultKeeper", "The Vault Keeper", "ysolt",
             "The Keeper of the first vault holds the ember key to the level below.",

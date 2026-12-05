@@ -71,7 +71,7 @@ public sealed class QuestTests
         var turnedIn = Do(w, token, "turnInQuest", action => action.questId = "heartwoodForTamsin");
         Assert.True(turnedIn.ok, turnedIn.message);
         Assert.Equal(coins + 55, turnedIn.farm.coins);
-        Assert.Contains(turnedIn.farm.players.Single().items, item => item.item == "axe");
+        Assert.Contains(turnedIn.farm.players.Single().items, item => item.item == "bandage");
     }
 
     [Theory]
@@ -79,10 +79,10 @@ public sealed class QuestTests
     [InlineData("prospector", "ironFromDustbreak", 38, 15, "pickaxe", 2, 75)]
     // The four regions that only just got a voice: each giver stands in its own region and its
     // task names one node there, so the same item gathered elsewhere never counts.
-    [InlineData("tidewatcher", "theTideflatsHaul", 16, 34, "rod", 1, 45)]
+    [InlineData("tidewatcher", "theTideflatsHaul", 16, 34, "rod", 1, 55)]
     [InlineData("willa", "stoneForTheSheepfold", 26, 3, "stone", 2, 40)]
     [InlineData("corin", "pinesForThePass", 19, 2, "axe", 3, 70)]
-    [InlineData("delver", "lightForTheGrotto", 13, 15, "pickaxe", 1, 90)]
+    [InlineData("delver", "lightForTheGrotto", 13, 15, "pickaxe", 1, 70)]
     public void Far_region_expedition_requires_its_marked_node_and_pays_on_return(
         string npcId, string questId, int nodeId, int alternateNode, string tool, int required, int reward)
     {
