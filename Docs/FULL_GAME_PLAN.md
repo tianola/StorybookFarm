@@ -109,13 +109,15 @@ expanded direction in §1.1. New scope should be added as connected, testable ve
 - [x] Camera feel: velocity lookahead, speed-opened lens.
 - [x] Shader pinning: URP Unlit joined Lit in Always Included Shaders so runtime sky survives
       build stripping.
-- [ ] Post-processing tuning: bloom/vignette colour-grading pass in URP volume profile (exists
-      in project settings; needs authored values, not defaults).
+- [x] Post-processing tuning (51ea451, 2026-12-05): white balance, split toning, grain, distant
+      depth of field, exposure, contrast and saturation now live in `StorybookVolumeProfile`.
+      A rendered review of the new grade is still open.
 - [x] Water: a true pond with reflective material + shore foam in the open meadow east of
       homestead: reflective `WaterBody` surface, animated drift, foam ring, lily pads, reeds,
       boulders and a jetty; seeded scenery fenced off by WorldGen (tested).
-- [ ] Character rigs: gait/attack/harvest animations driven by client state (chars are poseable
-      today; they need authored motion, not only speed-driven lean).
+- [x] Character rigs (51ea451): accepted harvest, plant, water, break-ground and strike commands
+      play their own motion; the farmer leans into speed changes and banks into turns; remote
+      players walk only when they move. Not reviewed in a running player.
 
 ### 3.2 M8 — Depth passes (ranked by felt impact)
 
@@ -135,15 +137,28 @@ expanded direction in §1.1. New scope should be added as connected, testable ve
    lie down on the client), and the chore board on Odo rotates one of three daily chores at each
    dawn. Fresh valleys wake at 10:00. `Tests/RhythmTests.cs` pins the whole schedule; the live
    snapshot was verified against the real save (deep night = all asleep except 24h staff).
-4. **Progression economy.** A coin sink/income audit: what does a day of play earn, what does
+4. **Progression economy — tuned by tests, played week open (85e61bc, d9fa51d, 1bc43ab).** First
+   bed 24 coins, vehicles 1400–3000, faster fallow recovery; the week bot plays 7 days with no
+   collapse (spring 22.5, summer 44.5 coins/min; `WeekEconomyTests`). Original brief: a coin sink/income audit: what does a day of play earn, what does
    the mid-game want to buy, and is there scarcity at hour 8? Tune `FarmRules` prices after a
    scripted playthrough of a full in-game week.
-5. **Combat brush-up.** 3 more enemy archetypes + 1 boss per wilderness region, telegraphs,
+5. **Combat brush-up — done on the server (5ca1991, 34b8825).** Ram charge, toad volley, brute
+   slam, nine bosses (one per region), wind-ups drawn on the ground, 33 ms hit-stop, 500 ms
+   i-frames; details in `OPEN_WORK.md` §1 G. Unity editor check of the client views is open.
+   Original brief: 3 more enemy archetypes + 1 boss per wilderness region, telegraphs,
    hit-stop at 2 frames, and a light i-frame rule. Boss dropped materials feed crafting so the
    adventure loop feeds the farm loop.
-6. **Story arc pass.** The 6 arcs chained end-to-end; side quests teach one system each; final
+   First anticipation slice (2026-12-04): autonomous bites require 600 ms of uninterrupted
+   close-range preparation, cancelled on separation or loss of target. Server attack-time/radius
+   fields drive a client ground warning. Rule tests pass. A real-client Highlands walk/wolf/escape
+   run now passes with a visible warning ring, .494 s observed warning lead and health 100→91
+   (`Artifacts/highlands-client-20261205/`). Broader combat readability, archetypes, bosses,
+   hit-stop and invulnerability timing remain open.
+6. **Story arc pass — done (2989555).** Arcs chained by `PrerequisiteId`; `StoryArcTests` walks
+   the chain. Not played through by hand. Original brief: The 6 arcs chained end-to-end; side quests teach one system each; final
    arc marked by the ruin complex opening.
-7. **Ruin complex.** 2 more dungeon levels, keys, a mini-boss, and the final-arc beacon.
+7. **Ruin complex — done (2989555).** `ruindepths1` and `ruindepths2`, locked by `ruinKey` and
+   `emberKey`, a keeper mini-boss, two ember shades and the beacon quest. Original brief: 2 more dungeon levels, keys, a mini-boss, and the final-arc beacon.
 
 **Regional expeditions — first playable slice:** Pinewood, Lilyfen, and Dustbreak now each have
 a local quest giver and an objective tied to a specific far-region gathering node. Local resources
@@ -166,16 +181,24 @@ after a played week.
 
 ### 3.3 M9 — Hardening to ship
 
-1. **Performance profile.** Measure first: frame time breakdown (draw calls are the suspect
+1. **Performance profile — measured, one rerun open (2618256, 4f4737c, 8d4def9).** Pinewood at
+   1080p holds the 60 fps cap (p95 16.7–17.7 ms) when nothing else uses the GPU; the earlier
+   miss was Blender on the GPU. Rerun with other GPU users closed after this pass.
+   Original brief: Measure first: frame time breakdown (draw calls are the suspect
    with hundreds of combined meshes + 3 directional lights). Then: static batching, shadow
    distance per quality tier. Target 60 fps at 1080p mid-range.
-2. **Load & soak.** 4 fake players walking for 4 hours in a test harness; watch the save file,
+2. **Load & soak — harness done (56f32b9), 4-hour result pending.** `Tools/soak.ps1` and
+   `Tools/soak-4h.ps1`; the 4-hour run started 2026-12-05 16:45 Athens. Original brief: 4 fake players walking for 4 hours in a test harness; watch the save file,
    memory and session prunes.
-3. **Save migration.** Save version stamp + forward migrations, because hot content updates
+3. **Save migration — done (50d714f).** `FarmData.CurrentVersion = 8`, forward steps in
+   `SaveMigrations.cs`, `SaveMigrationTests`. Original brief: Save version stamp + forward migrations, because hot content updates
    must not corrupt a live save (mods heighten the risk).
-4. **Crash & rollback drills.** Pstore already writes before publish; add a backup-on-boot
+4. **Crash & rollback drills — backup-on-boot done (50d714f).** `BootBackups` keeps 5 dated
+   copies; corrupt-save recovery from `.bak` was already tested. Original brief: Pstore already writes before publish; add a backup-on-boot
    rotation and a "corrupt save" test.
-5. **Ship bucket.** Installer, first-run welcome (server-down path already states it), settings
+5. **Ship bucket — main menu done (75418b8).** The game opens on Continue / New game / Quit;
+   New game archives the old farm (`GET /api/save`, `POST /api/new-farm`). Not yet run in the
+   Unity editor. Still open: installer, settings, credits. Original brief: Installer, first-run welcome (server-down path already states it), settings
    (volume, quality, controls rebind), credits.
 
 ---
@@ -191,12 +214,13 @@ after a played week.
   richer property/upgrade progression and streaming/performance review at scale.
 - **World scale and generation** — current regions form a small fixed valley; add a world seed,
   larger generated terrain/settlements and streaming without losing authored landmarks.
-- **Home interior audit** — a cottage room exists in `InteriorCatalog`; verify doorway, room layout,
-  furnishings and daily use form a complete home loop before adding ownership.
+- **Home loop** — hearth cooking, a three-level cottage and a buyable per-player hillside cabin
+  are in (`Docs/HOME.md`). The cabin has no building art yet, and the loop has not been played by hand.
 - **Action feedback** — wired this pass: authoritative toast, inventory/currency delta, crop pulse,
   farmer bump, market `Y`, shop `T` gated to a relevant stall/counter. In-game visual/audio QA remains.
-- **No "playtest recording" harness** beyond SampleTour screenshots; the scripted playthrough
-  (server-side drive) covers rules, not presentation.
+- **Playtest scope**: SampleTour, a real-client farming driver and a Highlands encounter driver
+  now write screenshots/results. They exercise automated axes/commands, not hardware controls;
+  broader gameplay recording, long sessions and human comfort review remain open.
 - **`AmbientLife` materials are per-critter allocations** — fine at this count, revisit if
   populations grow.
 - **Camera `fieldOfView` fight**: Bootstrap sets 40 at boot, Atmosphere may drift it; both own
