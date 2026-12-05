@@ -468,7 +468,7 @@ namespace StorybookFarm.Client
             string leavingToken = token;
             CancelWire(); token = null; PlayerId = null; Store.Reset();
             retryOnFailure = false;          // The player chose to leave: no auto-recovery.
-            Fail("Disconnected. Connect when you are ready.", ConnectionPhase.Idle);
+            Fail("Your farm is saved. Continue when you are ready.", ConnectionPhase.Idle);
             if (!string.IsNullOrEmpty(leavingToken)) StartCoroutine(Leave(leavingToken));
         }
 

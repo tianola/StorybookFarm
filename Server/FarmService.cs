@@ -23,7 +23,7 @@ public sealed class FarmService
     private readonly bool replay;
     // Beast behaviour is connection-level state beside the save: it is stepped by the clients'
     // own polls and a restart may forget it, while the health it starts from is persisted.
-    private readonly EnemySimulation enemies = new();
+    private EnemySimulation enemies = new();
     private FarmData state;
     // NPC dialogue, their hourly posts and the room geometry are identical for every poll inside
     // a game hour, so they are built once and shared by every snapshot until the clock or the
@@ -355,6 +355,71 @@ public sealed class FarmService
             enemies.ForgetPrey(session.Name);
         }
         return landed.Count;
+    }
+
+    // The title menu's view of the save. It needs no session: a player deciding between Continue
+    // and New game has not joined yet.
+    public SaveSummary Summary()
+    {
+        lock (gate)
+        {
+            Prune(clock.GetTimestamp());
+            return SummaryOf(state, null);
+        }
+    }
+
+    // Replaces the farm with a fresh valley (new seed, starting coins, no profiles). Refused while
+    // anyone is connected: a new farm under a player's feet would strand their session. The old
+    // farm is archived before the new one is saved, and nothing changes in memory unless both
+    // writes succeed.
+    public ApiResult<SaveSummary> StartNewFarm()
+    {
+        lock (gate)
+        {
+            Prune(clock.GetTimestamp());
+            if (sessions.Count > 0)
+                return ApiResult<SaveSummary>.Failure(409,
+                    "Someone is still in the valley. Everyone has to leave before a new farm starts.");
+            var now = clock.GetUtcNow();
+            var fresh = new FarmData().Normalize(now.ToUnixTimeMilliseconds());
+            string? archived;
+            try
+            {
+                archived = store.Archive(now.UtcDateTime.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+                store.Save(fresh);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine("{0} [StorybookFarm.Save] new farm refused: {1}: {2}",
+                    DateTime.UtcNow.ToString("O"), error.GetType().Name, error.Message);
+                return ApiResult<SaveSummary>.Failure(503, "Could not start a new farm. The current farm is unchanged.");
+            }
+            state = fresh;
+            enemies = new EnemySimulation();
+            staticView = null;
+            staticKey = string.Empty;
+            catalog = null;
+            Console.WriteLine("[StorybookFarm.Save] new farm started, seed " + fresh.WorldSeed +
+                (archived is null ? "" : ", previous farm kept at " + archived));
+            return ApiResult<SaveSummary>.Success(SummaryOf(fresh, archived));
+        }
+    }
+
+    private SaveSummary SummaryOf(FarmData farm, string? archived)
+    {
+        var time = WorldClock.At(farm.WorldStartUnixMs, clock.GetUtcNow().ToUnixTimeMilliseconds());
+        return new SaveSummary
+        {
+            started = farm.Revision > 0 || farm.Profiles.Count > 0,
+            day = time.Day + 1,
+            season = time.SeasonName,
+            coins = farm.Coins,
+            harvest = farm.Harvest,
+            plots = farm.Plots.Length,
+            farmers = farm.Profiles.Keys.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray(),
+            online = sessions.Count,
+            archived = archived is null ? string.Empty : Path.GetFileName(archived)
+        };
     }
 
     public bool HasSession(string token)

@@ -142,6 +142,24 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
         }
     }
 
+    // A new farm never deletes the old one: the committed file is copied into `Archive/` beside
+    // the save first, so the next Save can rotate it into `.bak` without it being the last copy.
+    public string? Archive(string stamp)
+    {
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (!File.Exists(savePath)) return null;
+            var folder = Path.Combine(Path.GetDirectoryName(savePath)!, "Archive");
+            Directory.CreateDirectory(folder);
+            var name = Path.GetFileNameWithoutExtension(savePath) + "-" + stamp;
+            var target = Path.Combine(folder, name + ".json");
+            for (var n = 2; File.Exists(target); n++) target = Path.Combine(folder, name + "-" + n + ".json");
+            File.Copy(savePath, target, overwrite: false);
+            return target;
+        }
+    }
+
     private static void Validate(FarmData? data)
     {
         if (data is null || data.Version < 1 || data.Version > FarmData.CurrentVersion)

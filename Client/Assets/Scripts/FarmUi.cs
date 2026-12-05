@@ -38,6 +38,15 @@ namespace StorybookFarm.Client
         private Text soundLabel;
         private GameObject overlay, joystickPad, targetPlate;
         private InputField nameField, urlField; private Text cardTitle, cardDetail, connectLabel;
+        // Title menu (MainMenu drives it): a line about the save, New game and Quit beside the
+        // join button, which reads Continue once the valley has a farm.
+        private Text menuSummary, newGameLabel;
+        private Button newGameButton, quitButton;
+        private string menuPrimary;
+        public event Action NewGameRequested;
+        public event Action QuitRequested;
+        public string MenuName => nameField != null ? nameField.text : "Farmer";
+        public string MenuUrl => urlField != null ? urlField.text : "";
         private Rect lastSafe = new Rect(-1, -1, -1, -1);
         private string lastInventory = "!", lastTarget = "!", lastStatus = "!", lastConn = "!";
         private string lastZone = "!", lastMode = "!", lastClock = "!";
@@ -1377,7 +1386,19 @@ namespace StorybookFarm.Client
             cardDetail.text = string.IsNullOrEmpty(status) ? FailureNotice.Detail(phase) : status;
             var retry = FailureNotice.CanRetry(phase);
             connectButton.gameObject.SetActive(retry);
-            connectLabel.text = phase == ConnectionPhase.Idle ? "Connect" : "Retry";
+            connectLabel.text = phase == ConnectionPhase.Idle ? menuPrimary ?? "Connect" : "Retry";
+            if (phase == ConnectionPhase.Idle) cardTitle.text = MenuText.Title;
+        }
+
+        public void SetMenu(string summary, string primaryLabel, string newGame, bool idle)
+        {
+            if (menuSummary == null) return;
+            if (menuSummary.text != summary) menuSummary.text = summary;
+            menuPrimary = primaryLabel;
+            if (idle && connectLabel.text != primaryLabel) connectLabel.text = primaryLabel;
+            var showNew = idle && !string.IsNullOrEmpty(newGame);
+            if (newGameButton.gameObject.activeSelf != showNew) newGameButton.gameObject.SetActive(showNew);
+            if (showNew && newGameLabel.text != newGame) newGameLabel.text = newGame;
         }
 
         private void ApplySafeArea()
@@ -1394,13 +1415,20 @@ namespace StorybookFarm.Client
         {
             overlay = Stretch("Connect overlay", root).gameObject;
             var dim = overlay.AddComponent<Image>(); dim.color = Dim;
-            var card = Pill("Card", overlay.transform, new Vector2(.5f, .5f), new Vector2(560, 440), Vector2.zero, Panel);
-            cardTitle = Text(card, "Welcome to the valley", 30, Ink, new Vector2(0, 178));
-            cardDetail = Text(card, "Farm, craft, trade and explore.", 20, Ink, new Vector2(0, 138));
-            ((RectTransform)cardDetail.transform).sizeDelta = new Vector2(500, 74);
-            nameField = Field("Farmer name", card.transform, defaultName, new Vector2(0, 56));
-            urlField = Field("Server URL", card.transform, defaultUrl, new Vector2(0, -6));
-            connectButton = Button("Connect", card.transform, new Vector2(.5f, .5f), new Vector2(240, 72), new Vector2(0, -150), Moss, 26, out connectLabel, out _);
+            var card = Pill("Card", overlay.transform, new Vector2(.5f, .5f), new Vector2(560, 560), Vector2.zero, Panel);
+            cardTitle = Text(card, MenuText.Title, 32, Ink, new Vector2(0, 236));
+            cardDetail = Text(card, "Farm, craft, trade and explore.", 20, Ink, new Vector2(0, 196));
+            ((RectTransform)cardDetail.transform).sizeDelta = new Vector2(500, 52);
+            menuSummary = Text(card, MenuText.Summary(null), 17, Ink, new Vector2(0, 142));
+            ((RectTransform)menuSummary.transform).sizeDelta = new Vector2(500, 52);
+            nameField = Field("Farmer name", card.transform, defaultName, new Vector2(0, 76));
+            urlField = Field("Server URL", card.transform, defaultUrl, new Vector2(0, 14));
+            connectButton = Button("Connect", card.transform, new Vector2(.5f, .5f), new Vector2(260, 72), new Vector2(0, -80), Moss, 26, out connectLabel, out _);
+            newGameButton = Button("New game", card.transform, new Vector2(.5f, .5f), new Vector2(230, 54), new Vector2(-122, -180), Apricot, 18, out newGameLabel, out _);
+            newGameButton.onClick.AddListener(() => NewGameRequested?.Invoke());
+            newGameButton.gameObject.SetActive(false);
+            quitButton = Button("Quit", card.transform, new Vector2(.5f, .5f), new Vector2(230, 54), new Vector2(122, -180), Terracotta, 18, out _, out _);
+            quitButton.onClick.AddListener(() => QuitRequested?.Invoke());
         }
 
         private RectTransform Stretch(string name, Transform parent)

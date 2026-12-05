@@ -174,6 +174,41 @@ public static class AppHost
             }, HttpJson.Replies, context.RequestAborted);
         });
 
+        // The title menu reads the save before anyone joins, so these two need no session. Both
+        // are loopback-only like every other route; a new farm is also refused while anyone is
+        // connected and archives the old file first (FarmService.StartNewFarm).
+        app.MapMethods("/api/save", EveryMethod, async (HttpContext context, FarmService service) =>
+        {
+            if (context.Request.Method != HttpMethod.Get.Method)
+            {
+                await HttpJson.WriteErrorAsync(context, 405, "Use GET for /api/save.");
+                return;
+            }
+            await HttpJson.WriteAsync(context, 200, service.Summary());
+        });
+
+        app.MapMethods("/api/new-farm", EveryMethod, async (HttpContext context, FarmService service) =>
+        {
+            if (context.Request.Method != HttpMethod.Post.Method)
+            {
+                await HttpJson.WriteErrorAsync(context, 405, "Use POST for /api/new-farm.");
+                return;
+            }
+            var (status, message, body) = await HttpJson.ReadNewFarmAsync(context.Request, bodyReadSeconds);
+            if (body is null)
+            {
+                await HttpJson.WriteErrorAsync(context, status, message!);
+                return;
+            }
+            var result = service.StartNewFarm();
+            if (result.StatusCode != 200 || result.Value is null)
+            {
+                await HttpJson.WriteErrorAsync(context, result.StatusCode, result.ErrorMessage ?? "The request failed.");
+                return;
+            }
+            await HttpJson.WriteAsync(context, 200, result.Value);
+        });
+
         app.MapMethods("/api/join", EveryMethod, async (HttpContext context, FarmService service, ServerDiagnostics diagnostics) =>
         {
             if (context.Request.Method != HttpMethod.Post.Method)

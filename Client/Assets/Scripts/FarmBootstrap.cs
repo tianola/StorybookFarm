@@ -98,7 +98,11 @@ namespace StorybookFarm.Client
             }
             // Joining at boot means the welcome card only lingers while the join is in flight;
             // if the server is down it stays up with the failure text and a Retry button.
-            else session.Connect("http://127.0.0.1:5274", "Farmer");
+            // A player gets the title menu, which reads the save and offers Continue, New game and Quit
+            // (MainMenu); -autoJoin keeps the old join-at-boot behaviour for scripted runs.
+            else if (Array.IndexOf(Environment.GetCommandLineArgs(), "-autoJoin") >= 0)
+                session.Connect("http://127.0.0.1:5274", "Farmer");
+            else MainMenu.Create(session, ui);
         }
 
         // Day/night and season keys (N/M) are handled in FarmGame.ReadKeys and routed to the

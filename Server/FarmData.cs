@@ -173,4 +173,7 @@ public interface IFarmStore
 {
     FarmData? Load();
     void Save(FarmData data);
+    // Keeps a copy of the committed farm before a new one replaces it and returns where it went,
+    // or null when there was nothing on disk to keep. Stores without files keep nothing.
+    string? Archive(string stamp) => null;
 }

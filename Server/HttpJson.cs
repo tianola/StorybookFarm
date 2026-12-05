@@ -19,6 +19,7 @@ internal static class HttpJson
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
     private static readonly string[] JoinFields = { "name", "contentHash", "claim", "wantsCatalog" };
+    private static readonly string[] NewFarmFields = { "confirm" };
     private static readonly string[] MoveFields = { "x", "z" };
     private static readonly string[] ActionFields =
     {
@@ -47,6 +48,21 @@ internal static class HttpJson
             {
                 name = name, contentHash = contentHash, claim = claim, wantsCatalog = wantsCatalog
             });
+        }
+    }
+
+    public static async Task<(int Status, string? Message, NewFarmRequest? Body)> ReadNewFarmAsync(
+        HttpRequest request, double bodyReadSeconds)
+    {
+        var (status, message, document) = await ReadAsync(request, bodyReadSeconds);
+        if (document is null) return (status, message, null);
+        using (document)
+        {
+            if (!TryMembers(document.RootElement, NewFarmFields, out var fields, out message)) return (400, message, null);
+            if (!TryRequiredText(fields, "confirm", out var confirm) ||
+                !string.Equals(confirm.Trim(), NewFarmRequest.Phrase, StringComparison.Ordinal))
+                return (400, "Send {\"confirm\":\"" + NewFarmRequest.Phrase + "\"} to replace the farm.", null);
+            return (0, null, new NewFarmRequest { confirm = confirm });
         }
     }
 

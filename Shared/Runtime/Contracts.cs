@@ -443,4 +443,30 @@ namespace StorybookFarm.Protocol
     {
         public string message;
     }
+
+    // What the title menu shows before anyone joins, read with GET /api/save. `started` is false
+    // for a valley nobody has acted in yet, which is when the menu offers New game only. POST
+    // /api/new-farm answers with the same shape for the farm that replaced the old one.
+    [Serializable]
+    public sealed class SaveSummary
+    {
+        public bool started;
+        public int day;
+        public string season;
+        public int coins;
+        public int harvest;
+        public int plots;
+        public string[] farmers;
+        public int online;
+        // Where the previous farm was copied before a new one replaced it; empty otherwise.
+        public string archived;
+    }
+
+    // The body POST /api/new-farm requires, so a stray request cannot wipe a farm by accident.
+    [Serializable]
+    public sealed class NewFarmRequest
+    {
+        public const string Phrase = "start a new farm";
+        public string confirm;
+    }
 }
