@@ -45,6 +45,38 @@ namespace StorybookFarm.Client
 
         public const float DefaultDiscard = 2f;
 
+        // -perfVsync N forces QualitySettings.vSyncCount after the bootstrap has set its own, so a
+        // run can compare presentation modes. -perfSeries <file> writes every sampled frame.
+        public static int VsyncOverride
+        {
+            get
+            {
+                int at = Array.IndexOf(Args, "-perfVsync");
+                if (at < 0 || at + 1 >= Args.Length) return -1;
+                return int.TryParse(Args[at + 1], out var count) ? Mathf.Clamp(count, 0, 4) : -1;
+            }
+        }
+
+        // -perfTarget N overrides Application.targetFrameRate (the bootstrap defaults to 60).
+        public static int TargetOverride
+        {
+            get
+            {
+                int at = Array.IndexOf(Args, "-perfTarget");
+                if (at < 0 || at + 1 >= Args.Length) return 0;
+                return int.TryParse(Args[at + 1], out var fps) ? fps : 0;
+            }
+        }
+
+        public static string SeriesPath
+        {
+            get
+            {
+                int at = Array.IndexOf(Args, "-perfSeries");
+                return at < 0 || at + 1 >= Args.Length ? null : Args[at + 1];
+            }
+        }
+
         // -perfQuality Mobile runs the Mobile tier in a Windows player, which otherwise always
         // boots the Standalone default (PC). It switches before the first scene so StorybookLook
         // tunes that tier's pipeline asset.
@@ -77,6 +109,9 @@ namespace StorybookFarm.Client
         private readonly long[] counterSum = new long[CounterNames.Length];
         private readonly long[] counterMax = new long[CounterNames.Length];
         private int counterFrames;
+        // Per-frame series for -perfSeries: time since level load, elapsed interval, GPU, main thread.
+        private readonly List<string> series = new List<string>(2048);
+        private bool vsyncApplied;
         private readonly FrameTiming[] timings = new FrameTiming[1];
         private float remaining;
         private bool reported;
@@ -107,6 +142,12 @@ namespace StorybookFarm.Client
         {
             // Skip the documented warm-up window: shader warm-up and the first chunk stream are
             // startup, not the scene. The skipped frame count is reported with the sample.
+            if (!vsyncApplied)
+            {
+                vsyncApplied = true;
+                if (PerformanceProfile.VsyncOverride >= 0) QualitySettings.vSyncCount = PerformanceProfile.VsyncOverride;
+                if (PerformanceProfile.TargetOverride != 0) Application.targetFrameRate = PerformanceProfile.TargetOverride;
+            }
             if (Time.timeSinceLevelLoad < 1f + discard || reported) { skipped++; return; }
             cpu.Add(Time.unscaledDeltaTime * 1000f);
             FrameTimingManager.CaptureFrameTimings();
@@ -116,6 +157,11 @@ namespace StorybookFarm.Client
                 mainThread.Add((float)timings[0].cpuMainThreadFrameTime);
                 renderThread.Add((float)timings[0].cpuRenderThreadFrameTime);
             }
+            if (PerformanceProfile.SeriesPath != null)
+                series.Add(Time.timeSinceLevelLoad.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                    (Time.unscaledDeltaTime * 1000f).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                    (gpu.Count > 0 ? gpu[gpu.Count - 1].ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "") + "," +
+                    (mainThread.Count > 0 ? mainThread[mainThread.Count - 1].ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : ""));
             // LastValue is the previous frame's count, which is the frame being sampled.
             counterFrames++;
             for (int i = 0; i < counters.Length; i++)
@@ -129,6 +175,11 @@ namespace StorybookFarm.Client
             if (remaining > 0f) return;
             reported = true;
             Report();
+            if (PerformanceProfile.SeriesPath != null)
+            {
+                series.Insert(0, "t,frameMs,gpuMs,mainMs");
+                System.IO.File.WriteAllLines(PerformanceProfile.SeriesPath, series);
+            }
         }
 
         private void Report()

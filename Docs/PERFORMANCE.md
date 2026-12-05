@@ -64,6 +64,162 @@ Artifacts\Windows-review\StorybookFarm.exe -sampleTour Artifacts\pinewood-review
 
 Add `-perfUncapped` for raw cost and `-perfBaseline` for the before state.
 
+## Server profile gate and evidence preservation — 2026-12-05
+
+Full `Tools/scenarios.ps1` run `Artifacts/scenarios/run-20261205-005956/` passes all nine
+functional scenarios, including pond/hunt/40-second soak, but profile fails worst sampled
+request p99 **112.401 ms** against 75 ms. Final request p95/p99 are 5.937/17.596 ms;
+252 moves, 252 polls, 21 actions, 13 samples, zero request failures/5xx. Detailed samples were
+lost because the script wrote them after the throwing budget assertions. The cause of the
+112 ms observation therefore cannot be isolated from this run's retained data.
+
+`Scenario-Profile` now writes the sample series/final diagnostics before any assertion, with
+all budgets unchanged. Negative verification: `-Scenario profile -ProfileSeconds 1` fails
+insufficient load as expected but preserves its one sample at
+`Artifacts/scenarios/run-20261205-010628/profile/profile.json`.
+
+A separate normal 30-second repeat passes all ten profile checks:
+`Artifacts/scenarios/run-20261205-010639/profile/profile.json`. Four clients, 116 moves,
+116 polls, 9 actions, 12 samples, zero request failures/5xx. Request p50/p95/final p99:
+0.479/8.730/21.528 ms; worst sampled p99 **72.037 ms**, close to the 75 ms budget. Snapshot
+p95 .312 ms, max payload 47,203 B (includes catalogue joins); final state-only reply 17,817 B.
+Save p50/p95 13.892/22.631 ms over 14 saves. This lower-throughput sequential harness run
+does not establish server capacity or a tail improvement. There is no single full 10/10 gate.
+
+The repeat's 72.037 ms p99 appears at uptime 1.229, 3.618 and 5.754 s, then falls to 21.528 ms.
+Percentiles include earlier requests cumulatively until the diagnostic ring rolls over. The
+script excludes the first *sample* for its worst-p99 check, but that does not remove startup
+observations from later percentiles. Separate cold-start from steady-load timing before
+attributing this tail to saves or host load; neither cause is proven by these artifacts.
+
+## Nine-region offline movement sample, camera fallback fix — 2026-12-05
+
+Visible Windows development player, Radeon RX580/D3D11, 1920×1080, uncapped, VSync off,
+2× MSAA, two cascades. Each run starts at `WorldGen.Site(20261023, region).Center`, then uses
+the existing northbound camera script through idle/walk/turn/sprint/reverse/drive/stop phases.
+These are offline speed multipliers; there are no actual vehicle mounts or server actors.
+Frame samples last 15 seconds after a 2-second discard plus a one-second guard. Camera
+spikes/hitches cover the full script, so their window differs from the frame percentiles.
+
+Initial batch, before the minimum-distance fallback fix:
+
+| Region | Frame p95 / max (ms) | Camera spikes | Hitches >50 ms |
+| --- | --- | --- | --- |
+| Pinewood | 4.4 / 19.4 | 0 | 0 |
+| Wood | 4.0 / 9.6 | 0 | 0 |
+| Grotto | 3.8 / 9.0 | 0 | 0 |
+| Coast | 4.0 / 5.5 | 0 | 0 |
+| Meadow | 3.8 / 10.9 | 0 | 0 |
+| Highlands | 3.9 / 5.8 | 110 | 0 |
+| Ruins | 3.8 / 5.3 | 0 | 0 |
+| Marsh | 4.1 / 5.8 | 0 | 0 |
+| Badlands | 3.6 / 12.7 | 0 | 0 |
+
+Evidence: `Artifacts/pinewood-traversal-20261205/player.log` and
+`Artifacts/region-traversal-20261205/<Region>/player.log`; parsed summary:
+`Artifacts/region-traversal-20261205/summary-before.json`.
+
+Highlands exposed a final camera fallback that moved too close to the look target when no
+clear lateral/orbit/lower/elevated pose existed. The fallback now shortens only when its clear
+distance is at least 6 m; otherwise it retains the desired camera pose. This preserves framing
+but may leave unresolved scenery occlusion. The enclosed-subject regression passes with the
+full 141-test Unity suite; rebuilt player log `Artifacts/unity-region-camera-build-20261205.log`.
+
+| Highlands after fix | Frame p95 / max (ms) | Camera spikes | Full-script hitches |
+| --- | --- | --- | --- |
+| First follow-up | 4.2 / 133.3 | 0 | 2 |
+| Repeat | 4.1 / 9.1 | 0 | 0 |
+
+Logs: `Artifacts/highlands-traversal-fixed-20261205/player.log` and
+`Artifacts/highlands-traversal-repeat-20261205/player.log`. The repeat samples 4438 frames,
+frame mean 3.4 ms, GPU mean/p95 3.3/4.0 ms; camera max rotation step .256 degrees and max jerk
+44 degrees/s. Probe thresholds were unchanged. The two hitches did not recur; their cause is
+unknown, so they remain part of the evidence. The other eight regions have not been rerun on
+this build. One seed and a short route per region do not establish full-map traversal, combat,
+continuous visibility, human comfort, release performance or long-session stability.
+
+Reproduction and process ownership notes: `Docs/DEVELOPMENT_WORKFLOW.md` §12.
+
+## Moving obstacle-aware camera — 2026-12-05
+
+The networked hub route after adding scenery clearance initially recorded 395 translational
+spikes (`Artifacts/camera-transition-net-20261205/player.log`). CameraFollow's catch-up allowance
+exceeded the existing walk/bike comfort ceilings. Constraining actual motion, without relaxing
+the probe, gives 0 spikes in `Artifacts/camera-transition-fixed-20261205/player.log`.
+The full camera report records bicycle/car mounts, maximum camera step .111 m, rotation step
+.209 degrees, correction .061 m, and one >50 ms hitch. Human comfort is not established by this
+metric alone.
+
+The narrower 15-second performance window (2-second discard plus one-second guard) samples
+3688 frames: elapsed-frame mean 4.1 ms, p95 5.0 ms, max 15.8 ms; GPU mean 4.0 ms/p95 4.9 ms.
+Hardware/settings: RX580, D3D11, 1920×1080, development build, uncapped, VSync off, 2× MSAA,
+two cascades. The full-report hitch lies outside that sampled window; timing/cause remains open.
+This remains a short hub route, not a dense-region streaming, long-soak or human-playtest claim.
+
+## Market camera solver sample — 2026-12-05
+
+After the real-client farming scenario finished its PNG captures, the visible player sampled
+15 seconds following a 25-second discard (plus the probe's one-second guard). At 1280×720,
+RX 580/D3D11, uncapped development player, VSync off, 2× MSAA/two cascades: elapsed-frame mean
+2.3 ms, p95 2.6 ms, maximum 8.6 ms; GPU mean 1.7 ms/p95 2.2 ms. Thirds were 2.3/2.3/2.3 ms.
+Evidence: `Artifacts/farm-camera-framing-20261205/player.log` (6567 sampled frames).
+The same run's result confirms plant/water/harvest/sell and its sale PNG shows the complete
+avatar using the lateral/lower-angle camera solver. This stationary market sample cannot
+establish transition comfort, 1080p performance or dense streaming cost.
+
+## Moving client samples — 2026-12-04
+
+Windows development player, Radeon RX 580/D3D11, 1920×1080, VSync off, uncapped, 2× MSAA,
+two shadow cascades. The existing camera route walks north from the homestead through the
+village, with bicycle and car phases and a stop. A 15-second frame sample starts after the
+probe's 2-second discard policy (plus its initial one-second guard). PNG capture is disabled
+when a performance probe is active, so image encoding does not contaminate the run.
+
+| Run | Frames | Frame mean / p95 / max | GPU mean / p95 |
+| --- | --- | --- | --- |
+| Offline scripted movement | 3614 | 4.2 / 5.2 / 6.0 ms | 4.1 / 5.1 ms |
+| Networked movement, real server mounts | 3549 | 4.2 / 5.3 / 13.5 ms | 4.2 / 5.2 ms |
+
+Artifacts: `Artifacts/perf-moving-20261204/player.log`,
+`Artifacts/perf-moving-net-20261204/player.log`. The networked camera report confirms bicycle
+6.6 m/s, car 14.8 m/s, maximum correction 0.078 m and camera step 0.201 m. It records one
+>50 ms hitch over its entire run, while the narrower frame sample above has no >50 ms frame;
+the hitch's cause/timing has not been isolated. Offline camera report records zero hitches.
+
+These are short hub routes, not full-map traversal or combat/soak evidence. Do not extrapolate
+them to all regions, low-end hardware, streaming into dense woodland or a release player.
+
+Reproduce the networked pass using a fresh save and a server with the development-only
+`--Farm:ProbeVehicle=bicycle,car` setting, then launch the visible player with:
+
+```powershell
+Artifacts\Windows-review\StorybookFarm.exe -cameraProbeNet -cameraProbeDir Artifacts\moving-review -perfProbe 15 -perfDiscard 2 -perfUncapped -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
+```
+
+## Client scene sample — 2026-12-04
+
+A visible Windows development player held the Pinewood tour stop at 1920×1080 on a Radeon
+RX 580 using Direct3D11, 2× MSAA, two shadow cascades, VSync off and no frame cap. After a
+5-second discard it sampled 20 seconds (3462 frames): elapsed frame interval mean **5.8 ms**,
+p95 **16.6 ms**, maximum **21.2 ms**; GPU mean **5.2 ms**, p95 **14.5 ms**. Window-third means
+were 5.8 / 5.7 / 5.9 ms. Evidence: `Artifacts/perf-pinewood-held-20261204/player.log`.
+
+The legacy probe labels `cpuAvg`/`cpuP95` describe elapsed frame intervals, including scheduling
+and presentation waits, not CPU execution time. Logs now state this and record hardware,
+resolution, development-build status and frame limiting settings.
+
+The first run (`Artifacts/perf-pinewood-20261204/player.log`) re-solved the tour camera every
+2.4 seconds: mean 5.6 ms, p95 13.4 ms, max 73.3 ms. Single-stop performance runs now hold the
+camera without repeatedly solving it. The later maximum is lower but the p95 is higher; these
+two samples do not establish an overall speed improvement. This is one stationary scene,
+not a 60-fps guarantee for traversal, combat, streaming, every region or a release build.
+
+Reproduce with a local server listening on 5274 and a visible review player:
+
+```powershell
+Artifacts\Windows-review\StorybookFarm.exe -sampleTour Artifacts\perf-review -onlyStop 13-pinewood -perfProbe 20 -perfDiscard 5 -perfUncapped -screen-width 1920 -screen-height 1080 -screen-fullscreen 0
+```
+
 What the server actually costs under four-player load, measured by the server itself, and the
 budgets a change must stay inside. Numbers are only useful with a date and a machine attached, so
 each baseline carries both.
@@ -158,8 +314,8 @@ promote the corrupt file. Target: save p50 near the cost of one fsync (~3 ms), m
 
 ## 5. What this profile does not cover
 
-- Frame rate, draw calls, memory and mobile layout: the Unity client cannot be built or run in this
-  checkout, so no client-side number exists.
+- Client frame samples now exist in the dated sections above. The server profile itself does not
+  measure frame rate, draw calls, memory or mobile layout.
 - Long-run drift: the soak's save-size and 5xx budgets cover growth over 40 s (and 128 s with
   `-SoakIdlePrune`), not a multi-hour session.
 - Release build and CI hardware: the baseline is a Debug build on one dev machine. Re-run the same
