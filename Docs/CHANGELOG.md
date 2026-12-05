@@ -7,6 +7,27 @@ document, so a squashed or amended branch can move a hash without changing what 
 
 ---
 
+## 2026-12-05 — a collapse survives a refused command; the week bot reaches summer
+
+The economy bot hung on day 6, the first day of summer. Summer itself was not the cause: the bot
+never ate or drank, so its health ran out about seven game days in. Its next command, an office
+shift, found the collapse, moved it to the homestead and was then refused for being away from the
+office. A refusal rolled the whole command back, revival included, so the bot stayed at the office
+with 0 health and every later command collapsed and failed the same way. The bot also skipped its
+5 s wait after a refused shift, so the clock never moved.
+
+- `Server/GameRules.cs`, `Server/FarmService.cs`, `Server/FarmRules.cs`: a refused command that
+  found a collapse now saves the revived profile and keeps the homestead respawn
+  (`CommandOutcome.Commits`); everything else the command touched is still rolled back.
+- `Tests/CollapseTests.cs` (2): the refused command keeps the collapse, also across a restart. Both
+  fail on the old code.
+- `Tests/WeekEconomyTests.cs`: plays the full week, drinks at the well, waits after a refused
+  shift, and pins spring 18-28 and summer 36-54 coins a minute (measured 22.5 and 44.5, no
+  collapse).
+- `Docs/GAMEPLAY_SYSTEMS.md`: collapse rule and the week figures.
+
+---
+
 ## 2026-12-05 — property: land, barn, well and decorations
 
 The farm can now grow past its first fence. The server takes `upgrade` (land, barn, well),

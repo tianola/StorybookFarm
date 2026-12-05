@@ -3,7 +3,10 @@ using StorybookFarm.Protocol;
 
 namespace StorybookFarm.Server;
 
-public sealed record CommandOutcome(bool Ok, string Message);
+// Commits marks a refused command whose candidate must still be saved: a collapse revives the
+// player whatever the command asked for, and rolling that back left them collapsing on every
+// later command.
+public sealed record CommandOutcome(bool Ok, string Message, bool Commits = false);
 
 // What one season does to the beds. GrowthRate multiplies growth progress per second (so 1.5
 // ripens a 60 s crop in 40 s, 0.55 takes 109 s), and HarvestYield is produce per harvested bed.

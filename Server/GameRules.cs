@@ -118,10 +118,7 @@ public static class GameRules
         var collapsed = false;
         if (profile.Health <= 0 || stored.Health <= 0)
         {
-            session.Respawn();
-            session.Fuel = 100;
-            session.VehicleHealth = 100;
-            session.TransportMounted = false;
+            Collapse(session);
             profile = profile with
             {
                 Health = 60,
@@ -132,6 +129,7 @@ public static class GameRules
             };
             collapsed = true;
         }
+        var revived = profile;
 
         var next = current.Copy();
         var coins = next.Coins;
@@ -142,8 +140,7 @@ public static class GameRules
         if (session.InteriorId is not null && IndoorForbidden.Contains(request.action) &&
             !(request.action == "attack" && indoorKind == "dungeon"))
         {
-            candidate = current;
-            return new CommandOutcome(false, "You are indoors. Step outside to do that.");
+            return Refuse(current, revived, collapsed, "You are indoors. Step outside to do that.", out candidate);
         }
 
         switch (request.action)
@@ -232,14 +229,12 @@ public static class GameRules
                 var refusal = HomeRules.EntryRefusal(next, room, profile.Name);
                 if (refusal is not null)
                 {
-                    candidate = current;
-                    return new CommandOutcome(false, refusal);
+                    return Refuse(current, revived, collapsed, refusal, out candidate);
                 }
                 if (room.KeyItem is not null && !Inventory.Has(profile.Items, room.KeyItem))
                 {
-                    candidate = current;
-                    return new CommandOutcome(false, "The door is sealed. You need the " +
-                        ItemCatalog.Get(room.KeyItem).Name + ".");
+                    return Refuse(current, revived, collapsed, "The door is sealed. You need the " +
+                        ItemCatalog.Get(room.KeyItem).Name + ".", out candidate);
                 }
                 ok = InteriorRules.TryEnter(room, session, time.Hour, out message);
                 // A vehicle cannot come inside, so it is parked at the door and no longer ridden.
@@ -289,11 +284,7 @@ public static class GameRules
                 return new CommandOutcome(false, "Unknown action.");
         }
 
-        if (!ok)
-        {
-            candidate = current;
-            return new CommandOutcome(false, collapsed ? "You collapsed and woke at the homestead. " + message : message);
-        }
+        if (!ok) return Refuse(current, revived, collapsed, message, out candidate);
 
         var profiles = new Dictionary<string, ProfileData>(next.Profiles, StringComparer.Ordinal)
         {
@@ -305,7 +296,36 @@ public static class GameRules
             Profiles = profiles,
             Revision = checked(current.Revision + 1)
         };
-        return new CommandOutcome(true, collapsed ? "You collapsed and woke at the homestead. " + message : message);
+        return new CommandOutcome(true, collapsed ? CollapseNote + message : message);
+    }
+
+    private const string CollapseNote = "You collapsed and woke at the homestead. ";
+
+    // What a collapse does to the connection: back at the homestead, on foot, vehicle restored.
+    public static void Collapse(PlayerSession session)
+    {
+        session.Respawn();
+        session.Fuel = 100;
+        session.VehicleHealth = 100;
+        session.TransportMounted = false;
+    }
+
+    // A refused command changes nothing, except that a collapse it found is kept: the revived
+    // profile is saved so the next command starts from 60 health instead of collapsing again.
+    private static CommandOutcome Refuse(FarmData current, ProfileData revived, bool collapsed, string message,
+        out FarmData candidate)
+    {
+        if (!collapsed)
+        {
+            candidate = current;
+            return new CommandOutcome(false, message);
+        }
+        var profiles = new Dictionary<string, ProfileData>(current.Profiles, StringComparer.Ordinal)
+        {
+            [revived.Name] = revived
+        };
+        candidate = current.Copy() with { Profiles = profiles, Revision = checked(current.Revision + 1) };
+        return new CommandOutcome(false, CollapseNote + message, Commits: true);
     }
 
     // ---- gathering ----

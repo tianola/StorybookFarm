@@ -252,6 +252,17 @@ public sealed class FarmService
                     published = true;
                     SyncSession(session);
                 }
+                else if (outcome.Commits)
+                {
+                    // Only the collapse survives a refusal: whatever else the rules touched on the
+                    // live sessions is rolled back, then the player is put back at the homestead.
+                    RestoreSessions(sessionBefore);
+                    GameRules.Collapse(session);
+                    store.Save(candidate);
+                    state = candidate;
+                    published = true;
+                    SyncSession(session);
+                }
                 else
                     RestoreSessions(sessionBefore);
             }

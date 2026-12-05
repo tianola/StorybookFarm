@@ -54,6 +54,11 @@ Coverage: `GameplayTests`, `PlaythroughTests`, `GameplayInvariantTests`, `scenar
   out of the ground; a bare bed recovers `FallowRichnessPerMinute = 6` up to `MaxRichness = 100`.
   The live value is `FarmRules.Richness(plot, now)`, and `Settle` writes it down on every change
   so the recovery is never banked twice.
+- What farming pays (`WeekEconomyTests`): a bot on the six starting beds plus office shifts, with
+  real walking time, earned 22.5 coins a minute in spring and 44.5 on the first summer day
+  (2026-12-05). Summer roughly doubles it: two crates a harvest at 1.5x growth, sold at 90%. The
+  test pins spring 18-28 and summer 36-54. This is the floor; the 60 a minute in
+  `EconomyTuningTests` assumes gathering as well.
 - `tend` composts one harvested crate into a bare bed for `CompostRichness = 20`. The crate spent
   is of the barn's average quality, so what is left is worth the same per crate as before.
 - Quality is money: the barn stores `HarvestPoints` (the summed quality of its crates) and the
@@ -83,7 +88,11 @@ Coverage: `GameplayTests`, `PlaythroughTests`, `GameplayInvariantTests`, `scenar
 - Verbs: `eat`, `eatBest`, `drink`, `wash`, `sleep`, `heal`.
 - Health 0 triggers a collapse: the session respawns at the homestead, health 60, needs floored,
   injury cleared, vehicle/riding reset (`GameRules.Apply` opening block). The next action reports
-  the collapse in its message.
+  the collapse in its message. The collapse is saved even when that action is refused
+  (`CommandOutcome.Commits`, `CollapseTests`); before, the refusal undid the revival and every
+  later command collapsed again.
+- Without food or drink a body lasts about seven game days: thirst empties in ~71 minutes,
+  then health drains 1 a minute.
 - Skills: gathering, combat, crafting, … each with xp; `MaxLevel = 50`, `XpPerLevel = 220`.
   Skill level feeds gather yields and crafting precision.
 - Carry weight and capacity are rule-side (`CanCarry`, `CarryWeight`); the client only displays.

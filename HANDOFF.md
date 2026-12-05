@@ -29,7 +29,8 @@ an immutable copy, persisted before it is published, and observable through the 
 | Item | State | How it was checked |
 | --- | --- | --- |
 | Server build | **0 warnings / 0 errors** (`dotnet build Server`) | run in this checkout |
-| Test suite | **348 passed, 0 failed** (xUnit) | `dotnet test Tests` |
+| Test suite | **479 passed, 0 failed** (xUnit, 2026-12-05, whole working tree) | `dotnet test Tests` |
+| Week economy bot | **7 days, no collapse**: spring 22.5, summer 44.5 coins/min (farm six beds + shifts) | `WeekEconomyTests`; the first-summer-day hang was a refused command rolling back a collapse (`CollapseTests`) |
 | Hunt scenario | **PASS** (approach, chase, pack alert, lost sight, search, return) | full harness run below |
 | Farm scenario | **PASS** (soil drain, compost, quality-adjusted sale) | full harness run below |
 | Full scenario harness | **all nine scenarios pass functionally**; `profile`'s p99 budget is load-sensitive | `Tools/scenarios.ps1`; `run-20261203-210252` (8 PASS, profile p99 84.07 ms at 79% CPU); two passing profile runs at normal load (p99 15.28 / 14.51 ms, p95 5.80 / 2.75 ms). `Docs/PERFORMANCE.md` §3 notes the variance. |
