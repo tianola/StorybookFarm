@@ -126,4 +126,13 @@ public sealed class FarmUpgradeTests
         plots[6] = new PlotData { Id = 6, X = 15, Z = 3 }; // cell 5: past radius 4, inside radius 6
         Assert.Equal(1, FarmUpgrades.TierCovering(plots, null));
     }
+
+    // The client menu (PropertyMenu.ShelfSignature, pinned in PropertyMenuTests) lists the shelf
+    // itself because the snapshot does not carry it; this keeps the two from drifting apart.
+    [Fact]
+    public void Decoration_shelf_matches_the_client_menu()
+    {
+        var shelf = string.Join(",", FarmUpgrades.Decor.Select(d => d.Kind + ":" + d.Cost + ":" + d.Charm + ":" + d.LandTier));
+        Assert.Equal("hedge:15:1:0,lantern:30:2:0,flowerbed:45:3:1,scarecrow:80:5:1,bench:120:6:2,fountain:300:15:3", shelf);
+    }
 }

@@ -10,7 +10,7 @@ namespace StorybookFarm.Client
     // Screen-space UGUI built entirely at runtime: survival HUD, context actions, quick actions,
     // crafting and shop panels, touch joystick and the connect/retry overlay.
     // All per-frame mutation goes through cached setters; text is only re-assigned when it changes.
-    public sealed class FarmUi
+    public sealed partial class FarmUi
     {
         public readonly PointerStick Stick = new PointerStick();
         public event Action<string, string> ConnectRequested;
@@ -161,7 +161,7 @@ namespace StorybookFarm.Client
         public bool PanelsOpen => TradeOpen ||
             (craftPanel != null && craftPanel.activeSelf) ||
             (shopPanel != null && shopPanel.activeSelf) ||
-            (bagPanel != null && bagPanel.activeSelf) || DialogueOpen || ContainerOpen ||
+            (bagPanel != null && bagPanel.activeSelf) || DialogueOpen || ContainerOpen || PropertyOpen ||
             (mapPanel != null && mapPanel.activeSelf);
 
         public bool DialogueOpen => npcPanel != null && npcPanel.activeSelf;
@@ -217,6 +217,7 @@ namespace StorybookFarm.Client
             ActionButtons(safeRoot);
             Bag(safeRoot);
             Panels(safeRoot);
+            BuildPropertyPanel(safeRoot);
             Dialogue(safeRoot);
             Containers(safeRoot);
             Trade(safeRoot);
@@ -357,6 +358,7 @@ namespace StorybookFarm.Client
             farmBuildButton = Button("Build  B", parent, new Vector2(1f, 1f), new Vector2(132, 42), new Vector2(-142, -198),
                 new Color(.80f, .86f, .66f, 1f), 16, out _, out _);
             farmBuildButton.onClick.AddListener(() => FarmBuildModeRequested?.Invoke());
+            BuildPropertyButton(parent);
         }
 
         private void WorldMap(Transform parent)

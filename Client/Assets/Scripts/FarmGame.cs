@@ -52,6 +52,7 @@ namespace StorybookFarm.Client
         private Vector2 exterior;
         private string insideShown = "";
         private bool buildMode;
+        private string decorKind;
 
         // The open world keeps streaming where the player last stood, not where the room is.
         public bool Inside => !string.IsNullOrEmpty(session.Store.LocalPlayer?.interiorId);
@@ -89,6 +90,9 @@ namespace StorybookFarm.Client
             ui.OverlayWantsRelaunch += () => { if (session != null) session.Connect(session.Endpoint, session.FarmerName); };
             ui.QuickRequested += Quick;
             ui.FarmBuildModeRequested += ToggleBuildMode;
+            ui.PropertyActionRequested += Send;
+            ui.DecorPlaceRequested += StartDecorPlacement;
+            ui.RemoveNearestDecorRequested += RemoveNearestDecor;
             ui.CraftRequested += (recipe, precision) => Send(new FocusAction
             {
                 action = "craft", recipe = recipe, precision = precision, label = "Craft"
@@ -257,10 +261,11 @@ namespace StorybookFarm.Client
             ui.RefreshContainer(farm, local);
             ui.SetQuickState(session.Connected, local != null && local.mounted, local != null && local.pvp);
             var targetLine = buildMode
-                ? "Build plot  ·  E place near " + Mathf.RoundToInt(GridPoint(predicted).x) + ", " + Mathf.RoundToInt(GridPoint(predicted).y)
+                ? (decorKind != null ? "Decoration  ·  E place near " : "Build plot  ·  E place near ") + Mathf.RoundToInt(GridPoint(predicted).x) + ", " + Mathf.RoundToInt(GridPoint(predicted).y)
                 : HudText.Target(focus);
             ui.Tick(farm, targetLine, session.Status);
             ui.RefreshTrade(farm, local);
+            ui.RefreshProperty(farm);
             ui.SetIncomingTrade(IncomingTrade(farm, local?.name));
             TickEmotes(farm);
             TickPings(farm);
@@ -496,6 +501,7 @@ namespace StorybookFarm.Client
                 else if (session.Connected) Hint("Nothing in reach - walk closer to a bed, node or villager.");
             }
             if (keyboard.bKey.wasPressedThisFrame && !ui.IsTyping && !ui.PanelsOpen) ToggleBuildMode();
+            if (keyboard.uKey.wasPressedThisFrame && !ui.IsTyping) ui.ToggleProperty();
             if (keyboard.nKey.wasPressedThisFrame && !ui.IsTyping)
             {
                 atmosphere.ToggleNight();
@@ -545,8 +551,28 @@ namespace StorybookFarm.Client
             if (!session.Connected) { Hint("Connect to the valley before building."); return; }
             if (Inside) { Hint("Garden beds can only be placed outside."); return; }
             buildMode = !buildMode;
+            if (!buildMode) decorKind = null;
             ui.SetBuildMode(buildMode);
             Hint(buildMode ? "Choose land beside your farm. Press E to prepare a garden bed." : "Build mode closed.");
+        }
+
+        // A decoration picked on the property screen reuses build mode: the grid marker follows the
+        // farmer and E places it, for as long as the mode stays on.
+        private void StartDecorPlacement(string kind)
+        {
+            if (!session.Connected) { Hint("Connect to the valley first."); return; }
+            if (Inside) { Hint("Decorations can only be placed outside."); return; }
+            decorKind = kind;
+            if (!buildMode) { buildMode = true; ui.SetBuildMode(true); }
+            Hint("Walk to the spot and press E to place it. B or Esc stops.");
+        }
+
+        private void RemoveNearestDecor()
+        {
+            var property = session.Store.Current?.property;
+            var nearest = PropertyMenu.NearestDecor(property, predicted);
+            if (nearest == null) { Hint("No decoration within reach."); return; }
+            Send(PropertyMenu.RemoveDecor(nearest.id));
         }
 
         private static Vector2 GridPoint(Vector2 position) =>
@@ -555,6 +581,12 @@ namespace StorybookFarm.Client
         private FarmFocus BuildFocus()
         {
             var point = GridPoint(predicted);
+            if (decorKind != null)
+            {
+                var decor = new FarmFocus { title = "Place a decoration", stage = "build" };
+                decor.actions.Add(PropertyMenu.PlaceDecor(decorKind, point));
+                return decor;
+            }
             var placement = new FarmFocus { title = "Prepare a garden bed", stage = "build" };
             placement.actions.Add(new FocusAction
             {
@@ -819,7 +851,7 @@ namespace StorybookFarm.Client
                 world.Pulse(action.plotId, reply.farm);
                 audio.Play(action.action == "harvest" ? Sfx.Gather : Sfx.Craft);
             }
-            else if (action.action == "buildPlot")
+            else if (action.action is "buildPlot" or "upgrade" or "placeDecor" or "removeDecor")
             {
                 audio.Play(Sfx.Coin);
             }
