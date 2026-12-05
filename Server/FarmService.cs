@@ -316,8 +316,12 @@ public sealed class FarmService
                 ? stored
                 : ProfileData.Create(session.Name, now);
             if (profile.Health <= 0) continue;
+            // Light i-frames: one beast hit per player per InvulnerableMs, across all beasts.
+            if (CombatRules.Invulnerable(session, now) || landed.Any(hit => ReferenceEquals(hit.Session, session)))
+                continue;
             var before = profile.Health;
-            profile = ProfileRules.Damage(profile, def.Damage, def.Damage >= 12 ? "bleeding" : null);
+            var damage = bite.Damage > 0 ? bite.Damage : def.Damage;
+            profile = ProfileRules.Damage(profile, damage, damage >= 12 ? "bleeding" : null);
             var downed = profile.Health <= 0;
             // Knocked out in the wild: carried home with the same recovery the collapse rule gives.
             if (downed)
@@ -828,6 +832,12 @@ public sealed class FarmService
                 health = alive ? health : 0, maxHealth = def.Health, alive = alive, boss = def.Boss,
                 state = alive ? brain.Phase : EnemyAi.Idle,
                 target = alive ? brain.Target : string.Empty,
+                attackAtUnixMs = alive ? brain.AttackAtUnixMs : 0,
+                attackRadius = alive && brain.AttackAtUnixMs > 0 ? brain.Style.Radius : EnemyAi.StopRadius + EnemyAi.BiteReach,
+                attackKind = alive && brain.AttackAtUnixMs > 0 ? brain.Style.Id : string.Empty,
+                attackLength = alive && brain.AttackAtUnixMs > 0 ? brain.Style.Length : 0f,
+                aimX = brain.AimX, aimZ = brain.AimZ,
+                hitAtUnixMs = brain.HitAtUnixMs,
                 secondsToRespawn = alive ? 0 : (int)Math.Max(0, Math.Ceiling((enemy.RespawnAtUnixMs - now) / 1000.0))
             };
         }).ToArray();

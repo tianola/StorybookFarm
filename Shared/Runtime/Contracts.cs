@@ -435,6 +435,16 @@ namespace StorybookFarm.Protocol
     [Serializable]
     public sealed class EnemySnapshot
     {
+        public long attackAtUnixMs;
+        public float attackRadius;
+        // Additive (combat brush-up): the pending attack's style ("bite", "charge", "slam",
+        // "volley", "" when none), its locked aim, the lane length for a charge, and the moment
+        // the last player blow landed (the client holds the beast's pose for two frames).
+        public string attackKind;
+        public float attackLength;
+        public float aimX;
+        public float aimZ;
+        public long hitAtUnixMs;
         public int id;
         public string kind;
         public string name;

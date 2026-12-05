@@ -48,6 +48,51 @@ public sealed class WorldTickTests
     }
 
     [Fact]
+    public void Leaving_bite_reach_cancels_the_warning_and_requires_a_new_windup()
+    {
+        var w = new TestWorld();
+        var simulation = new EnemySimulation();
+        var def = GameWorld.Enemy(0);
+        var prey = new PlayerSession("Ada", 0);
+        prey.RestoreMutableState(prey.CaptureMutableState() with { X = def.X, Z = def.Z });
+        var sessions = new[] { prey };
+        simulation.Step(w.Farm.StateSnapshot(), sessions, 1000);
+        var brain = simulation.Brain(0);
+        Assert.True(brain.AttackAtUnixMs > 1000);
+        prey.RestoreMutableState(prey.CaptureMutableState() with { X = def.X + 30 });
+        simulation.Step(w.Farm.StateSnapshot(), sessions, 1500);
+        Assert.Equal(0, brain.AttackAtUnixMs);
+        prey.RestoreMutableState(prey.CaptureMutableState() with { X = brain.X, Z = brain.Z });
+        var bites = simulation.Step(w.Farm.StateSnapshot(), sessions, 5000);
+        Assert.DoesNotContain(bites, bite => bite.EnemyId == 0);
+        Assert.True(brain.AttackAtUnixMs >= 5000 + EnemyAi.BiteWindupMs);
+    }
+
+    [Fact]
+    public void A_close_wolf_announces_its_attack_before_the_bite_lands()
+    {
+        var w = new TestWorld();
+        var token = HuntedPlayer(w);
+        EnemySnapshot? warning = null;
+        for (var i = 0; i < 160; i++)
+        {
+            TickFor(w, TickSeconds);
+            warning = w.Snapshot(token).enemies.Single(enemy => enemy.id == 0);
+            if (warning.attackAtUnixMs > 0) break;
+        }
+        Assert.NotNull(warning);
+        var now = w.Clock.GetUtcNow().ToUnixTimeMilliseconds();
+        Assert.True(warning!.attackAtUnixMs >= now + EnemyAi.BiteWindupMs - 50,
+            "The player must get a full close-range warning before the first bite.");
+        Assert.Equal(EnemyAi.StopRadius + EnemyAi.BiteReach, warning.attackRadius);
+        var hurt = w.Me(token).hurtAtUnixMs;
+        TickFor(w, .4);
+        Assert.Equal(hurt, w.Me(token).hurtAtUnixMs);
+        for (var i = 0; i < 80 && w.Me(token).hurtAtUnixMs == hurt; i++) TickFor(w, TickSeconds);
+        Assert.True(w.Me(token).hurtAtUnixMs > hurt);
+    }
+
+    [Fact]
     public void A_wolf_that_reaches_a_player_who_stands_still_bites_them()
     {
         var w = new TestWorld();

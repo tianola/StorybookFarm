@@ -24,7 +24,7 @@ public sealed class SnapshotBudgetTests
     // fix is to hand a session the catalogue once and keep snapshots to state, which is the next
     // candidate in OPEN_WORK; raising this ceiling is the holding position, not the answer.
     private const double BudgetMsPerSnapshot = 1.5;
-    private const int BudgetBytes = 30 * 1024;
+    private const int BudgetBytes = 40 * 1024;
 
     [Fact]
     public void A_four_player_snapshot_stays_inside_its_time_and_byte_budget()

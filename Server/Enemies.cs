@@ -44,6 +44,7 @@ public static class EnemyAi
     // player who keeps moving can always break away and one who stands still is not shredded.
     public const float BiteReach = .6f;            // beyond StopRadius, so a beast at bay can bite
     public const long BiteCooldownMs = 1_600;
+    public const long BiteWindupMs = 600;
     public const long BossBiteCooldownMs = 1_200;
 
     public static long BiteCooldown(EnemyDef def) => def.Boss ? BossBiteCooldownMs : BiteCooldownMs;
@@ -106,6 +107,41 @@ public sealed class EnemyBrain
     public float PreyZ { get; private set; }
     // The last bite, or the moment the hunt began: a beast never bites on the tick it notices you.
     public long LastBiteUnixMs { get; private set; }
+    public long AttackAtUnixMs { get; private set; }
+    // The attack being wound up: its style, and for a committed (non-bite) attack the aim locked
+    // when the wind-up began. Rotation counts landed attacks, so a boss alternates its styles.
+    public AttackStyle Style { get; private set; } = CombatRules.BiteStyle;
+    public bool Committed => AttackAtUnixMs > 0 && Style.Id != CombatRules.Bite;
+    public float AimX { get; private set; }
+    public float AimZ { get; private set; }
+    public int Rotation { get; private set; }
+    // Hit-stop: the beast freezes until this moment after a player's blow lands.
+    public long FrozenUntilUnixMs { get; private set; }
+    public long HitAtUnixMs { get; private set; }
+    public void CancelAttack() => AttackAtUnixMs = 0;
+    public void PrepareAttack(long now, EnemyDef def) =>
+        PrepareAttack(now, CombatRules.BiteStyle, EnemyAi.BiteCooldown(def), PreyX, PreyZ);
+    public void PrepareAttack(long now, AttackStyle style, long cooldownMs, float aimX, float aimZ)
+    {
+        if (AttackAtUnixMs != 0) return;
+        Style = style;
+        AimX = aimX;
+        AimZ = aimZ;
+        AttackAtUnixMs = Math.Max(now + style.WindupMs, LastBiteUnixMs + cooldownMs);
+    }
+    public void HitStop(long now)
+    {
+        HitAtUnixMs = now;
+        FrozenUntilUnixMs = now + CombatRules.HitStopMs;
+        if (AttackAtUnixMs > 0) AttackAtUnixMs += CombatRules.HitStopMs;
+    }
+    // A committed attack resolved: a charge carries the beast to the end of its lane.
+    public void Struck(long now)
+    {
+        if (Style.Id == CombatRules.Charge)
+            (X, Z) = CombatRules.LaneEnd(X, Z, AimX, AimZ, Style.Length);
+        Bit(now);
+    }
     public long FleeStartedUnixMs { get; private set; }
     // True from the moment the tether cuts a hunt short until the beast is back at its post. A
     // tethered beast ignores prey, which is what makes the leash read as "this is my ground"
@@ -142,7 +178,10 @@ public sealed class EnemyBrain
     public void Notice(PlayerSession prey, long now)
     {
         if (Phase != EnemyAi.Chasing || !string.Equals(Target, prey.Name, StringComparison.Ordinal))
+        {
             LastBiteUnixMs = now;
+            CancelAttack();
+        }
         Phase = EnemyAi.Chasing;
         // A blow provokes a beast the tether had pulled off a hunt: it fights back on its own
         // ground rather than walking home while being hit. The leash still bounds where it goes.
@@ -224,6 +263,9 @@ public sealed class EnemyBrain
         TargetSeenUnixMs = 0;
         SearchStartedUnixMs = 0;
         LastBiteUnixMs = 0;
+        CancelAttack();
+        Rotation = 0;
+        FrozenUntilUnixMs = HitAtUnixMs = 0;
         FleeStartedUnixMs = 0;
         LastKnownX = LastKnownZ = 0;
         SearchX = SearchZ = 0;
@@ -231,7 +273,7 @@ public sealed class EnemyBrain
         Z = HomeZ;
     }
 
-    public void Bit(long now) => LastBiteUnixMs = now;
+    public void Bit(long now) { LastBiteUnixMs = now; CancelAttack(); Rotation++; }
 
     public void StepAway(float fromX, float fromZ, float speed, float dt)
     {
@@ -257,7 +299,8 @@ public sealed class EnemyBrain
 }
 
 // One autonomous bite decided by the simulation. FarmService applies it as a transaction.
-public readonly record struct EnemyBite(int EnemyId, string Prey);
+// Damage 0 means the beast's base damage (a plain bite).
+public readonly record struct EnemyBite(int EnemyId, string Prey, int Damage = 0);
 
 // Where the beasts actually are, for the combat rules that have to reach the one that moved.
 public interface IEnemyPositions
@@ -292,6 +335,7 @@ public sealed class EnemySimulation : IEnemyPositions
     {
         if (enemyId < 0 || enemyId >= brains.Length) return;
         brains[enemyId].Notice(prey, nowUnixMs);
+        brains[enemyId].HitStop(nowUnixMs);
     }
 
     // Stepped by the server's world tick (or, without one, by client polls). Returns the bites
@@ -326,15 +370,35 @@ public sealed class EnemySimulation : IEnemyPositions
 
         foreach (var brain in brains)
         {
-            if (brain.Phase != EnemyAi.Chasing || !brain.Visible) continue;
             var def = GameWorld.Enemy(brain.Id);
-            if (nowUnixMs - brain.LastBiteUnixMs < EnemyAi.BiteCooldown(def)) continue;
+            // A committed attack ignores where the prey went: it lands on whoever is still inside
+            // the announced shape, and is only called off if the beast stops fighting.
+            if (brain.Committed)
+            {
+                if (brain.Phase != EnemyAi.Chasing) { brain.CancelAttack(); continue; }
+                if (nowUnixMs < brain.AttackAtUnixMs) continue;
+                var style = brain.Style;
+                foreach (var player in sessions)
+                {
+                    if (player.InteriorId is not null || GameWorld.InSafeZone(player.X, player.Z)) continue;
+                    if (CombatRules.Inside(style, brain.X, brain.Z, brain.AimX, brain.AimZ, player.X, player.Z))
+                        bites.Add(new EnemyBite(brain.Id, player.Name, CombatRules.Damage(def, style)));
+                }
+                brain.Struck(nowUnixMs);
+                continue;
+            }
+            if (brain.Phase != EnemyAi.Chasing || !brain.Visible) { brain.CancelAttack(); continue; }
             var prey = Find(sessions, brain.Target);
+            var next = CombatRules.Current(def, brain.Rotation);
             // Never through a door, never inside the village's safe ring.
-            if (prey is null || prey.InteriorId is not null || GameWorld.InSafeZone(prey.X, prey.Z)) continue;
-            if (GameWorld.Distance(brain.X, brain.Z, prey.X, prey.Z) > EnemyAi.StopRadius + EnemyAi.BiteReach) continue;
+            if (prey is null || prey.InteriorId is not null || GameWorld.InSafeZone(prey.X, prey.Z) ||
+                GameWorld.Distance(brain.X, brain.Z, prey.X, prey.Z) > next.Reach)
+            { brain.CancelAttack(); continue; }
+            brain.PrepareAttack(nowUnixMs, next, CombatRules.Cooldown(def, next, CombatRules.Enraged(def, world)),
+                prey.X, prey.Z);
+            if (brain.Committed || nowUnixMs < brain.AttackAtUnixMs) continue;
             brain.Bit(nowUnixMs);
-            bites.Add(new EnemyBite(brain.Id, prey.Name));
+            bites.Add(new EnemyBite(brain.Id, prey.Name, CombatRules.Damage(def, next)));
         }
         return bites;
     }
@@ -424,6 +488,10 @@ public sealed class EnemySimulation : IEnemyPositions
     private static void Move(EnemyBrain brain, long nowUnixMs, float dt)
     {
         if (brain.Phase == EnemyAi.Idle) return;
+        // Hit-stop: a struck beast holds for two frames. It also holds still while winding up a
+        // committed attack, so the ground warning stays where it was drawn.
+        if (nowUnixMs < brain.FrozenUntilUnixMs) return;
+        if (brain.Committed && brain.Phase == EnemyAi.Chasing) return;
         // The leash breaks a hunt that has strayed too far — but it must not also block the walk
         // home, or a beast that chased past its tether would be stranded there for good. The
         // sweep is exempt too: its legs are clamped inside the tether below, so a search that
@@ -460,7 +528,7 @@ public sealed class EnemySimulation : IEnemyPositions
                 var goalX = brain.Visible ? brain.PreyX : brain.LastKnownX;
                 var goalZ = brain.Visible ? brain.PreyZ : brain.LastKnownZ;
                 brain.StepToward(goalX, goalZ, EnemyAi.ChaseSpeed, dt,
-                    brain.Visible ? EnemyAi.StopRadius : EnemyAi.LastKnownRadius);
+                    brain.Visible ? CombatRules.StandOff(GameWorld.Enemy(brain.Id)) : EnemyAi.LastKnownRadius);
                 break;
             case EnemyAi.Fleeing:
                 if (nowUnixMs - brain.FleeStartedUnixMs >= EnemyAi.FleeMs)

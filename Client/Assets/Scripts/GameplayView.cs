@@ -763,8 +763,19 @@ namespace StorybookFarm.Client
             private readonly GameObject root;
             private readonly Transform healthFill;
             private readonly GameObject intentMarker;
+            private readonly Transform statusAnchor;
+            private readonly Halo attackWarning;
+            // A volley lands on one spot and a charge sweeps a lane, so each draws its own shape.
+            // The radii match CombatRules.VolleyStyle and CombatRules.ChargeStyle on the server.
+            private readonly Halo spotWarning;
+            private readonly Halo[] laneWarning = new Halo[LaneMarks];
+            private const int LaneMarks = 5;
+            // Hit-stop: when a player's blow lands the beast holds its pose for the same two
+            // frames the server delays its movement by (CombatRules.HitStopMs).
+            private long lastHitAt;
+            private float holdUntil;
             private readonly CharacterRig rig;
-            private readonly Vector3 home;
+            private Vector3 targetPosition;
             private readonly float phase;
             private readonly float barWidth;
             private Vector3 last;
@@ -786,7 +797,7 @@ namespace StorybookFarm.Client
                 var at = root.transform;
                 at.SetParent(parent, false);
                 at.position = new Vector3(enemy.x, 0, enemy.z);
-                home = at.position;
+                targetPosition = last = at.position;
                 last = at.position;
                 phase = enemy.id * 2.1f;
                 // The bar hangs just over each beast's own silhouette instead of at one height for
@@ -821,6 +832,50 @@ namespace StorybookFarm.Client
                         }
                         bar = 1.7f;
                         break;
+                    case "ram":
+                    case "stag":
+                    case "frostmane":
+                    case "matriarch":
+                    {
+                        var big = enemy.boss ? 2.2f : 1.3f;
+                        var coat = enemy.kind == "frostmane" ? p.White : p.Hair;
+                        if (models.Spawn("Animals/animal-hog", at, Vector3.zero, 0f, 1.2f * big) == null)
+                        {
+                            s.Box("Body", new Vector3(0, .7f * big, 0), new Vector3(.9f, .9f, 1.7f) * big, coat, at);
+                            s.Ball("Head", new Vector3(0, .8f * big, 1f * big), Vector3.one * .6f * big, coat, at);
+                        }
+                        // Horns say "this one charges"; the stag's antlers and the matriarch's tusks scale with it.
+                        s.Cone("Horn left", new Vector3(-.3f * big, 1.2f * big, .9f * big), new Vector3(.14f, .5f, .14f) * big, p.Ivory, at);
+                        s.Cone("Horn right", new Vector3(.3f * big, 1.2f * big, .9f * big), new Vector3(.14f, .5f, .14f) * big, p.Ivory, at);
+                        bar = 1.9f * big;
+                        break;
+                    }
+                    case "toad":
+                    case "mire":
+                    case "briar":
+                    {
+                        var big = enemy.boss ? 2.4f : 1f;
+                        var skin = enemy.kind == "briar" ? p.LeafDeep : enemy.kind == "mire" ? p.Moss : p.Grass;
+                        s.Ball("Body", new Vector3(0, .45f * big, 0), new Vector3(1f, .8f, 1.1f) * big, skin, at);
+                        s.Ball("Eye left", new Vector3(-.28f * big, .85f * big, .35f * big), Vector3.one * .26f * big, p.Gold, at);
+                        s.Ball("Eye right", new Vector3(.28f * big, .85f * big, .35f * big), Vector3.one * .26f * big, p.Gold, at);
+                        bar = 1.3f * big;
+                        break;
+                    }
+                    case "brute":
+                    case "crab":
+                    case "wyrm":
+                    case "tyrant":
+                    {
+                        var big = enemy.boss ? 1.9f : 1.2f;
+                        var hide = enemy.kind == "crab" ? p.Roof : p.Rock;
+                        s.Box("Torso", new Vector3(0, 1f * big, 0), new Vector3(1.3f, 1.4f, 1f) * big, hide, at);
+                        s.Box("Head", new Vector3(0, 1.9f * big, .1f * big), new Vector3(.7f, .6f, .7f) * big, hide, at);
+                        s.Box("Fist left", new Vector3(-.95f * big, .5f * big, .3f * big), new Vector3(.5f, .7f, .5f) * big, hide, at);
+                        s.Box("Fist right", new Vector3(.95f * big, .5f * big, .3f * big), new Vector3(.5f, .7f, .5f) * big, hide, at);
+                        bar = 2.7f * big;
+                        break;
+                    }
                     case "warden":
                         // The valley's one boss gets the valley's one storybook knight: KayKit's
                         // Knight, CC0, already in full plate with its own sword and shield baked
@@ -856,16 +911,19 @@ namespace StorybookFarm.Client
                 }
                 barWidth = enemy.boss ? 2.4f : 1.2f;
                 if (enemy.boss) bar += .6f;
-                s.Box("Health back", new Vector3(0, bar, 0), new Vector3(barWidth, .14f, .14f), p.Dark, at);
-                healthFill = s.Box("Health fill", new Vector3(0, bar, -.02f), new Vector3(barWidth, .14f, .14f), p.Flower, at);
+                statusAnchor = new GameObject("Enemy status").transform;
+                statusAnchor.SetParent(at, false);
+                statusAnchor.localPosition = new Vector3(0, bar, 0);
+                s.Box("Health back", Vector3.zero, new Vector3(barWidth, .14f, .14f), p.Dark, statusAnchor);
+                healthFill = s.Box("Health fill", new Vector3(0, 0, -.02f), new Vector3(barWidth, .14f, .14f), p.Flower, statusAnchor);
 
                 // A compact shape above the health bar makes server AI state readable at a glance.
                 // The two silhouettes share the same anchor: a raised exclamation for pursuit,
                 // and a forked trail for retreat. Colour is reinforced by shape, not relied on alone.
                 intentMarker = new GameObject("Enemy intent");
                 var marker = intentMarker.transform;
-                marker.SetParent(at, false);
-                marker.localPosition = new Vector3(0, bar + .65f, 0);
+                marker.SetParent(statusAnchor, false);
+                marker.localPosition = new Vector3(0, .65f, 0);
                 var pursuit = new GameObject("Pursuit mark").transform;
                 pursuit.SetParent(marker, false);
                 s.Box("Alert stem", new Vector3(0, .13f, 0), new Vector3(.12f, .38f, .12f), p.Gold, pursuit);
@@ -875,13 +933,32 @@ namespace StorybookFarm.Client
                 s.Cone("Retreat arrow", new Vector3(0, 0, -.03f), new Vector3(.36f, .44f, .28f), p.Water, retreat);
                 s.Box("Retreat trail", new Vector3(0, -.2f, -.02f), new Vector3(.12f, .22f, .1f), p.Water, retreat);
                 intentMarker.SetActive(false);
+                attackWarning = kit.Markers.Halo(at, Ready, enemy.attackRadius > 0 ? enemy.attackRadius : 2f);
+                attackWarning.Visible = false;
+                spotWarning = kit.Markers.Halo(at, Ready, 1.6f);
+                spotWarning.Visible = false;
+                for (var i = 0; i < LaneMarks; i++)
+                {
+                    laneWarning[i] = kit.Markers.Halo(at, Ready, .7f);
+                    laneWarning[i].Visible = false;
+                }
             }
 
             public void Apply(EnemySnapshot enemy)
             {
+                var wasAlive = alive;
                 alive = enemy.alive;
                 root.SetActive(alive && !hidden);
                 if (!enemy.alive) return;
+                targetPosition = new Vector3(enemy.x, 0, enemy.z);
+                if (!wasAlive || (targetPosition - root.transform.position).sqrMagnitude > 400f)
+                    last = root.transform.position = targetPosition;
+                ShowAttackShape(enemy);
+                if (enemy.hitAtUnixMs != lastHitAt)
+                {
+                    if (lastHitAt != 0) holdUntil = Time.time + .033f;
+                    lastHitAt = enemy.hitAtUnixMs;
+                }
                 var pursuing = enemy.state == "chasing";
                 var fleeing = enemy.state == "fleeing";
                 intentMarker.SetActive(pursuing || fleeing);
@@ -894,25 +971,61 @@ namespace StorybookFarm.Client
                     healthFill.localPosition.y, healthFill.localPosition.z);
             }
 
+            // The server announces the shape of the coming attack; the client only draws it. A bite
+            // or a slam is a ring on the beast, a volley a ring on the spot the prey stood, and a
+            // charge a lane of rings from the beast towards the locked aim.
+            private void ShowAttackShape(EnemySnapshot enemy)
+            {
+                var pending = enemy.attackAtUnixMs > 0;
+                var charge = pending && enemy.attackKind == "charge";
+                var volley = pending && enemy.attackKind == "volley";
+                attackWarning.Visible = pending && !charge && !volley;
+                spotWarning.Visible = volley;
+                if (volley) PlaceMark(spotWarning, enemy.aimX, enemy.aimZ);
+                var dx = enemy.aimX - enemy.x;
+                var dz = enemy.aimZ - enemy.z;
+                var length = Mathf.Sqrt(dx * dx + dz * dz);
+                for (var i = 0; i < LaneMarks; i++)
+                {
+                    laneWarning[i].Visible = charge;
+                    if (!charge || length < .001f) continue;
+                    var along = enemy.attackLength * i / (LaneMarks - 1);
+                    PlaceMark(laneWarning[i], enemy.x + dx / length * along, enemy.z + dz / length * along);
+                }
+            }
+
+            private static void PlaceMark(Halo halo, float x, float z)
+            {
+                var at = halo.Root;
+                at.position = new Vector3(x, at.position.y, z);
+            }
+
             public void Tick(float dt)
             {
                 if (!root.activeSelf) return;
+                attackWarning.Tick(Time.time, phase);
+                spotWarning.Tick(Time.time, phase);
+                foreach (var mark in laneWarning) mark.Tick(Time.time, phase);
+                if (Time.time < holdUntil) return;
                 var at = root.transform;
+                var flat = Vector3.Lerp(new Vector3(at.position.x, 0, at.position.z), targetPosition,
+                    1f - Mathf.Exp(-12f * Mathf.Max(0f, dt)));
+                at.position = flat + (rig == null ?
+                    Vector3.up * (Mathf.Sin(Time.time * 1.4f + phase) * .04f) : Vector3.zero);
                 var step = at.position - last;
+                step.y = 0;
                 last = at.position;
-                if (rig == null)
+                if (rig != null)
                 {
-                    // Unrigged beasts keep the hover the valley shipped with, so a boar on the
-                    // ridge still reads as alive.
-                    at.position = home + Vector3.up * (Mathf.Sin(Time.time * 1.4f + phase) * .04f);
-                    return;
+                    rig.Tick(dt);
+                    rig.Locomote(dt > .0001f ? Mathf.Clamp01(step.magnitude / dt / 4f) : 0f);
                 }
-                rig.Tick(dt);
-                rig.Locomote(dt > .0001f ? Mathf.Clamp01(step.magnitude / dt / 4f) : 0f);
                 if (step.sqrMagnitude > .000004f)
                     at.rotation = Quaternion.Slerp(at.rotation,
                         Quaternion.LookRotation(new Vector3(step.x, 0f, step.z).normalized, Vector3.up),
                         1f - Mathf.Exp(-7f * dt));
+                var camera = Camera.main;
+                if (camera != null) statusAnchor.rotation = camera.transform.rotation;
             }
         }
     }

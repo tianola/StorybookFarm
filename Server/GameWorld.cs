@@ -123,7 +123,28 @@ public static class GameWorld
         // second level's two shades. They fight back when struck; they do not leave their room.
         new(8, "keeper", "Vault Keeper", 608f, 2f, 260, 18, 300_000, "emberKey", 1, 60, 120, true, 3.8f),
         new(9, "shade", "Ember shade", 631.5f, 0f, 90, 12, 150_000, "relic", 1, 25, 50, false, 3.2f),
-        new(10, "shade", "Ember shade", 636.5f, 0f, 90, 12, 150_000, "relic", 1, 25, 50, false, 3.2f)
+        new(10, "shade", "Ember shade", 636.5f, 0f, 90, 12, 150_000, "relic", 1, 25, 50, false, 3.2f),
+        // The wild regions, 2026-12-05. Three beasts that attack in a shape the player can read
+        // and leave (ram charges, toad spits, brute slams), then one boss per region that
+        // rotates two or three of those shapes. Ids only ever grow: a save made earlier gains
+        // them through Normalize.
+        new(11, "ram", "Meadow ram", -80f, 178f, 90, 11, 100_000, "hide", 2, 9, 32, false, 3.4f),
+        new(12, "ram", "Highland ram", 4f, -232f, 100, 12, 100_000, "hide", 2, 10, 34, false, 3.4f),
+        new(13, "ram", "Pine ram", -4f, 196f, 100, 12, 100_000, "hide", 2, 10, 34, false, 3.4f),
+        new(14, "toad", "Marsh toad", 190f, 104f, 70, 10, 100_000, "fiber", 3, 10, 30, false, 3f),
+        new(15, "toad", "Bog toad", 208f, 136f, 70, 10, 100_000, "fiber", 3, 10, 30, false, 3f),
+        new(16, "toad", "Tide toad", 150f, -128f, 70, 10, 100_000, "fiber", 3, 10, 30, false, 3f),
+        new(17, "brute", "Badland brute", 172f, -170f, 180, 22, 150_000, "ironOre", 2, 20, 60, false, 3.8f),
+        new(18, "brute", "Grotto brute", 98f, 168f, 170, 20, 150_000, "crystal", 1, 20, 60, false, 3.8f),
+        new(19, "brute", "Pine brute", -40f, 212f, 150, 18, 150_000, "wood", 4, 16, 50, false, 3.8f),
+        new(20, "stag", "The Antlered Stag", -192f, -106f, 380, 24, 300_000, "relic", 2, 100, 180, true, 4.2f),
+        new(21, "matriarch", "The Meadow Matriarch", -104f, 182f, 360, 22, 300_000, "relic", 2, 100, 180, true, 4.4f),
+        new(22, "crab", "The Tide Crab", 130f, -150f, 400, 24, 300_000, "relic", 2, 110, 190, true, 4.4f),
+        new(23, "briar", "The Briar Heart", -8f, 226f, 380, 22, 300_000, "relic", 2, 110, 190, true, 4.2f),
+        new(24, "frostmane", "Frostmane", -22f, -236f, 460, 26, 300_000, "relic", 3, 130, 210, true, 4.4f),
+        new(25, "wyrm", "The Crystal Wyrm", 122f, 188f, 480, 28, 300_000, "crystal", 4, 140, 220, true, 4.6f),
+        new(26, "mire", "The Mire Horror", 216f, 142f, 440, 26, 300_000, "relic", 3, 130, 210, true, 4.4f),
+        new(27, "tyrant", "The Badland Tyrant", 210f, -178f, 520, 30, 360_000, "relic", 4, 160, 260, true, 4.8f)
     };
 
     public static readonly PointOfInterest[] Points =
