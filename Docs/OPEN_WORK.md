@@ -115,6 +115,39 @@ choice rather than a nullable field a test could trip over.
 What is left in those 14.4 KB is per-player state and quest lines, which change with the day. The
 `SnapshotBudgetTests` ceiling still measures a complete snapshot, so it stays at 30 KB.
 
+### G. Combat brush-up: beasts, bosses, telegraphs ΓÇö DONE on the server (2026-12-05, `5ca1991`, catalogue `34b8825`)
+**What exists.** `Server/Combat.cs` holds every attack as data: bite (follows its prey), charge
+(a lane `Length` long and 2 x `Radius` wide, the beast ends it at the far end), slam (a ring around
+the beast) and volley (a circle on the spot the prey stood when the wind-up began). Every attack
+announces itself: the beast locks an aim, holds still for the wind-up, then resolves against
+whoever is still inside the shape. Three archetypes use one style each (ram charges, toad spits and
+keeps 6 m off, brute slams), and nine bosses, one per region, rotate two or three (`Styles`).
+Below half health a boss recovers 30 % faster; wind-ups never shrink. A landed player blow freezes
+the beast for `HitStopMs` (33 ms) and pushes a pending attack back by the same amount, and one
+beast hit per player per `InvulnerableMs` (500 ms) is applied across all beasts, so a pack or a
+combo cannot land twice on the same frame. Enemy ids 11-27 are new; ids only ever grow, and a farm
+saved earlier gains them in `Normalize` at full health.
+
+**Wire.** Additive on `EnemySnapshot`: `attackKind`, `attackLength`, `aimX`, `aimZ`, `hitAtUnixMs`
+(beside the older `attackAtUnixMs`, `attackRadius`). `WorldCatalog.enemies` carries each beast's id,
+kind, name, max health and boss flag; polls leave kind, name and an idle beast's `attackKind` null.
+
+**Proven by** `Tests/CombatTests.cs` (one boss per region, ids contiguous, a ram's announced charge
+misses a player who leaves the lane and hits one who stays, a toad's volley lands on the old spot,
+hit-stop delay, i-frame window, enrage cooldown, old save gains the beasts), `WorldTickTests` and
+`WorldCatalogTests`.
+
+**Open.**
+- Nothing here has been seen in a running Unity player: the new models are primitives (hog for rams,
+  stags, matriarchs and frostmanes; balls for toads, mires and briars; boxes for brutes, crabs,
+  wyrms and tyrants), the charge lane is five rings and the volley a ring at the aim point, and the
+  client holds a struck beast for 33 ms. Check readability at normal camera distance and at night.
+- Damage, health and respawns are a first pass. Tune only after a played week.
+- Bosses share the generic `StopRadius` approach; none of them has a phase or an arena yet.
+- The state-only share of a four-player poll is 0.604 of the whole (the floor is 0.62) and a
+  four-player snapshot is about 39.9 KB against a 40 KB budget. A numeric field cannot be omitted,
+  only zeroed, so the next saving is a smaller `EnemySnapshot` for beasts that are idle and far away.
+
 ## 2. Hardening backlog
 
 | Item | Evidence it is missing | Suggested proof |
