@@ -252,10 +252,14 @@ the beast) and volley (a circle on the spot the prey stood when the wind-up bega
 announces itself: the beast locks an aim, holds still for the wind-up, then resolves against
 whoever is still inside the shape. Three archetypes use one style each (ram charges, toad spits and
 keeps 6 m off, brute slams), and nine bosses, one per region, rotate two or three (`Styles`).
-Below half health a boss recovers 30 % faster; wind-ups never shrink. Two bosses also get a second
-phase (`CombatRules.PhaseTwo`): the Ruined Warden adds a nova, a slam-shaped ring of 5.5 m with a
-1.4 s wind-up (the client draws it as a slam), and the Meadow Matriarch starts to charge. The first
-phase's rotation stays whole, so the new attack is added rather than swapped in. A landed player blow freezes
+Below half health a boss recovers 30 % faster; wind-ups never shrink. Every region boss also gets a
+second phase (`CombatRules.PhaseTwo`), added to a rotation that stays whole. All of them use a
+shape the client already draws and change what the player must do about it: the Warden a 5.5 m
+nova (1.4 s wind-up), the Matriarch starts to charge, the Stag a 10 m rush (0.8 s), the Tide Crab a
+close 4.2 m pincer ring (0.9 s), the Briar Heart small rapid thorn spits (0.7 s), Frostmane a wide
+1.7 m glacier lane, the Crystal Wyrm a 2.8 m shard burst from 13 m, the Mire Horror the largest,
+slowest ring (6.5 m, 2 s) and the Badland Tyrant a quick 4.8 m stomp plus a 14 m decree. A test
+keeps every second phase distinct, readable (wind-up of 0.7 s or more) and drawable. A landed player blow freezes
 the beast for `HitStopMs` (33 ms) and pushes a pending attack back by the same amount, and one
 beast hit per player per `InvulnerableMs` (500 ms) is applied across all beasts, so a pack or a
 combo cannot land twice on the same frame. Enemy ids 11-27 are new; ids only ever grow, and a farm
@@ -276,10 +280,10 @@ hit-stop delay, i-frame window, enrage cooldown, old save gains the beasts), `Wo
   wyrms and tyrants), the charge lane is five rings and the volley a ring at the aim point, and the
   client holds a struck beast for 33 ms. Check readability at normal camera distance and at night.
 - Damage, health and respawns are a first pass. Tune only after a played week.
-- Seven bosses still have one phase, and none has an arena (a bounded ring the player cannot be
-  chased out of). The nova's 5.5 m is the first piece of "space"; a leash-like boundary is not built.
-  The Warden's and the Matriarch's phase changes are proven in `CombatTests` as rotation and geometry,
-  not yet watched in a live fight.
+- No boss has an arena (a bounded ring the player cannot be chased out of); the nova's 5.5 m is the
+  first piece of "space" and nothing like a leash boundary is built. The second phases are proven in
+  `CombatTests` as rotation and geometry, not yet watched in a live fight, and their numbers are a
+  first pass.
 - The state-only share of a four-player poll is 0.604 of the whole (the floor is 0.62) and a
   four-player snapshot is about 39.9 KB against a 40 KB budget. A numeric field cannot be omitted,
   only zeroed, so the next saving is a smaller `EnemySnapshot` for beasts that are idle and far away.
