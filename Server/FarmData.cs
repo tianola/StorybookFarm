@@ -62,7 +62,7 @@ public sealed record ContainerData
 // progression lives in Profiles keyed by name so it survives a reconnect.
 public sealed record FarmData
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
     [JsonRequired] public int Version { get; init; } = CurrentVersion;
     [JsonRequired] public long Revision { get; init; }
     [JsonRequired] public int Coins { get; init; } = FarmRules.StartingCoins;
@@ -82,11 +82,18 @@ public sealed record FarmData
     public WildlifeData[] Wildlife { get; init; } = WildlifeCatalog.All
         .Select(animal => new WildlifeData { Id = animal.Id }).ToArray();
     public long WorldStartUnixMs { get; init; }
+    // Property boundary, barn and well levels, and placed decorations (version 8). A save from
+    // before them reads as tier 0 and is then raised to cover whatever it already built.
+    public int LandTier { get; init; }
+    public int BarnTier { get; init; }
+    public int WellTier { get; init; }
+    public DecorData[] Decor { get; init; } = Array.Empty<DecorData>();
     public Dictionary<string, ContainerData> Containers { get; init; } = new(StringComparer.Ordinal);
 
     public FarmData Copy() => this with
     {
         Plots = Plots.Select(plot => plot with { }).ToArray(),
+        Decor = (Decor ?? Array.Empty<DecorData>()).Select(d => d with { }).ToArray(),
         Nodes = Nodes.Select(node => node with { }).ToArray(),
         Enemies = Enemies.Select(enemy => enemy with { }).ToArray(),
         Wildlife = (Wildlife ?? Array.Empty<WildlifeData>()).Select(animal => animal with { }).ToArray(),
@@ -101,22 +108,10 @@ public sealed record FarmData
     // Fills in anything a save created before this schema version could not know about.
     public FarmData Normalize(long now)
     {
-        var savedVersion = Version;
-        var plots = Plots ?? Array.Empty<PlotData>();
-        if (savedVersion < 4)
-            plots = plots.Select(plot =>
-            {
-                var point = FarmRules.PlotPosition(plot.Id);
-                return plot with { X = point.X, Z = point.Z };
-            }).ToArray();
-        // A farm saved before the soil mattered gets ground in good heart rather than dead beds:
-        // the field defaults to 0 on the wire, which would read as spent soil nobody earned.
-        if (savedVersion < 7)
-            plots = plots.Select(plot => plot with
-            {
-                Richness = FarmRules.StartingRichness,
-                RichnessAtUnixMs = now
-            }).ToArray();
+        // Older saves are walked forward by SaveMigrations; what follows only fills in content
+        // the save could not know about and applies to every version alike.
+        var migrated = SaveMigrations.Upgrade(this, now);
+        var plots = migrated.Plots ?? Array.Empty<PlotData>();
         var nodes = GameWorld.Nodes.Select(def =>
         {
             var saved = Nodes?.FirstOrDefault(node => node.Id == def.Id);
@@ -148,13 +143,16 @@ public sealed record FarmData
                         Id = fixture.ContainerId,
                         CapacityKg = fixture.CapacityKg > 0 ? fixture.CapacityKg : 60f
                     };
-        return this with
+        var normalized = this with
         {
             Version = CurrentVersion,
-            // Produce already in the barn when the soil arrived counts as middling, not worthless.
-            HarvestPoints = savedVersion < 7 ? Harvest * FarmRules.StartingRichness : HarvestPoints,
-            WorldSeed = savedVersion < 5 ? 20261023 : (WorldSeed == 0 ? RandomNumberGenerator.GetInt32(1, int.MaxValue) : WorldSeed),
+            HarvestPoints = migrated.HarvestPoints,
+            WorldSeed = migrated.WorldSeed == 0 ? RandomNumberGenerator.GetInt32(1, int.MaxValue) : migrated.WorldSeed,
             Plots = plots,
+            Decor = Decor ?? Array.Empty<DecorData>(),
+            LandTier = Math.Max(Math.Clamp(LandTier, 0, FarmUpgrades.MaxLandTier), FarmUpgrades.TierCovering(plots, Decor)),
+            BarnTier = Math.Clamp(BarnTier, 0, FarmUpgrades.MaxBarnTier),
+            WellTier = Math.Clamp(WellTier, 0, FarmUpgrades.MaxWellTier),
             Nodes = nodes,
             Enemies = enemies,
             Wildlife = wildlife,
@@ -166,6 +164,7 @@ public sealed record FarmData
                 ? WorldStartUnixMs
                 : now - (long)(WorldClock.DaySeconds * 1000 * 10.0 / 24.0)
         };
+        return normalized;
     }
 }
 

@@ -68,6 +68,9 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
                 return data;
             }
             diskStateTrusted = true;
+            // A save that parses is worth a dated copy before this boot touches it (or migrates
+            // it), so a bad update or a bad session can be rolled back by hand.
+            BootBackups.Rotate(savePath);
             return data;
         }
     }
@@ -75,13 +78,18 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
     private bool TryReadBackup(out FarmData? data)
     {
         data = null;
-        try
+        // The previous generation first, then the dated boot copies, newest to oldest.
+        foreach (var path in new[] { BackupPath }.Concat(BootBackups.List(savePath)))
         {
-            data = Read(BackupPath);
-            return true;
+            try
+            {
+                data = Read(path);
+                return true;
+            }
+            catch (FileNotFoundException) { }
+            catch (InvalidDataException) { }
         }
-        catch (FileNotFoundException) { return false; }
-        catch (InvalidDataException) { return false; }
+        return false;
     }
 
     private static FarmData? Read(string path)
@@ -168,6 +176,8 @@ public sealed class FileFarmStore : IFarmStore, IDisposable
             data.Plots is null || (data.Version < 4 && data.Plots.Length != FarmRules.BasePlotCount) ||
             (data.Version >= 4 && !FarmRules.ValidPlotLayout(data.Plots)))
             throw new InvalidDataException("Farm save has invalid economy or layout.");
+        if (data.Version >= 8 && !FarmUpgrades.ValidState(data))
+            throw new InvalidDataException("Farm save has invalid upgrades or decorations.");
         for (var i = 0; i < data.Plots.Length; i++)
         {
             var plot = data.Plots[i];
