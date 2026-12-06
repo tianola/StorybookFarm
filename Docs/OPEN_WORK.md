@@ -454,5 +454,8 @@ corresponding test/scenario green:
 ## HUD and menu redesign (in progress)
 - Done and seen on screen at 1280x720 in a review player: play HUD, title card, journal tabs (Pack, Skills, Quests), map,
   property card; EditMode 172/172 passed.
-- Still to do: shop, crafting, dialogue, container and trade cards keep their old geometry on the new palette (not yet
-  looked at); the map key's glyphs are clipped by the row's rounded end; check 21:9, 4:3 and phone-landscape layouts.
+- Slice 3 done: shop/market, crafting, dialogue, container and trade now share one card system
+  (`FarmUiPanels.cs`: title + reason, rule line, framed columns, Close bottom-right). Checked on screen at 16:9, 21:9
+  (2560x1080), 4:3 (1024x768) and phone landscape (1600x740); EditMode 172/172 passed.
+- Review harness: `StorybookFarm.exe -uiPreview <folder>` writes a screenshot of every panel and quits (inert otherwise).
+- Still to do: the map key's glyphs are clipped by the row's rounded end; the dialogue card has spare space above its buttons.

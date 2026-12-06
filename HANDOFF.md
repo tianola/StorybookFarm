@@ -218,3 +218,8 @@ The shell returns before Unity exits: wait for the XML, then read its `test-run`
 now uses a parchment/ink palette for all panels; `Button` picks label colour by luminance and `Pill` adds a wood outline.
 Checked in a review player (1280x720) and by the EditMode run (172/172). Slice 2 added the title card layout, journal tabs
 and a cleaner map. See ART_DIRECTION.md, "HUD layout".
+
+## HUD redesign, slice 3 (panels)
+Shop, market, crafting, dialogue, container and trade are re-laid out in `Client/Assets/Scripts/FarmUiPanels.cs` on a shared
+card: bold title, one-line reason, rule line, framed columns for lists, Close bottom-right. `-uiPreview <folder>`
+(`FarmUiPreview.cs`) screenshots every panel and quits; checked at 16:9, 21:9, 4:3 and phone landscape. EditMode 172/172.

@@ -100,3 +100,8 @@ Palette is parchment (`Panel`, `PanelSoft`) with ink text and a thin wood outlin
 only accents. Button text colour is chosen from the fill's luminance (`TextOn`), so a lit button never keeps a label picked
 for its resting colour. The old "Connected" pill, the always-on "No target" plate and the stacked mode plate are gone.
 Code: `FarmUiHud.cs` (layout) and `FarmUi.cs` (palette, `Pill`, `Button`).
+
+## Card layout (panels)
+Every modal card: 30px bold title, a one-line reason under it, a thin rule, content in framed PanelSoft columns or
+cream rows with Apricot price chips, primary action in Moss bottom-centre/left, Close (Esc) bottom-right in PanelSoft.
+Review any change with `StorybookFarm.exe -uiPreview <folder>`.

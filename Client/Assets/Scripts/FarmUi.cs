@@ -176,6 +176,7 @@ namespace StorybookFarm.Client
         public void Build(string defaultName, string defaultUrl, int worldSeed = 20261023)
         {
             mapSeed = worldSeed;
+            Current = this;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             pill = UiArt.Pill(); circle = UiArt.Circle(); page = UiArt.Page();
             var go = new GameObject("Valley HUD");
@@ -492,133 +493,6 @@ namespace StorybookFarm.Client
             if (bagList != null && bagList.text != journalPages[journalTab]) bagList.text = journalPages[journalTab];
         }
 
-        private void Panels(Transform parent)
-        {
-            // Crafting
-            craftPanel = Stretch("Craft overlay", safeRoot).gameObject;
-            var craftDim = craftPanel.AddComponent<Image>(); craftDim.color = Dim;
-            var card = Pill("Craft card", craftPanel.transform, new Vector2(.5f, .5f), new Vector2(660, 540), Vector2.zero, Panel);
-            Text(card, "Crafting", 30, Ink, new Vector2(0, 240));
-            recipeDetail = Text(card, "", 16, Ink, new Vector2(0, 205));
-            ((RectTransform)recipeDetail.transform).sizeDelta = new Vector2(600, 30);
-            // Precision bar
-            var bar = Pill("Precision back", card.transform, new Vector2(.5f, .5f), new Vector2(420, 22), new Vector2(0, 170), new Color(.25f, .2f, .15f, .75f));
-            var sweet = Pill("Sweet spot", bar.transform, new Vector2(.5f, .5f), new Vector2(90, 18), Vector2.zero,
-                new Color(1f, .85f, .4f, .55f));
-            sweet.transform.SetAsFirstSibling();
-            var markerGo = Pill("Marker", bar.transform, new Vector2(0f, .5f), new Vector2(10, 30), Vector2.zero, Color.white);
-            markerRect = (RectTransform)markerGo.transform;
-            markerFill = Pill("Marker fill", bar.transform, new Vector2(0f, .5f), new Vector2(0, 18), Vector2.zero, Apricot).GetComponent<Image>();
-            precisionLabel = Text(card, "Precision", 15, Ink, new Vector2(0, 148));
-            for (int i = 0; i < 8; i++)
-            {
-                var index = i;
-                var button = Button("Recipe", card.transform, new Vector2(.5f, .5f), new Vector2(280, 40),
-                    new Vector2(i % 2 == 0 ? -150 : 150, 100 - (i / 2) * 46), Cream, 15,
-                    out var label, out var image);
-                image.sprite = pill;
-                button.onClick.AddListener(() => SelectRecipe(index));
-                recipeButtons[i] = button; recipeLabels[i] = label;
-            }
-            Button("More", card.transform, new Vector2(.5f, 0f), new Vector2(120, 40), new Vector2(-190, 30), Sky, 16, out _, out _)
-                .onClick.AddListener(() => { recipePage = (recipePage + 1) % RecipePageCount(); RefreshRecipes(); });
-            Button("Craft", card.transform, new Vector2(.5f, 0f), new Vector2(180, 46), new Vector2(-20, 30), Moss, 20, out _, out _)
-                .onClick.AddListener(() => { if (CraftRequested != null) CraftRequested(selectedRecipe, Precision); });
-            Button("Close", card.transform, new Vector2(.5f, 0f), new Vector2(140, 46), new Vector2(170, 30), Terracotta, 20, out _, out _)
-                .onClick.AddListener(() => ToggleCraft(false));
-            craftPanel.SetActive(false);
-
-            // Shop
-            shopPanel = Stretch("Shop overlay", safeRoot).gameObject;
-            var shopDim = shopPanel.AddComponent<Image>(); shopDim.color = Dim;
-            shopCard = Pill("Shop card", shopPanel.transform, new Vector2(.5f, .5f), new Vector2(620, 480), Vector2.zero, Panel);
-            shopTitle = Text(shopCard, "General store", 30, Ink, new Vector2(0, 205));
-            Text(shopCard, "Seeds, tools and provisions.", 16, Ink, new Vector2(0, 172));
-            BuildShopEntries();
-            marketActions = new GameObject("Market produce actions");
-            marketActions.transform.SetParent(shopCard.transform, false);
-            Button("Buy seeds  ·  3c", marketActions.transform, new Vector2(.5f, .5f), new Vector2(250, 44), new Vector2(-135, -85),
-                Cream, 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("buySeeds"));
-            Button("Sell harvest", marketActions.transform, new Vector2(.5f, .5f), new Vector2(250, 44), new Vector2(135, -85),
-                Cream, 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("sell"));
-            Button("Sell goods", marketActions.transform, new Vector2(.5f, .5f), new Vector2(250, 44), new Vector2(0, -137),
-                Cream, 16, out _, out _).onClick.AddListener(() => MarketRequested?.Invoke("sellAll"));
-            marketActions.SetActive(false);
-            Button("Close", shopCard.transform, new Vector2(.5f, 0f), new Vector2(160, 46), new Vector2(0, 26), Terracotta, 20, out _, out _)
-                .onClick.AddListener(() => ToggleShop(false));
-            shopPanel.SetActive(false);
-        }
-
-        // A conversation card built entirely from snapshot data: the server sends the greeting,
-        // quest, objective and reward text, so content lives in one place.
-        private void Dialogue(Transform parent)
-        {
-            npcPanel = Stretch("Dialogue overlay", safeRoot).gameObject;
-            var dim = npcPanel.AddComponent<Image>(); dim.color = Dim;
-            var card = Pill("Dialogue card", npcPanel.transform, new Vector2(.5f, .5f), new Vector2(680, 560),
-                Vector2.zero, Panel);
-            npcNameText = Text(card, "", 30, Ink, new Vector2(0, 232));
-            npcRoleText = Text(card, "", 16, new Color(.35f, .30f, .22f, 1f), new Vector2(0, 200));
-            npcGreetingText = Text(card, "", 18, Ink, new Vector2(0, 142));
-            ((RectTransform)npcGreetingText.transform).sizeDelta = new Vector2(610, 80);
-            npcGreetingText.fontStyle = FontStyle.Italic;
-            npcQuestTitleText = Text(card, "", 24, Terracotta, new Vector2(0, 82));
-            npcQuestSummaryText = Text(card, "", 16, Ink, new Vector2(0, 38));
-            ((RectTransform)npcQuestSummaryText.transform).sizeDelta = new Vector2(610, 60);
-            npcProgressText = Text(card, "", 16, new Color(.30f, .25f, .16f, 1f), new Vector2(0, -14));
-            ((RectTransform)npcProgressText.transform).sizeDelta = new Vector2(610, 34);
-            npcRewardText = Text(card, "", 15, Moss, new Vector2(0, -50));
-            ((RectTransform)npcRewardText.transform).sizeDelta = new Vector2(610, 30);
-            npcStatusText = Text(card, "", 14, new Color(.40f, .36f, .28f, 1f), new Vector2(0, -84));
-            ((RectTransform)npcStatusText.transform).sizeDelta = new Vector2(610, 28);
-            npcAcceptButton = Button("Accept quest", card.transform, new Vector2(.5f, 0f), new Vector2(190, 48),
-                new Vector2(-200, 42), Moss, 18, out _, out _);
-            npcAcceptButton.onClick.AddListener(() => ChooseQuest("acceptQuest"));
-            npcTurnInButton = Button("Turn in", card.transform, new Vector2(.5f, 0f), new Vector2(160, 48),
-                new Vector2(0, 42), Apricot, 18, out _, out _);
-            npcTurnInButton.onClick.AddListener(() => ChooseQuest("turnInQuest"));
-            Button("Close", card.transform, new Vector2(.5f, 0f), new Vector2(140, 48), new Vector2(190, 42),
-                Terracotta, 18, out _, out _).onClick.AddListener(HideNpc);
-            npcPanel.SetActive(false);
-        }
-
-        // Chests and trunks share one panel: the container on the left, the pack on the right,
-        // with one row per item so a controller or touch screen can reach every transfer.
-        private void Containers(Transform parent)
-        {
-            containerPanel = Stretch("Container overlay", safeRoot).gameObject;
-            var dim = containerPanel.AddComponent<Image>(); dim.color = Dim;
-            var card = Pill("Container card", containerPanel.transform, new Vector2(.5f, .5f),
-                new Vector2(780, 560), Vector2.zero, Panel);
-            containerTitle = Text(card, "Storage", 28, Ink, new Vector2(0, 232));
-            containerLeft = Text(card, "", 18, Ink, new Vector2(-190, 190));
-            ((RectTransform)containerLeft.transform).sizeDelta = new Vector2(330, 40);
-            containerRight = Text(card, "", 18, Ink, new Vector2(190, 190));
-            ((RectTransform)containerRight.transform).sizeDelta = new Vector2(330, 40);
-            for (int i = 0; i < 5; i++)
-            {
-                var index = i;
-                var take = Button("Take", card.transform, new Vector2(.5f, .5f), new Vector2(320, 40),
-                    new Vector2(-190, 120 - i * 46), Cream, 16, out var takeLabel, out var takeImage);
-                takeImage.sprite = pill;
-                take.onClick.AddListener(() => Transfer("takeItem", takeItems[index]));
-                takeButtons[i] = take; takeLabels[i] = takeLabel;
-                take.gameObject.SetActive(false);
-
-                var store = Button("Store", card.transform, new Vector2(.5f, .5f), new Vector2(320, 40),
-                    new Vector2(190, 120 - i * 46), Cream, 16, out var storeLabel, out var storeImage);
-                storeImage.sprite = pill;
-                store.onClick.AddListener(() => Transfer("store", storeItems[index]));
-                storeButtons[i] = store; storeLabels[i] = storeLabel;
-                store.gameObject.SetActive(false);
-            }
-            Button("More", card.transform, new Vector2(.5f, 0f), new Vector2(130, 38), new Vector2(190, -140),
-                Sky, 16, out _, out _).onClick.AddListener(() => { storePage++; containerSignature = "!"; });
-            Button("Close", card.transform, new Vector2(.5f, 0f), new Vector2(160, 46), new Vector2(0, 26),
-                Terracotta, 20, out _, out _).onClick.AddListener(HideContainer);
-            containerPanel.SetActive(false);
-        }
-
         private void Transfer(string action, string item)
         {
             if (string.IsNullOrEmpty(item) || string.IsNullOrEmpty(containerId)) return;
@@ -639,57 +513,6 @@ namespace StorybookFarm.Client
         public void HideContainer()
         {
             if (containerPanel != null) containerPanel.SetActive(false);
-        }
-
-        // ---- social: the barter composer and the incoming-offer banner ----
-
-        private void Trade(Transform parent)
-        {
-            tradePanel = Stretch("Trade overlay", parent).gameObject;
-            var dim = tradePanel.AddComponent<Image>(); dim.color = Dim;
-            var card = Pill("Trade card", tradePanel.transform, new Vector2(.5f, .5f),
-                new Vector2(760, 540), Vector2.zero, Panel);
-            tradeTitle = Text(card, "Trade", 28, Ink, new Vector2(0, 224));
-            tradeGiveLabel = Text(card, "You give", 20, Ink, new Vector2(-180, 182));
-            tradeWantLabel = Text(card, "You get", 20, Ink, new Vector2(180, 182));
-            for (int i = 0; i < 4; i++)
-            {
-                var index = i;
-                var mine = Button("Give", card.transform, new Vector2(.5f, .5f), new Vector2(320, 42),
-                    new Vector2(-180, 130 - i * 50), Cream, 17, out var mineLabel, out var mineImage);
-                mineImage.sprite = pill;
-                mine.onClick.AddListener(() => SelectTradeItem(true, index));
-                tradeMineButtons[i] = mine; tradeMineLabels[i] = mineLabel;
-                mine.gameObject.SetActive(false);
-
-                var theirs = Button("Get", card.transform, new Vector2(.5f, .5f), new Vector2(320, 42),
-                    new Vector2(180, 130 - i * 50), Cream, 17, out var theirLabel, out var theirImage);
-                theirImage.sprite = pill;
-                theirs.onClick.AddListener(() => SelectTradeItem(false, index));
-                tradeTheirsButtons[i] = theirs; tradeTheirsLabels[i] = theirLabel;
-                theirs.gameObject.SetActive(false);
-            }
-            Button("Send offer", card.transform, new Vector2(.5f, 0f), new Vector2(220, 52), new Vector2(-110, -190),
-                Moss, 22, out _, out _).onClick.AddListener(SendTradeOffer);
-            Button("Clear", card.transform, new Vector2(.5f, 0f), new Vector2(130, 44), new Vector2(80, -190),
-                Sky, 18, out _, out _).onClick.AddListener(() =>
-            {
-                tradeGiveItem = ""; tradeWantItem = ""; tradeSignature = "!"; RefreshTradeLabels();
-            });
-            Button("Close", card.transform, new Vector2(.5f, 0f), new Vector2(130, 44), new Vector2(230, -190),
-                Terracotta, 18, out _, out _).onClick.AddListener(CloseTrade);
-            tradePanel.SetActive(false);
-
-            tradeBanner = Pill("Trade banner", parent, new Vector2(.5f, 1f), new Vector2(820, 62),
-                new Vector2(0, -214), Panel);
-            tradeBannerText = Text(tradeBanner, "", 18, Ink, new Vector2(-90, 0));
-            ((RectTransform)tradeBannerText.transform).sizeDelta = new Vector2(560, 50);
-            tradeBannerText.alignment = TextAnchor.MiddleLeft;
-            Button("Accept", tradeBanner.transform, new Vector2(1f, .5f), new Vector2(110, 42),
-                new Vector2(-140, 0), Moss, 18, out _, out _).onClick.AddListener(() => RespondToTrade(true));
-            Button("Decline", tradeBanner.transform, new Vector2(1f, .5f), new Vector2(110, 42),
-                new Vector2(-24, 0), Terracotta, 16, out _, out _).onClick.AddListener(() => RespondToTrade(false));
-            tradeBanner.SetActive(false);
         }
 
         public void ShowTrade(string partner, PlayerSnapshot me, PlayerSnapshot them)
@@ -715,7 +538,7 @@ namespace StorybookFarm.Client
         // The composer follows the snapshot: counts and partner items update while the card is open.
         public void RefreshTrade(FarmSnapshot farm, PlayerSnapshot local)
         {
-            if (!TradeOpen || farm?.players == null || local == null) return;
+            if ((previewHold && !previewCall) || !TradeOpen || farm?.players == null || local == null) return;
             PlayerSnapshot partner = null;
             foreach (var player in farm.players) if (player.name == tradePartner) { partner = player; break; }
             if (partner == null) { CloseTrade(); return; }
@@ -790,6 +613,7 @@ namespace StorybookFarm.Client
 
         public void RefreshContainer(FarmSnapshot farm, PlayerSnapshot local)
         {
+            if (previewHold && !previewCall) return;
             if (!ContainerOpen || farm?.containers == null) return;
             ContainerSnapshot box = null;
             foreach (var entry in farm.containers)
@@ -912,28 +736,6 @@ namespace StorybookFarm.Client
             var next = open ?? !craftPanel.activeSelf;
             craftPanel.SetActive(next);
             if (next) { RefreshRecipes(); shopPanel.SetActive(false); bagPanel.SetActive(false); ToggleMap(false); CloseTrade(); HideContainer(); CloseDialogue(); }
-        }
-
-        // The shelf is rebuilt whenever it opens: the server may have just delivered a content
-        // payload that changed what the stall stocks.
-        private void BuildShopEntries()
-        {
-            if (shopCard == null) return;
-            foreach (var entry in shopEntries)
-                if (entry != null) UnityEngine.Object.Destroy(entry);
-            shopEntries.Clear();
-            var stock = ClientContent.Shop;
-            for (int i = 0; i < stock.Length && i < ClientContent.ShopSlots; i++)
-            {
-                var entry = stock[i];
-                var button = Button(entry[1] + "  ·  " + entry[2] + "c", shopCard.transform, new Vector2(.5f, .5f),
-                    new Vector2(250, 44), new Vector2(i % 2 == 0 ? -135 : 135, 100 - (i / 2) * 54), Cream, 16,
-                    out _, out var image);
-                image.sprite = pill;
-                var id = entry[0];
-                button.onClick.AddListener(() => { if (BuyRequested != null) BuyRequested(id); });
-                shopEntries.Add(button.gameObject);
-            }
         }
 
         public void ToggleShop(bool? open = null)
@@ -1077,6 +879,7 @@ namespace StorybookFarm.Client
                 if (craftPanel != null && craftPanel.activeSelf) RefreshRecipes();
             }
             ApplySafeArea();
+            if (shopPurse != null && shopPanel != null && shopPanel.activeSelf && walletTexts[0] != null) shopPurse.text = walletTexts[0].text;
             var modal = ActiveModal();
             modalNavigation.Update(modal == null ? null : modal.transform,
                 EventSystem.current, Gamepad.current != null);
