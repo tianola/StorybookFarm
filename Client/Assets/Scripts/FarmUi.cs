@@ -27,7 +27,7 @@ namespace StorybookFarm.Client
 
         private Canvas canvas; private RectTransform safeRoot;
         private readonly ModalNavigation modalNavigation = new ModalNavigation();
-        private Font font; private Sprite pill, circle, page, chip, flat;
+        private Font font; private Sprite pill, circle, page, chip, flat, hud;
         private Text inventoryText, targetText, statusText, connText, actLabel, zoneText, modeText;
         private Text clockText;
         private Text goalText;
@@ -128,6 +128,9 @@ namespace StorybookFarm.Client
         // Field-journal palette: parchment pages, ink, and the same four accents the world uses.
         private static readonly Color Ink = new Color(.20f, .15f, .10f, 1f);
         private static readonly Color Panel = new Color(.97f, .92f, .80f, .95f);
+        // The play HUD is a dark, see-through plate with light text so the valley stays visible behind it.
+        private static readonly Color HudPlate = new Color(.09f, .07f, .05f, .76f);
+        private static readonly Color HudInk = new Color(1f, .96f, .86f, 1f);
         private static readonly Color PanelSoft = new Color(.91f, .84f, .68f, .96f);
         private static readonly Color Cream = new Color(1f, .99f, .94f, 1f);
         private static readonly Color Wood = new Color(.42f, .30f, .19f, .60f);
@@ -178,7 +181,7 @@ namespace StorybookFarm.Client
             mapSeed = worldSeed;
             Current = this;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            pill = UiArt.Plaque(); circle = UiArt.Circle(); page = UiArt.Card(); chip = UiArt.Chip(); flat = UiArt.Pill();
+            pill = UiArt.Plaque(); circle = UiArt.PixelCircle(); page = UiArt.Card(); chip = UiArt.Chip(); flat = UiArt.Pill(); hud = UiArt.Hud();
             var go = new GameObject("Valley HUD");
             canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 10;
@@ -855,7 +858,7 @@ namespace StorybookFarm.Client
 
         public void SetBuildMode(bool on)
         {
-            if (toolBuildImage != null) Recolor(toolBuildImage, on ? Apricot : PanelSoft);
+            if (toolBuildImage != null) Recolor(toolBuildImage, on ? Apricot : HudPlate);
             Set(ref lastMode, modeText, on ? "BUILD MODE  ·  choose land and press E to place a garden bed" : "");
             ShowIf(modePlate, !string.IsNullOrEmpty(lastMode));
         }
@@ -1004,7 +1007,7 @@ namespace StorybookFarm.Client
             quickMounted = mounted ? 1 : 0;
             quickLabels[3].text = mounted ? "On foot" : "Ride";
             quickLabels[2].text = pvp ? "PvP on" : "PvP off";
-            Recolor(quickButtons[2].GetComponent<Image>(), pvp ? Terracotta : Panel);
+            Recolor(quickButtons[2].GetComponent<Image>(), pvp ? Terracotta : HudPlate);
             foreach (var button in quickButtons) button.interactable = connected;
         }
 
@@ -1168,11 +1171,11 @@ namespace StorybookFarm.Client
             var image = rt.gameObject.AddComponent<Image>();
             // A capsule is right for a button and wrong for a page: past roughly a button's
             // height the shape becomes a lozenge, so anything bigger gets the page corner.
-            image.sprite = size.y > 110f || size.x > 620f ? page : size.y < 30f ? chip : pill;
+            image.sprite = color == HudPlate ? hud : size.y > 110f || size.x > 620f ? page : size.y < 30f ? chip : pill;
             image.type = Image.Type.Sliced;
             image.color = color;
             // A soft drop shadow lifts plates and buttons off any ground; chips and dots stay flat.
-            if (size.y >= 28f && color.a > .5f)
+            if (size.y >= 28f && color.a > .7f)
             {
                 var lift = rt.gameObject.AddComponent<Shadow>();
                 lift.effectColor = new Color(.12f, .08f, .04f, .38f); lift.effectDistance = new Vector2(0f, -3f);

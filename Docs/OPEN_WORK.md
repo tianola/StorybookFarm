@@ -472,3 +472,4 @@ corresponding test/scenario green:
 - Still to do: the map key's glyphs are clipped by the row's rounded end; the dialogue card has spare space above its buttons.
 - Restart pass (wood and paper material, icon tiles, health medallion): on screen at 16:9, 4:3, phone landscape; EditMode
   not rerun (editor held the lock). Map key glyphs still clip at the row end; journal Pack page is sparse.
+- Pixel layout pass (hearts and needs bottom-centre, quest tracker right edge): seen at 16:9 and 4:3; EditMode not rerun.
