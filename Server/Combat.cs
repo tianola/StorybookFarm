@@ -27,6 +27,13 @@ public static class CombatRules
     // After any beast hurts a player, further beast damage is ignored for this long, so a pack or
     // a boss combo cannot land two hits on the same frame of the player's reaction.
     public const long InvulnerableMs = 500;
+    // One swing per this long. Before it, the only limit was the request rate (60 a second), so a
+    // player could out-hit any telegraph by mashing the key.
+    public const long SwingMs = 600;
+    // A beast's flinch when it is struck. It used to answer every blow with a full counter, which
+    // was most of the damage a player took and made every beast above a wolf too costly to kill;
+    // now the telegraphed attacks are what hurts and a blow only draws a short one back.
+    public const float RetaliationShare = .25f;
     // Below this share of health a boss is enraged: it recovers faster between attacks. Wind-ups
     // never shrink, so the warning a player learned in the first half still holds in the second.
     public const float EnrageShare = .5f;

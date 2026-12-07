@@ -60,6 +60,8 @@ public sealed class PlayerSession
     // rules can read, not a guess from the input axes.
     public long MovedAtUnixMs { get; set; }
     public long HurtAtUnixMs { get; set; }
+    // The last swing that reached a beast. A swing takes time, so the next one waits for it.
+    public long LastSwingUnixMs { get; set; }
     public string HurtBy { get; set; } = string.Empty;
     public int HurtAmount { get; set; }
     public long DownedAtUnixMs { get; set; }

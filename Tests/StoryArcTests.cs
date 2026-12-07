@@ -86,6 +86,7 @@ public sealed class StoryArcTests
             for (var i = 0; i < 40; i++)
             {
                 Heal();
+                w.Clock.Advance(CombatRules.SwingMs / 1000.0 + .05);
                 var r = Do("attack", a => a.enemyId = enemyId);
                 if (r.ok && r.message.StartsWith("Defeated") || r.message.StartsWith("You felled")) return;
                 Assert.True(r.ok, r.message);

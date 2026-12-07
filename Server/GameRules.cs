@@ -754,6 +754,12 @@ public static class GameRules
             message = def.Name + " is already down.";
             return false;
         }
+        if (now - session.LastSwingUnixMs < CombatRules.SwingMs)
+        {
+            message = "Not yet: recover from the last swing.";
+            return false;
+        }
+        session.LastSwingUnixMs = now;
         // Being struck always turns a beast onto its attacker, even from outside its sight cone.
         enemies?.Alert(def.Id, session, now);
         // A cleared spawn comes back at full health once its timer elapses.
@@ -775,7 +781,8 @@ public static class GameRules
         }
 
         next.Enemies[index] = enemy with { Health = health, RespawnAtUnixMs = 0 };
-        var retaliation = (int)Math.Max(1, def.Damage * (0.75f + (1f - health / (float)def.Health) * .5f));
+        var retaliation = (int)Math.Max(1,
+            def.Damage * (0.75f + (1f - health / (float)def.Health) * .5f) * CombatRules.RetaliationShare);
         profile = ProfileRules.Damage(profile, retaliation, def.Damage >= 12 ? "bleeding" : null);
         message = "Hit " + def.Name + " for " + damage + ". It strikes back for " + retaliation +
                   " (" + health + " HP left).";

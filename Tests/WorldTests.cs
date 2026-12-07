@@ -96,9 +96,11 @@ public sealed class WorldTests
         var wolfDef = GameWorld.Enemy(0);
         w.Walk(token, wolfDef.X, wolfDef.Z);
         var coins = w.Snapshot(token).coins;
+        w.Clock.Advance(CombatRules.SwingMs / 1000.0 + .05);
         ActionReply reply = Do(w, token, "attack", action => action.enemyId = 0);
         for (var i = 0; i < 20 && w.Snapshot(token).enemies.Single(e => e.id == 0).alive; i++)
         {
+            w.Clock.Advance(CombatRules.SwingMs / 1000.0 + .05);
             reply = Do(w, token, "attack", action => action.enemyId = 0);
             Assert.True(reply.ok, reply.message);
         }

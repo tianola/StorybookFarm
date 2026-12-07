@@ -230,8 +230,9 @@ public sealed class PlaythroughTests
     // loop a player runs with the E key, including its refusal messages.
     private static void Fight(TestWorld w, string token, int enemyId, string expects)
     {
-        for (var round = 0; round < 40; round++)
+        for (var round = 0; round < 60; round++)
         {
+            w.Clock.Advance(CombatRules.SwingMs / 1000.0 + .05);
             var reply = w.Act(token, new FarmAction { action = "attack", enemyId = enemyId });
             if (reply.ok && reply.message.Contains("Defeated", StringComparison.Ordinal)) return;
             if (reply.ok && reply.message.Contains("felled", StringComparison.Ordinal)) return;

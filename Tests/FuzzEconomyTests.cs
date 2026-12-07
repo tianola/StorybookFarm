@@ -178,7 +178,7 @@ public sealed class WorkRobFuzzTests
 public sealed class CombatFuzzTests
 {
     private static readonly int[] Seeds = { 7, 2024 };
-    private const int Steps = 40;
+    private const int Steps = 90;
     private const string Fighter = "Fighter";
     private const string Rival = "Rival";
 
@@ -211,6 +211,9 @@ public sealed class CombatFuzzTests
                     continue;
                 }
                 if (rng.Next(6) != 0) world.Walk(token, wolf.X, wolf.Z);
+                // A swing takes CombatRules.SwingMs; wait it out before reading the state
+                // the assertions compare against, so a respawn can't slip in between.
+                world.Clock.Advance(CombatRules.SwingMs / 1000.0 + .05);
                 var before = world.Snapshot(token);
                 FuzzAssert.SnapshotIsLegal(before, where);
                 var beforeItems = FuzzAssert.Items(before, Fighter);
@@ -231,6 +234,8 @@ public sealed class CombatFuzzTests
                     replays++;
                     request = previous!;
                 }
+                // A swing takes CombatRules.SwingMs; the fuzz waits it out so the exact-damage
+                // assertions read landed blows rather than "recover from the last swing".
                 var result = world.Farm.Act(token, request);
                 Assert.True(result.StatusCode is 200 or 400,
                     $"{where}: attack answered {result.StatusCode}: {result.ErrorMessage}");
@@ -278,7 +283,8 @@ public sealed class CombatFuzzTests
                         $"{where}: the wolf has {afterEnemy.health} HP, expected {health}.");
                     Assert.True(after.coins == before.coins, $"{where}: a hit paid coins.");
                     FuzzAssert.AssertOnly(beforeItems, afterItems, FuzzAssert.NoChange, where + " hit");
-                    var retaliation = (int)Math.Max(1, wolf.Damage * (0.75f + (1f - health / (float)wolf.Health) * .5f));
+                    var retaliation = (int)Math.Max(1,
+                        wolf.Damage * (0.75f + (1f - health / (float)wolf.Health) * .5f) * CombatRules.RetaliationShare);
                     Assert.True(afterMe.health == Math.Max(0, me.health - retaliation),
                         $"{where}: retaliation took {me.health - afterMe.health} HP, expected {retaliation}.");
                     hits++;
