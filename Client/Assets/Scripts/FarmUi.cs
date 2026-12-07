@@ -27,7 +27,7 @@ namespace StorybookFarm.Client
 
         private Canvas canvas; private RectTransform safeRoot;
         private readonly ModalNavigation modalNavigation = new ModalNavigation();
-        private Font font; private Sprite pill, circle, page;
+        private Font font; private Sprite pill, circle, page, chip, flat;
         private Text inventoryText, targetText, statusText, connText, actLabel, zoneText, modeText;
         private Text clockText;
         private Text goalText;
@@ -178,7 +178,7 @@ namespace StorybookFarm.Client
             mapSeed = worldSeed;
             Current = this;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            pill = UiArt.Pill(); circle = UiArt.Circle(); page = UiArt.Page();
+            pill = UiArt.Plaque(); circle = UiArt.Circle(); page = UiArt.Card(); chip = UiArt.Chip(); flat = UiArt.Pill();
             var go = new GameObject("Valley HUD");
             canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 10;
@@ -879,7 +879,7 @@ namespace StorybookFarm.Client
                 if (craftPanel != null && craftPanel.activeSelf) RefreshRecipes();
             }
             ApplySafeArea();
-            if (shopPurse != null && shopPanel != null && shopPanel.activeSelf && walletTexts[0] != null) shopPurse.text = walletTexts[0].text;
+            if (shopPurse != null && shopPanel != null && shopPanel.activeSelf && walletTexts[0] != null) shopPurse.text = "Coins " + walletTexts[0].text;
             var modal = ActiveModal();
             modalNavigation.Update(modal == null ? null : modal.transform,
                 EventSystem.current, Gamepad.current != null);
@@ -1168,15 +1168,14 @@ namespace StorybookFarm.Client
             var image = rt.gameObject.AddComponent<Image>();
             // A capsule is right for a button and wrong for a page: past roughly a button's
             // height the shape becomes a lozenge, so anything bigger gets the page corner.
-            image.sprite = size.y > 110f || size.x > 620f ? page : pill;
+            image.sprite = size.y > 110f || size.x > 620f ? page : size.y < 30f ? chip : pill;
             image.type = Image.Type.Sliced;
             image.color = color;
-            // A thin wood line gives plates and buttons an edge on any ground; chips and dots
-            // smaller than a button stay clean.
+            // A soft drop shadow lifts plates and buttons off any ground; chips and dots stay flat.
             if (size.y >= 28f && color.a > .5f)
             {
-                var edge = rt.gameObject.AddComponent<Outline>();
-                edge.effectColor = Wood; edge.effectDistance = new Vector2(1.5f, -1.5f);
+                var lift = rt.gameObject.AddComponent<Shadow>();
+                lift.effectColor = new Color(.12f, .08f, .04f, .38f); lift.effectDistance = new Vector2(0f, -3f);
             }
             return rt.gameObject;
         }

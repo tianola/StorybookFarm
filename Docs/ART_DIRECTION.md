@@ -105,3 +105,7 @@ Code: `FarmUiHud.cs` (layout) and `FarmUi.cs` (palette, `Pill`, `Button`).
 Every modal card: 30px bold title, a one-line reason under it, a thin rule, content in framed PanelSoft columns or
 cream rows with Apricot price chips, primary action in Moss bottom-centre/left, Close (Esc) bottom-right in PanelSoft.
 Review any change with `StorybookFarm.exe -uiPreview <folder>`.
+
+## UI material (restart)
+UI surfaces are grained cream paper with a dark wood rim and a soft drop shadow (`UiArt.Plaque`, `Card`, `Chip`), tinted
+per role. Icons are painted strokes, tinted Ink. Round things (health medallion, joystick) use the plain circle.

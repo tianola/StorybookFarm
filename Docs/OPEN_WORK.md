@@ -463,3 +463,5 @@ corresponding test/scenario green:
   (2560x1080), 4:3 (1024x768) and phone landscape (1600x740); EditMode 172/172 passed.
 - Review harness: `StorybookFarm.exe -uiPreview <folder>` writes a screenshot of every panel and quits (inert otherwise).
 - Still to do: the map key's glyphs are clipped by the row's rounded end; the dialogue card has spare space above its buttons.
+- Restart pass (wood and paper material, icon tiles, health medallion): on screen at 16:9, 4:3, phone landscape; EditMode
+  not rerun (editor held the lock). Map key glyphs still clip at the row end; journal Pack page is sparse.

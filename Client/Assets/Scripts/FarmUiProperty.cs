@@ -29,7 +29,7 @@ namespace StorybookFarm.Client
 
         private void BuildPropertyButton(Transform parent, Vector2 pos, Vector2 size)
         {
-            ToolButton("Property", "U", parent, new Vector2(1f, 1f), size, pos, out _).onClick.AddListener(() => ToggleProperty());
+            ToolButton("Property", "U", UiArt.Icon.Property, parent, new Vector2(1f, 1f), size, pos, out _).onClick.AddListener(() => ToggleProperty());
         }
 
         private void BuildPropertyPanel(Transform parent)

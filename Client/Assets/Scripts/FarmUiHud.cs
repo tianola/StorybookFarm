@@ -27,19 +27,30 @@ namespace StorybookFarm.Client
 
             Survival(root);
 
-            // Place and purse share one plate: where you are, then what is in your pockets.
-            var place = Pill("Place card", root, topMid, new Vector2(400, 76), new Vector2(0, -56), Panel);
+            // A hanging sign names the place; the purse sits under it as three painted tokens.
+            for (int r = -1; r <= 1; r += 2)
+            {
+                var rope = new GameObject("Rope").AddComponent<Image>();
+                rope.rectTransform.SetParent(root, false);
+                rope.rectTransform.anchorMin = rope.rectTransform.anchorMax = topMid;
+                rope.rectTransform.sizeDelta = new Vector2(4, 22); rope.rectTransform.anchoredPosition = new Vector2(r * 128, -11);
+                rope.color = new Color(.38f, .27f, .17f); rope.raycastTarget = false;
+            }
+            var place = Pill("Place card", root, topMid, new Vector2(336, 40), new Vector2(0, -34), Panel);
             zoneText = Caption(place, "Storybook Valley", 19, Ink, TextAnchor.MiddleCenter, 12, 12);
             zoneText.fontStyle = FontStyle.Bold;
-            var zoneRect = zoneText.rectTransform;
-            zoneRect.anchorMin = new Vector2(0f, .5f); zoneRect.anchorMax = Vector2.one;
-            zoneRect.offsetMin = new Vector2(12, 0); zoneRect.offsetMax = new Vector2(-12, -4);
             var chipTints = new[] { new Color(1f, .86f, .52f), new Color(.80f, .88f, .64f), new Color(.94f, .76f, .58f) };
+            var chipIcons = new[] { UiArt.Icon.Coin, UiArt.Icon.Seed, UiArt.Icon.Apple };
             for (int i = 0; i < 3; i++)
             {
-                var chip = Pill("Wallet chip " + i, place.transform, new Vector2(.5f, 0f), new Vector2(118, 28),
-                    new Vector2((i - 1) * 124, 21), chipTints[i]);
-                walletTexts[i] = Text(chip, "", 15, Ink);
+                var chipPlate = Pill("Wallet chip " + i, root, topMid, new Vector2(104, 32), new Vector2((i - 1) * 110, -78), chipTints[i]);
+                var icon = new GameObject("Icon").AddComponent<Image>();
+                icon.rectTransform.SetParent(chipPlate.transform, false);
+                icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, .5f);
+                icon.rectTransform.sizeDelta = new Vector2(22, 22); icon.rectTransform.anchoredPosition = new Vector2(20, 0);
+                icon.sprite = UiArt.IconSprite(chipIcons[i]); icon.color = Ink; icon.raycastTarget = false;
+                walletTexts[i] = Caption(chipPlate, "", 17, Ink, TextAnchor.MiddleCenter, 36, 8);
+                walletTexts[i].fontStyle = FontStyle.Bold;
             }
             inventoryText = walletTexts[0];
 
@@ -86,43 +97,53 @@ namespace StorybookFarm.Client
 
         private void Survival(Transform parent)
         {
-            var card = Pill("Vitals card", parent, new Vector2(0f, 1f), new Vector2(236, 162),
-                Edge(new Vector2(0f, 1f), new Vector2(236, 162), 22, 18), Panel);
-            // Natural dyes, not signal colours: each need keeps its own hue so it is found by
-            // colour at a glance, and the label turns clay-red when it runs low.
+            var topLeft = new Vector2(0f, 1f);
+            // Four needs as slim bars on one card; health is the round medallion pinned over its edge.
+            var card = Pill("Vitals card", parent, topLeft, new Vector2(196, 100), Edge(topLeft, new Vector2(196, 100), 80, 26), Panel);
             var colors = new[]
             {
-                new Color(.93f, .62f, .28f), new Color(.38f, .64f, .80f), new Color(.64f, .52f, .76f),
-                new Color(.46f, .72f, .56f), new Color(.80f, .29f, .25f)
+                new Color(.93f, .62f, .28f), new Color(.38f, .64f, .80f), new Color(.64f, .52f, .76f), new Color(.46f, .72f, .56f)
             };
-            var labels = new[] { "Hunger", "Thirst", "Rest", "Clean", "Health" };
-            for (int i = 0; i < 5; i++) Bar(card.transform, labels[i], i, colors[i]);
+            var labels = new[] { "Hunger", "Thirst", "Rest", "Clean" };
+            for (int i = 0; i < 4; i++) Bar(card.transform, labels[i], i, colors[i]);
+
+            var ring = Pill("Health medallion", parent, topLeft, new Vector2(84, 84), Edge(topLeft, new Vector2(84, 84), 20, 16), new Color(.40f, .28f, .18f));
+            ring.GetComponent<Image>().sprite = circle; ring.GetComponent<Image>().type = Image.Type.Simple;
+            var fill = new GameObject("Fill").AddComponent<Image>();
+            fill.rectTransform.SetParent(ring.transform, false);
+            fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = Vector2.one;
+            fill.rectTransform.offsetMin = new Vector2(4, 4); fill.rectTransform.offsetMax = new Vector2(-4, -4);
+            fill.sprite = circle; fill.color = new Color(.80f, .29f, .25f);
+            fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Radial360;
+            fill.fillOrigin = (int)Image.Origin360.Top; fill.fillClockwise = true; fill.fillAmount = 1f; fill.raycastTarget = false;
+            var inner = Pill("Health inner", ring.transform, new Vector2(.5f, .5f), new Vector2(62, 62), Vector2.zero, Panel);
+            inner.GetComponent<Image>().sprite = circle; inner.GetComponent<Image>().type = Image.Type.Simple;
+            var number = Text(inner, "100", 26, Ink, new Vector2(0, 6)); number.fontStyle = FontStyle.Bold;
+            ((RectTransform)number.transform).sizeDelta = new Vector2(62, 32);
+            var word = Text(inner, "HEALTH", 10, Ink, new Vector2(0, -15));
+            ((RectTransform)word.transform).sizeDelta = new Vector2(62, 14);
+            survivalFills[4] = fill; survivalLabels[4] = number;
         }
 
         private void Bar(Transform parent, string label, int index, Color color)
         {
-            bool health = index == 4;
-            float y = health ? 10f : 46f + 26f * index;
-            float height = health ? 30f : 22f;
             var row = new GameObject(label + " row").AddComponent<RectTransform>();
             row.SetParent(parent, false);
             row.anchorMin = new Vector2(0f, 1f); row.anchorMax = new Vector2(1f, 1f);
             row.pivot = new Vector2(.5f, 1f);
-            row.anchoredPosition = new Vector2(0, -y);
-            row.sizeDelta = new Vector2(-20, height);
+            row.anchoredPosition = new Vector2(10, -(9 + 21 * index));
+            row.sizeDelta = new Vector2(-32, 18);
             var back = row.gameObject.AddComponent<Image>();
-            back.sprite = pill; back.type = Image.Type.Sliced; back.color = new Color(.74f, .66f, .50f, .85f);
+            back.sprite = chip; back.type = Image.Type.Sliced; back.color = new Color(.74f, .66f, .50f, .85f);
             var fill = new GameObject("Fill").AddComponent<RectTransform>();
             fill.SetParent(row, false);
             fill.anchorMin = Vector2.zero; fill.anchorMax = Vector2.one;
             fill.offsetMin = new Vector2(2, 2); fill.offsetMax = new Vector2(-2, -2);
             var fillImage = fill.gameObject.AddComponent<Image>();
-            fillImage.sprite = pill; fillImage.color = color;
+            fillImage.sprite = flat; fillImage.color = color;
             fillImage.type = Image.Type.Filled; fillImage.fillMethod = Image.FillMethod.Horizontal;
             fillImage.fillAmount = 1f;
-            var text = Caption(row.gameObject, label, health ? 17 : 14, health ? Color.white : Ink,
-                TextAnchor.MiddleLeft, 10, 8);
-            if (health) text.fontStyle = FontStyle.Bold;
+            var text = Caption(row.gameObject, label, 13, Ink, TextAnchor.MiddleLeft, 9, 6);
             survivalFills[index] = fillImage; survivalLabels[index] = text;
         }
 
@@ -175,23 +196,21 @@ namespace StorybookFarm.Client
                 button.gameObject.SetActive(false);
             }
 
+            // Six tiles in a 2 x 3 grid under the clock: icon, name and key on each.
             var topRight = new Vector2(1f, 1f);
-            var rowY = -(18 + 58 + 8 + 16);
-            leaveButton = Button("Menu", parent, topRight, new Vector2(84, 32), new Vector2(-(22 + 100 + 8 + 42), rowY), Panel, 16, out _, out _);
-            var sound = Button("Sound on", parent, topRight, new Vector2(100, 32), new Vector2(-(22 + 50), rowY), Panel, 16, out soundLabel, out _);
-            sound.onClick.AddListener(() => { if (MuteRequested != null) MuteRequested(); });
-
-            // The four screens of the field journal, one column, each with its key.
-            var toolSize = new Vector2(248, 36);
-            float first = -(18 + 58 + 8 + 32 + 8 + 18);
-            ToolButton("Map", "M", parent, topRight, toolSize, new Vector2(-146, first), out _)
+            var tile = new Vector2(64, 64);
+            Vector2 At(int col, int row) => new Vector2(-(22 + 32 + (1 - col) * 70), -(86 + 32 + row * 70));
+            ToolButton("Map", "M", UiArt.Icon.Map, parent, topRight, tile, At(0, 0), out _)
                 .onClick.AddListener(() => ToggleMap());
-            journalButton = ToolButton("Journal", "J", parent, topRight, toolSize, new Vector2(-146, first - 42), out _);
+            journalButton = ToolButton("Journal", "J", UiArt.Icon.Journal, parent, topRight, tile, At(1, 0), out _);
             journalButton.onClick.AddListener(() => ToggleBag());
-            farmBuildButton = ToolButton("Build", "B", parent, topRight, toolSize, new Vector2(-146, first - 84), out _);
+            farmBuildButton = ToolButton("Build", "B", UiArt.Icon.Build, parent, topRight, tile, At(0, 1), out _);
             farmBuildButton.onClick.AddListener(() => FarmBuildModeRequested?.Invoke());
             toolBuildImage = farmBuildButton.GetComponent<Image>();
-            BuildPropertyButton(parent, new Vector2(-146, first - 126), toolSize);
+            BuildPropertyButton(parent, At(1, 1), tile);
+            leaveButton = ToolButton("Menu", "", UiArt.Icon.Menu, parent, topRight, tile, At(0, 2), out _);
+            var sound = ToolButton("Sound on", "", UiArt.Icon.Speaker, parent, topRight, tile, At(1, 2), out soundLabel);
+            sound.onClick.AddListener(() => { if (MuteRequested != null) MuteRequested(); });
         }
 
         // A long offer ("E: Buy the cabin (400 coins)") shrinks and wraps inside its button instead of
@@ -207,19 +226,25 @@ namespace StorybookFarm.Client
             text.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
-        private Button ToolButton(string label, string key, Transform parent, Vector2 anchor, Vector2 size, Vector2 pos, out Text text)
+        private Button ToolButton(string label, string key, UiArt.Icon icon, Transform parent, Vector2 anchor, Vector2 size, Vector2 pos, out Text text)
         {
-            var button = Button(label, parent, anchor, size, pos, PanelSoft, 17, out text, out _);
+            var button = Button(label, parent, anchor, size, pos, PanelSoft, 12, out text, out _);
             var rt = text.rectTransform;
-            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(14, 0); rt.offsetMax = new Vector2(-44, 0);
-            text.alignment = TextAnchor.MiddleLeft;
-            var cap = Pill("Key", button.transform, new Vector2(1f, .5f), new Vector2(26, 24), new Vector2(-22, 0),
-                new Color(.20f, .15f, .10f, .16f));
-            cap.GetComponent<Image>().raycastTarget = false;
-            var keyText = Text(cap, key, 15, Ink);
-            keyText.fontStyle = FontStyle.Bold;
-            ((RectTransform)keyText.transform).sizeDelta = new Vector2(26, 24);
+            rt.anchorMin = new Vector2(0f, 0f); rt.anchorMax = new Vector2(1f, 0f);
+            rt.offsetMin = new Vector2(2, 5); rt.offsetMax = new Vector2(-2, 19);
+            text.fontStyle = FontStyle.Bold;
+            var glyph = new GameObject("Icon").AddComponent<Image>();
+            glyph.rectTransform.SetParent(button.transform, false);
+            glyph.rectTransform.anchorMin = glyph.rectTransform.anchorMax = new Vector2(.5f, 1f);
+            glyph.rectTransform.sizeDelta = new Vector2(32, 32); glyph.rectTransform.anchoredPosition = new Vector2(0, -23);
+            glyph.sprite = UiArt.IconSprite(icon); glyph.color = Ink; glyph.raycastTarget = false;
+            if (!string.IsNullOrEmpty(key))
+            {
+                var keyText = Text(button.gameObject, key, 11, new Color(Ink.r, Ink.g, Ink.b, .6f));
+                keyText.fontStyle = FontStyle.Bold;
+                var kr = keyText.rectTransform;
+                kr.anchorMin = kr.anchorMax = Vector2.one; kr.sizeDelta = new Vector2(16, 14); kr.anchoredPosition = new Vector2(-10, -9);
+            }
             return button;
         }
 
@@ -251,7 +276,7 @@ namespace StorybookFarm.Client
             lastInventory = line;
             var parts = line.Split(new[] { " / " }, System.StringSplitOptions.None);
             for (int i = 0; i < walletTexts.Length; i++)
-                if (walletTexts[i] != null) walletTexts[i].text = i < parts.Length ? parts[i] : "";
+                if (walletTexts[i] != null) walletTexts[i].text = i < parts.Length ? parts[i].Substring(parts[i].LastIndexOf(' ') + 1) : "";
         }
 
         private void ShowIf(GameObject plate, bool visible)
@@ -271,8 +296,8 @@ namespace StorybookFarm.Client
         private void SetVitalLabel(int index, string name, float value)
         {
             var rounded = Mathf.RoundToInt(value);
+            if (index == 4) { survivalLabels[4].text = rounded.ToString(); return; }
             survivalLabels[index].text = name + " " + rounded;
-            if (index == 4) return;
             // A low need keeps its ink label but its empty track turns clay-red, so the warning
             // is read from the bar and never from text laid over the fill.
             survivalLabels[index].fontStyle = rounded < 25 ? FontStyle.Bold : FontStyle.Normal;

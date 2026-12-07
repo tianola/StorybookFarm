@@ -224,3 +224,11 @@ and a cleaner map. See ART_DIRECTION.md, "HUD layout".
 Shop, market, crafting, dialogue, container and trade are re-laid out in `Client/Assets/Scripts/FarmUiPanels.cs` on a shared
 card: bold title, one-line reason, rule line, framed columns for lists, Close bottom-right. `-uiPreview <folder>`
 (`FarmUiPreview.cs`) screenshots every panel and quits; checked at 16:9, 21:9, 4:3 and phone landscape. EditMode 172/172.
+
+## HUD redesign, restart (wood and paper)
+The first pass was rejected as bland, so the look was redone. `UiArt.Plaque/Card/Chip` paint grey, grained, wood-rimmed
+paper that `Image.color` tints; `UiArt.IconSprite` paints stroke icons (map, book, hammer, house, menu, speaker, coin,
+seed, apple). HUD: health medallion with a radial ring, four slim need bars, hanging place sign with three token chips,
+2 x 3 tile grid (Map, Journal, Build, Property, Menu, Sound) under the clock. Every card inherits the new material.
+Compiled with the verify csproj and looked at on screen at 16:9, 4:3 and 1600x740. EditMode was NOT rerun: another
+editor holds the project lock, so rerun it before merging.
