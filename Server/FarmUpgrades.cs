@@ -52,6 +52,13 @@ public static class FarmUpgrades
     public static int Charm(FarmData farm) =>
         (farm.Decor ?? Array.Empty<DecorData>()).Sum(d => Find(d.Kind)?.Charm ?? 0);
 
+    // A handsome farm sells its crates a little dearer: one percent per CharmPerPercent charm, never
+    // more than MaxCharmBonusPercent. A fountain alone is worth 3 %; the cap is reached at charm 40.
+    public const int CharmPerPercent = 4;
+    public const int MaxCharmBonusPercent = 10;
+    public static int CharmBonusPercent(FarmData farm) =>
+        Math.Min(MaxCharmBonusPercent, Charm(farm) / CharmPerPercent);
+
     public static bool InsideLand(float gx, float gz, int tier)
     {
         var r = Radius(tier);

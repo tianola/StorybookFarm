@@ -135,4 +135,55 @@ public sealed class FarmUpgradeTests
         var shelf = string.Join(",", FarmUpgrades.Decor.Select(d => d.Kind + ":" + d.Cost + ":" + d.Charm + ":" + d.LandTier));
         Assert.Equal("hedge:15:1:0,lantern:30:2:0,flowerbed:45:3:1,scarecrow:80:5:1,bench:120:6:2,fountain:300:15:3", shelf);
     }
+
+    private static FarmData WithDecor(FarmData farm, params string[] kinds) => farm with
+    {
+        Decor = kinds.Select((kind, i) => new DecorData { Id = i, Kind = kind, X = 3 * i, Z = -9 }).ToArray()
+    };
+
+    private static FarmData Barn() => new FarmData
+    {
+        Harvest = 4, HarvestPoints = 4 * FarmRules.StartingRichness
+    }.Normalize(1_000_000_000);
+
+    [Fact]
+    public void Charm_adds_one_percent_per_four_points_and_stops_at_ten()
+    {
+        var barn = Barn();
+        Assert.Equal(0, FarmUpgrades.CharmBonusPercent(barn));
+        Assert.Equal(0, FarmUpgrades.CharmBonusPercent(WithDecor(barn, "hedge")));                    // charm 1
+        Assert.Equal(3, FarmUpgrades.CharmBonusPercent(WithDecor(barn, "fountain")));                  // charm 15
+        Assert.Equal(8, FarmUpgrades.CharmBonusPercent(WithDecor(barn, "fountain", "bench", "flowerbed", "lantern", "hedge", "hedge", "scarecrow"))); // charm 33
+        Assert.Equal(10, FarmUpgrades.CharmBonusPercent(WithDecor(barn, "fountain", "fountain", "fountain")));  // capped
+    }
+
+    [Fact]
+    public void A_farm_with_no_decor_sells_at_exactly_the_old_price()
+    {
+        var barn = Barn();
+        Assert.Equal(54, FarmRules.HarvestValue(barn, 0)); // spring list price, as SeasonMarketTests pins
+    }
+
+    [Fact]
+    public void Charm_raises_the_sale_and_the_snapshot_and_the_message_agree()
+    {
+        var plain = Barn();
+        var pretty = WithDecor(plain, "fountain", "bench");  // charm 21 = 5 %
+        var paid = FarmRules.HarvestValue(pretty, 0);
+        Assert.Equal(57, paid);                              // 54 * 1.05 = 56.7, rounded half up
+        var outcome = FarmRules.Apply(pretty, new FarmAction { action = "sell", commandId = Guid.NewGuid().ToString() },
+            FarmRules.MarketX, FarmRules.MarketZ, 1_000_000_000, 60_000, 0, out var sold);
+        Assert.True(outcome.Ok, outcome.Message);
+        Assert.Equal(pretty.Coins + paid, sold.Coins);
+        Assert.Contains("+5% charm", outcome.Message);
+    }
+
+    [Fact]
+    public void The_snapshot_publishes_the_charm_bonus()
+    {
+        var (w, t) = Rich(0, f => WithDecor(f, "fountain"));
+        var snapshot = w.Snapshot(t);
+        Assert.Equal(15, snapshot.property.charm);
+        Assert.Equal(3, snapshot.property.charmBonusPercent);
+    }
 }

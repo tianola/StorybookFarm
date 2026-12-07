@@ -124,7 +124,8 @@ namespace StorybookFarm.Client
 
         public static string Summary(PropertySnapshot property, int coins) =>
             property == null ? "Connect to the valley to manage your property."
-            : coins + " coins  ·  " + (property.decor?.Length ?? 0) + " decorations  ·  charm " + property.charm;
+            : coins + " coins  ·  " + (property.decor?.Length ?? 0) + " decorations  ·  charm " + property.charm +
+              (property.charmBonusPercent > 0 ? " (+" + property.charmBonusPercent + "% on crops)" : "");
 
         public static FocusAction Upgrade(string item) =>
             new FocusAction { action = "upgrade", item = item, label = "Upgrade " + item };

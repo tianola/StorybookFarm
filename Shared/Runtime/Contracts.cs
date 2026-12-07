@@ -304,6 +304,8 @@ namespace StorybookFarm.Protocol
         public string cabinOwner;
         public int cabinCost;
         public int charm;
+        // The percentage the farm's charm adds to what the stall pays for crops (0 to 10).
+        public int charmBonusPercent;
         public DecorSnapshot[] decor;
     }
 

@@ -92,7 +92,9 @@ that buys and places them. Full description in `Docs/PROPERTY.md`.
   server (see `Docs/PROPERTY.md`). Its first run found the property line leaving a stale ring in edit-mode
   renders and the line posts blending into the fence, so the posts are now taller with ivory caps; the
   flower bed uses the kit flowers.
-- Not done: charm has no effect, and the scarecrow, bench and fountain are plain shapes.
+- Charm now adds one percent per four points to crop sales, capped at ten (`FarmUpgrades.CharmBonusPercent`,
+  `charmBonusPercent` in the snapshot, shown on the screen). No decoration means the old price exactly.
+- Not done: the scarecrow, bench and fountain are plain shapes.
 
 ---
 

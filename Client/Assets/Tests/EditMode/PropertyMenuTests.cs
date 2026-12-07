@@ -47,6 +47,14 @@ namespace StorybookFarm.Client.Tests
             Assert.That(rows[2].ButtonText, Is.EqualTo("Well  ·  best"));
         }
 
+        [Test] public void TheSummaryNamesTheCharmBonusOnlyWhenThereIsOne()
+        {
+            var plain = Property(); plain.charm = 3;
+            Assert.That(PropertyMenu.Summary(plain, 50), Does.Not.Contain("on crops"));
+            var pretty = Property(); pretty.charm = 21; pretty.charmBonusPercent = 5;
+            Assert.That(PropertyMenu.Summary(pretty, 50), Does.Contain("charm 21 (+5% on crops)"));
+        }
+
         [Test] public void NoPropertyMeansNoRows()
         {
             Assert.That(PropertyMenu.Upgrades(null, 100), Is.Empty);

@@ -928,7 +928,7 @@ public sealed class FarmService
                 homeSleepHealing = HomeRules.SleepHealing(state.HomeTier),
                 cabinOwner = HomeRules.Owner(state, HomeRules.CabinId) ?? string.Empty,
                 cabinCost = HomeRules.CabinCost,
-                charm = FarmUpgrades.Charm(state),
+                charm = FarmUpgrades.Charm(state), charmBonusPercent = FarmUpgrades.CharmBonusPercent(state),
                 decor = (state.Decor ?? Array.Empty<DecorData>())
                     .Select(d => new DecorSnapshot { id = d.Id, kind = d.Kind, x = d.X, z = d.Z }).ToArray()
             },

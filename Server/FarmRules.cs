@@ -174,8 +174,13 @@ public static class FarmRules
     // Flat price per crate plus a bonus for what the soil gave. Integer throughout: the sum of
     // the crates' quality is stored, so the payout never depends on rounding an average.
     // The season's demand for produce applies to the whole sale.
-    public static int HarvestValue(FarmData farm, int season) =>
-        ApplyDemand(farm.Harvest * HarvestPrice + Math.Max(0, farm.HarvestPoints) / QualityBonusDivisor, season, "crop");
+    // A farm's charm (decorations) adds a small capped percentage on top, rounded half up like demand.
+    public static int HarvestValue(FarmData farm, int season)
+    {
+        var demanded = ApplyDemand(farm.Harvest * HarvestPrice + Math.Max(0, farm.HarvestPoints) / QualityBonusDivisor, season, "crop");
+        var bonus = FarmUpgrades.CharmBonusPercent(farm);
+        return bonus <= 0 || demanded <= 0 ? demanded : checked((int)(((long)demanded * (100 + bonus) + 50) / 100));
+    }
 
     public static string? Validate(FarmAction? request)
     {
@@ -295,7 +300,8 @@ public static class FarmRules
                     HarvestPoints = 0
                 };
                 message = "Sold " + current.Harvest + " crates of " + SoilName(average) + "-soil produce for " +
-                          paid + " coins (" + DemandPercent(season, "crop") + "% of list: " + market.Label + ").";
+                          paid + " coins (" + DemandPercent(season, "crop") + "% of list: " + market.Label +
+                          (FarmUpgrades.CharmBonusPercent(current) > 0 ? ", +" + FarmUpgrades.CharmBonusPercent(current) + "% charm" : "") + ").";
                 break;
             default:
                 if (current.Coins < SeedPrice) return new(false, "Not enough coins for a seed.");

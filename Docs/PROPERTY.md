@@ -38,8 +38,10 @@ purse is short or the tier is already the last, and bumps `Revision`.
   3 m of the farmer, clear of the cottage and market, and not on a bed or another decoration.
   A bed cannot be built where a decoration stands.
 - `removeDecor` refunds half the price, rounded down.
-- Charm is the sum over placed decorations. It is shown on the screen and in the snapshot and does
-  not change any rule yet.
+- Charm is the sum over placed decorations. Every four points add one percent to what the stall pays
+  for crops, up to ten percent (`FarmUpgrades.CharmBonusPercent`, reached at charm 40). A fountain alone
+  is worth 3 %. The bonus is applied inside `FarmRules.HarvestValue`, so the sale, the snapshot's
+  `harvestValue` and the sell message all agree, and a farm with no decoration is paid exactly as before.
 
 ## Saves and wire
 
@@ -47,7 +49,7 @@ purse is short or the tier is already the last, and bumps `Revision`.
   farm gets `TierCovering`: the smallest land tier whose boundary already holds every bed, so no
   existing bed ends up outside the line. `FarmUpgrades.ValidState` rejects a tampered save.
 - Every snapshot carries `property` (`PropertySnapshot`): tiers, `landRadius`, barn capacity,
-  `growPercent`, the next price of each upgrade (`-1` at the top), charm and `decor`. Additive.
+  `growPercent`, the next price of each upgrade (`-1` at the top), charm, `charmBonusPercent` and `decor`. Additive.
 
 ## Client screen
 
@@ -93,6 +95,6 @@ off post-processing, because the look's depth of field blurs a camera-space canv
 
 ## Not done
 
-- Charm has no effect on prices, moods or visitors.
+- Charm affects crop sales only; it has no effect on moods or visitors.
 - Scarecrow, bench and fountain would look better as authored models.
 - Nobody has played it: the captures are renders of fixed snapshots, not a session against the server.
