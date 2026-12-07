@@ -88,11 +88,13 @@ namespace StorybookFarm.Client
             Wall(holder, baseAt + new Vector3(w, wall * .5f, 0), new Vector3(.18f, wall, d * 2f), wallFace);
             // Each half spans from the corner to the 1.7 m doorway, never across it.
             var halfWall = (w * 2f - 1.7f) * .5f;
-            Wall(holder, baseAt + new Vector3(-(w + .85f) * .5f, wall * .5f, -d),
-                new Vector3(halfWall, wall, .18f), wallFace);
-            Wall(holder, baseAt + new Vector3((w + .85f) * .5f, wall * .5f, -d),
-                new Vector3(halfWall, wall, .18f), wallFace);
-            Wall(holder, baseAt + new Vector3(0, wall - .35f, -d), new Vector3(1.7f, .7f, .18f), wallFace);
+            // The camera sits south of the room, so the south wall stays knee-high: tall, it hid the
+            // near half of the floor and the farmer standing on it.
+            const float southWall = 1f;
+            Wall(holder, baseAt + new Vector3(-(w + .85f) * .5f, southWall * .5f, -d),
+                new Vector3(halfWall, southWall, .18f), wallFace);
+            Wall(holder, baseAt + new Vector3((w + .85f) * .5f, southWall * .5f, -d),
+                new Vector3(halfWall, southWall, .18f), wallFace);
 
             // Exposed beams only: the camera looks down from above the wall tops, so a solid slab would hide the room.
             for (int i = 0; i < 4; i++)
