@@ -39,9 +39,9 @@ chest, sleep, persistence and clamping).
 ## Not done
 
 - Coins are one farm pot, so the cabin is paid from it even though one player owns it.
-- The client draws no cabin building yet. Its door still works from the snapshot.
-- The client side (`Client/Assets/Scripts/HomeFocus.cs`) is compiled and exercised outside Unity only;
-  `HomeFocusTests` has not been run in the Unity editor.
+- Walking in and out of the cabin has not been watched in a played build. The building
+  (`OpenWorldView.HillsideCabin`) and its timber interior are checked by `CabinViewTests` and by
+  `CabinReview` renders, and `HomeFocusTests` passes in the Unity editor.
 
 ## Client
 

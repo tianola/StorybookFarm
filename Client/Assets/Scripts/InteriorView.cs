@@ -80,17 +80,19 @@ namespace StorybookFarm.Client
             }
             s.Box("Floor skirt", baseAt + new Vector3(0, -.06f, 0), new Vector3(w * 2f + .6f, .12f, d * 2f + .6f), p.Rock, holder);
 
-            // Three solid walls and a south wall split around the doorway.
-            Wall(holder, baseAt + new Vector3(0, wall * .5f, d), new Vector3(w * 2f + .4f, wall, .18f));
-            Wall(holder, baseAt + new Vector3(-w, wall * .5f, 0), new Vector3(.18f, wall, d * 2f));
-            Wall(holder, baseAt + new Vector3(w, wall * .5f, 0), new Vector3(.18f, wall, d * 2f));
+            // Three solid walls and a south wall split around the doorway. The hillside cabin is a
+            // log house outside, so its walls are timber inside instead of the cottage plaster.
+            var wallFace = def.id == HomeFocus.CabinId ? p.Wood : p.Ivory;
+            Wall(holder, baseAt + new Vector3(0, wall * .5f, d), new Vector3(w * 2f + .4f, wall, .18f), wallFace);
+            Wall(holder, baseAt + new Vector3(-w, wall * .5f, 0), new Vector3(.18f, wall, d * 2f), wallFace);
+            Wall(holder, baseAt + new Vector3(w, wall * .5f, 0), new Vector3(.18f, wall, d * 2f), wallFace);
             // Each half spans from the corner to the 1.7 m doorway, never across it.
             var halfWall = (w * 2f - 1.7f) * .5f;
             Wall(holder, baseAt + new Vector3(-(w + .85f) * .5f, wall * .5f, -d),
-                new Vector3(halfWall, wall, .18f));
+                new Vector3(halfWall, wall, .18f), wallFace);
             Wall(holder, baseAt + new Vector3((w + .85f) * .5f, wall * .5f, -d),
-                new Vector3(halfWall, wall, .18f));
-            Wall(holder, baseAt + new Vector3(0, wall - .35f, -d), new Vector3(1.7f, .7f, .18f));
+                new Vector3(halfWall, wall, .18f), wallFace);
+            Wall(holder, baseAt + new Vector3(0, wall - .35f, -d), new Vector3(1.7f, .7f, .18f), wallFace);
 
             // Exposed beams only: the camera looks down from above the wall tops, so a solid slab would hide the room.
             for (int i = 0; i < 4; i++)
@@ -114,8 +116,8 @@ namespace StorybookFarm.Client
             return holder.gameObject;
         }
 
-        private void Wall(Transform holder, Vector3 at, Vector3 size) =>
-            s.Box("Wall", at, size, p.Ivory, holder);
+        private void Wall(Transform holder, Vector3 at, Vector3 size, Material face) =>
+            s.Box("Wall", at, size, face, holder);
 
         // Fixtures are placed in room space, so each halo is parented at the room root and
         // offset to the floor spot in front of the thing it belongs to.

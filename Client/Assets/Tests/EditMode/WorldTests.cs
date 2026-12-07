@@ -190,6 +190,19 @@ namespace StorybookFarm.Client.Tests
         }
 
         [Test]
+        public void SeededPropsKeepOffTheCabinLot()
+        {
+            Assert.That((WorldGen.CabinDoor - WorldGen.CabinLot).magnitude, Is.LessThan(WorldGen.CabinLotRadius),
+                "the cabin door must stand on its own lot");
+            var around = new List<ChunkKey>();
+            WorldGen.Window(WorldGen.CabinLot, 2, around);
+            foreach (var key in around)
+                foreach (var prop in WorldGen.Props(Seed, key))
+                    Assert.That((prop.Position - WorldGen.CabinLot).magnitude, Is.GreaterThan(WorldGen.CabinLotRadius),
+                        "seeded " + prop.Kind + " on the cabin lot at " + prop.Position);
+        }
+
+        [Test]
         public void ThePondSitsOutsideTheHubAndTheVillage()
         {
             // Outside the fenced yard plus some standing room, in every direction.

@@ -74,6 +74,12 @@ namespace StorybookFarm.Client
             CityBlock(new Vector3(60f, 0, -60f));
             if (!PerformanceProfile.Baseline) s.CombineBranch(cluster);
             cluster = null;
+            var cabin = new GameObject("Hillside cabin").transform;
+            cabin.SetParent(root, false);
+            s.UseParent(cabin);
+            HillsideCabin();
+            s.UseParent(null);
+            if (!PerformanceProfile.Baseline) s.CombineBranch(cabin);
             Pond();
             Stream(Vector2.zero);
             s.UseParent(null);
@@ -690,7 +696,9 @@ namespace StorybookFarm.Client
                     i % 3 == 0 ? p.Flower : p.White);
             }
             // A few trees at the four corners of the square so the plaza is framed, not open.
-            VillageTree(center + new Vector3(-14f, 0, -14f), 1.1f);
+            // The south-west tree stands clear of the hillside cabin's door and path, where the
+            // follow camera looks at the cabin from.
+            VillageTree(center + new Vector3(-18.5f, 0, -12.5f), 1.1f);
             VillageTree(center + new Vector3(14f, 0, -14f), 1f);
             VillageTree(center + new Vector3(-14f, 0, 14f), 1.05f);
             VillageTree(center + new Vector3(14f, 0, 14f), .95f);
@@ -904,6 +912,124 @@ namespace StorybookFarm.Client
                 s.Diamond("Hanging herb", o + new Vector3(-.5f, 1.85f - i * .09f, -1.85f) + new Vector3((i % 2) * .06f, 0, 0),
                     new Vector3(.08f, .26f, .08f), i % 2 == 0 ? p.Moss : p.LeafDeep);
             s.Beam("Herb string", o + new Vector3(-.5f, 2f, -1.85f), o + new Vector3(-.5f, 2.18f, -1.85f), .025f, p.White);
+        }
+
+        // The hillside cabin a player can buy: a log house backed into a grassy slope under a
+        // turf roof, so it reads as a different home from the plaster cottages at a glance. It
+        // faces the farm. The server puts a player leaving the cabin 1.8 m north of the door
+        // point, so the front wall stands just past that, and the door point is on the flagstones
+        // in front of it, where GameplayView marks the door (it skips its kit door panel here).
+        private void HillsideCabin()
+        {
+            var door = WorldGen.CabinDoor;
+            var o = new Vector3(door.x, 0, door.y + 4f);
+            const float halfW = 2f, halfD = 1.7f, wallTop = 2.35f, doorTop = 2.05f;
+
+            // The slope the cabin is dug into, with a stone outcrop and a tree on its crown.
+            // It stops short of the village side road to the north and the village cottage to the
+            // east.
+            s.Facet("Cabin hillside", o + new Vector3(-1f, -1.4f, 2.2f), new Vector3(13f, 6f, 4.8f), p.GrassLight);
+            s.Facet("Cabin hillside shoulder", o + new Vector3(-4.6f, -1f, .4f), new Vector3(4.4f, 3.6f, 5.4f), p.GrassLight);
+            s.Facet("Hillside outcrop", o + new Vector3(-3.4f, .9f, 2.4f), new Vector3(1.8f, 1.3f, 1.5f), p.Rock, null, false, 2);
+            s.Facet("Hillside outcrop", o + new Vector3(-4.8f, .5f, 1.2f), new Vector3(1.1f, .8f, 1f), p.Rock, null, false, 2);
+            Tree(s.Parent, o + new Vector3(2.6f, .7f, 2.6f), .9f);
+
+            s.Slab("Cabin terrace", o + new Vector3(0, .1f, -.3f), new Vector3(halfW * 2f + 1.6f, .2f, halfD * 2f + 1.6f), p.Rock);
+            s.Box("Cabin footing", o + new Vector3(0, .38f, 0), new Vector3(halfW * 2f + .2f, .36f, halfD * 2f + .2f), p.Rock);
+
+            // Log courses, honey and bark in turn. The side logs ride half a course higher than
+            // the front and back ones, the way notched corners interlock, and every log runs
+            // past the corner. The front breaks for the doorway below the lintel log.
+            const int courses = 7;
+            float course = (wallTop - .62f) / courses;
+            float reach = halfW + .2f;
+            for (int i = 0; i < courses; i++)
+            {
+                float y = .68f + i * course;
+                var log = i % 2 == 0 ? p.Wood : p.Bark;
+                s.Beam("Cabin log", o + new Vector3(-reach, y, halfD), o + new Vector3(reach, y, halfD), course, log);
+                for (int side = -1; side <= 1; side += 2)
+                    s.Beam("Cabin log", o + new Vector3(side * halfW, y + course * .5f, -halfD - .2f),
+                        o + new Vector3(side * halfW, y + course * .5f, halfD + .2f), course, log);
+                if (y - course * .5f >= doorTop - .01f)
+                    s.Beam("Cabin lintel log", o + new Vector3(-reach, y, -halfD), o + new Vector3(reach, y, -halfD), course, log);
+                else
+                    for (int side = -1; side <= 1; side += 2)
+                        s.Beam("Cabin log", o + new Vector3(side * reach, y, -halfD), o + new Vector3(side * .62f, y, -halfD), course, log);
+            }
+
+            // A plank door with iron straps and a ring pull, and a step up to it.
+            s.Box("Cabin door frame", o + new Vector3(0, (.56f + doorTop) * .5f, -halfD), new Vector3(1.3f, doorTop - .56f, .3f), p.Bark);
+            s.Box("Cabin door", o + new Vector3(0, (.56f + doorTop) * .5f - .02f, -halfD - .17f), new Vector3(.98f, doorTop - .62f, .1f), p.Wood);
+            for (int i = 0; i < 2; i++)
+                s.Box("Door strap", o + new Vector3(0, .85f + i * .85f, -halfD - .23f), new Vector3(1f, .09f, .04f), p.Dark);
+            s.Ball("Door ring", o + new Vector3(.3f, 1.25f, -halfD - .26f), Vector3.one * .12f, p.Gold);
+            s.Box("Cabin doorstep", o + new Vector3(0, .3f, -halfD - .5f), new Vector3(1.5f, .2f, .62f), p.Rock);
+
+            // Square windows either side, with terracotta shutters as the one warm accent
+            // against the logs and the turf.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var window = o + new Vector3(side * 1.25f, 1.45f, -halfD - .15f);
+                s.Box("Cabin window frame", window, new Vector3(.78f, .74f, .1f), p.Bark);
+                s.Box("Cabin window glass", window + new Vector3(0, 0, -.04f), new Vector3(.58f, .54f, .06f), p.Water);
+                s.Box("Window mullion", window + new Vector3(0, 0, -.08f), new Vector3(.06f, .54f, .04f), p.Wood);
+                s.Box("Cabin shutter", window + new Vector3(side * .54f, 0, -.02f), new Vector3(.28f, .78f, .08f), p.Roof);
+            }
+
+            // The kit gable has its eaves at 2.8 and its ridge at 4.5 (half 2.35 by 1.95). Every
+            // number above the walls comes from the per-axis scale, so the eaves land on the top
+            // log and the gable boards never poke out through the turf.
+            var roofScale = new Vector3((halfW + .5f) / 2.35f, .72f, (halfD + .45f) / 1.95f);
+            float lift = wallTop - 2.8f * roofScale.y;
+            float ridge = 4.5f * roofScale.y + lift;
+            float roofHalfW = 2.35f * roofScale.x, roofHalfD = 1.95f * roofScale.z;
+            s.MeshObject("Cabin turf roof", s.GableRoof(), o + Vector3.up * lift, roofScale, Quaternion.identity, p.Leaf);
+            for (int step = 0; step < 5; step++)
+            {
+                float t = (step + .5f) / 5f;
+                float top = Mathf.Min(t + .1f, .98f);
+                s.Box("Cabin gable boards", o + new Vector3(0, Mathf.Lerp(wallTop, ridge, t), 0),
+                    new Vector3(Mathf.Min(halfW * 2f, roofHalfW * 2f * (1f - top) * .94f), (ridge - wallTop) / 5f, halfD * 2f), p.Wood);
+            }
+            for (int side = -1; side <= 1; side += 2)
+                s.Beam("Cabin barge board", o + new Vector3(side * roofHalfW, wallTop, -roofHalfD - .04f),
+                    o + new Vector3(0, ridge, -roofHalfD - .04f), .2f, p.Bark);
+            s.Beam("Cabin ridge log", o + new Vector3(0, ridge + .02f, -roofHalfD), o + new Vector3(0, ridge + .02f, roofHalfD), .22f, p.Bark);
+            // Grass grows on a turf roof: a few tufts and daisies along the ridge.
+            for (int i = 0; i < 4; i++)
+            {
+                var at = o + new Vector3((i % 2 == 0 ? -.35f : .3f), ridge - .12f, -roofHalfD + .5f + i * .95f);
+                if (i == 2) Daisy(at, .9f); else Tuft(at, 1.3f);
+            }
+
+            // A fieldstone chimney up the east wall.
+            s.Box("Cabin chimney", o + new Vector3(halfW + .32f, 1.85f, .4f), new Vector3(.75f, 3.7f, .9f), p.Rock);
+            s.Box("Cabin chimney cap", o + new Vector3(halfW + .32f, 3.75f, .4f), new Vector3(.9f, .18f, 1.05f), p.Bark);
+
+            // Firewood stacked against the west wall and a chopping block with its axe: the
+            // cabin is the one home here that heats itself.
+            for (int row = 0; row < 3; row++)
+                for (int i = 0; i < 4 - row; i++)
+                {
+                    var end = o + new Vector3(-reach - .05f, .33f + row * .25f, -1.05f + (i + row * .5f) * .3f);
+                    s.Beam("Firewood", end, end + new Vector3(-.7f, 0, 0), .26f, (i + row) % 2 == 0 ? p.Wood : p.Bark);
+                }
+            var block = o + new Vector3(-2.5f, 0, -2.4f);
+            s.Cylinder("Chopping block", block + new Vector3(0, .42f, 0), new Vector3(.62f, .22f, .62f), p.Bark);
+            s.Beam("Axe handle", block + new Vector3(.05f, .62f, 0), block + new Vector3(.32f, 1.25f, .05f), .07f, p.Wood);
+            s.Box("Axe head", block + new Vector3(.02f, .66f, 0), new Vector3(.12f, .2f, .3f), p.Rock);
+            Flowers(o + new Vector3(1.9f, .2f, -halfD - .55f), p.Flower);
+
+            // Flagstones from the doorstep to the door point, then stepping stones down toward the
+            // farm, round the corner tree of the village green.
+            s.Slab("Cabin flagstones", new Vector3(door.x, .06f, (door.y - .8f + o.z - halfD - .8f) * .5f),
+                new Vector3(1.9f, .12f, o.z - halfD - door.y), p.Path);
+            for (int i = 0; i < 6; i++)
+            {
+                var at = new Vector3(door.x + .8f * i, .035f, door.y - 1.3f - i * 1.05f);
+                s.Slab("Cabin path stone", at, new Vector3(.9f - (i % 2) * .15f, .07f, .7f), i % 3 == 1 ? p.Rock : p.Path);
+            }
         }
 
         private void Well(Vector3 o)

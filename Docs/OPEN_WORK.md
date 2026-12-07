@@ -40,7 +40,8 @@ Open, in order:
    **uncommitted**, in `InteriorView.cs` beside another agent's cabin `wallFace` change. Open polish: ram, stag, matriarch and frostmane share one hog
    model, and Frostmane's white coat does not read; the combat shots have depth-of-field blur at
    the boss camera. Screenshots: `.sbf-qa/shots/` (untracked, 17 MB).
-3. **Cabin building art.** The cabin door works from the snapshot; nothing is drawn there.
+3. **Cabin building art: done 2026-12-07.** A log cabin with a turf roof stands behind the cabin
+   door (see "Cabin building" below). Still to see in a played build: walking in and out of it.
 4. **Played-week balance pass: bot week done (`e056f77`, section Q).** Farm, shifts, gathering,
    quests, expeditions and hunting balance in `PlayedWeekTests`; non-boss beast coins doubled.
    Still open: beast damage against armour and bosses (the bot fights only wolves) and a week
@@ -321,7 +322,8 @@ been used by hand in a player.
 ### M. Home: hearth, cottage tier, hillside cabin — DONE on the server (2026-12-05)
 `97aea31`, `d598356` (hearth cooking and bigger batches), `47207ac` (cottage tier), `7c8117d`
 (cabin), `4416a86` (in-world offers). Rules in `HOME.md`. `HearthTests`, `HomeTests`,
-`HomeFocusTests`. Open: cabin building art; `HomeFocusTests` not yet run inside Unity.
+`HomeFocusTests`. The cabin building and its log interior are drawn (2026-12-07); `HomeFocusTests`
+passes inside Unity.
 
 ### N. Expedition pay by route — DONE (2026-12-05, `6eeedbd`)
 `ExpeditionRouteTests` reads every gather quest and requires its node in the giver's region within
@@ -371,15 +373,20 @@ land, so beast damage and late upgrade costs are still untested by play.
 `2618256`, `4f4737c`, `8d4def9`: perf probe with render counters, VSync/cap switches and a
 per-frame series; Pinewood's p95 miss was GPU contention from Blender. See `PERFORMANCE.md`.
 
-### Cabin building (home loop, 2026-12-05)
+### Cabin building (home loop): DONE 2026-12-07
 
-The server side of the hillside cabin is done (see `Docs/HOME.md`): door at (-14, 24), `buyHome`,
-a deed per player, a private chest. The client offers the purchase from the door's focus list, but
-**no building is drawn at the door yet**. Add one in `World/WorldGen.cs` / `World/OpenWorldView.cs`
-(and its interior in `InteriorView.cs`) next to the other village doors, and check it in the Unity
-editor. Those files held other threads' uncommitted edits when this was written, so it was left
-undone rather than mixed in. Run `HomeFocusTests` in the editor at the same time: it has only been
-checked outside Unity.
+`OpenWorldView.HillsideCabin` draws a log cabin with a turf roof, a stone chimney and a woodpile,
+backed into a grassy slope just north of the cabin door (-14, 24). Its front wall stands past the
+point where the server puts a player leaving the cabin (door z + 1.8), so nobody steps out inside a
+wall; flagstones carry the door point and stepping stones lead toward the farm. `GameplayView`
+leaves out its kit door panel for this room only, since the building has its own door. Seeded
+scenery keeps off the lot (`WorldGen.CabinLot`), and the village's south-west corner tree moved
+4.5 m west so it no longer stands between the follow camera and the door. Inside, the cabin uses the
+shared room builder with timber walls instead of plaster. `CabinReview` renders it outside and in
+(`-executeMethod StorybookFarm.EditorBuild.CabinReview.Capture -reviewOut <dir>`). Tests:
+`CabinViewTests`, `WorldTests.SeededPropsKeepOffTheCabinLot`; the full EditMode suite (176, with
+`HomeFocusTests`) passed in Unity 6000.6.7f1 batchmode. Not yet seen: walking in and out in a
+played build, and the homestead cottage still has the kit door panel 1.4 m in front of its own door.
 
 ## 2. Hardening backlog
 

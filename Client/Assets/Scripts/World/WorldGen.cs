@@ -63,6 +63,12 @@ namespace StorybookFarm.Client.World
         public const float WorldHalf = WorldBounds.Half;
         public static readonly Vector2 VillageCenter = new Vector2(0, 34);
         public const float VillageRadius = 15f;
+        // The hillside cabin stands behind the server's cabin door, between the farm and the
+        // village. Its lot (the cabin, its terrace and the slope behind) is hand-built, so seeded
+        // scenery keeps off it the way it keeps off the pond.
+        public static readonly Vector2 CabinDoor = new Vector2(-14f, 24f);
+        public static readonly Vector2 CabinLot = new Vector2(-14f, 28.5f);
+        public const float CabinLotRadius = 7.5f;
         public const float HubHalfX = 17f, HubHalfZ = 16f;
         // The authored pond sits east of the homestead near the village bounds; seeded
         // scenery keeps off the water (PondRadius) and off the bank sand ring (PondRadius + 2).
@@ -193,6 +199,7 @@ namespace StorybookFarm.Client.World
                 if (Mathf.Abs(x) <= HubHalfX && Mathf.Abs(z) <= HubHalfZ) continue;
                 if ((new Vector2(x, z) - VillageCenter).sqrMagnitude <= VillageRadius * VillageRadius) continue;
                 if ((new Vector2(x, z) - PondCenter).sqrMagnitude <= (PondRadius + 2f) * (PondRadius + 2f)) continue;
+                if ((new Vector2(x, z) - CabinLot).sqrMagnitude <= CabinLotRadius * CabinLotRadius) continue;
                 float pick = Unit(seed, key.X + i * 13, key.Z - i * 7, 3);
                 props.Add(new PropSpec(KindFor(biome, pick), new Vector2(x, z),
                     .8f + Unit(seed, key.X + i, key.Z, 9) * .7f));
