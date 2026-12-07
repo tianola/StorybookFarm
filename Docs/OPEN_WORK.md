@@ -36,8 +36,9 @@ Open, in order:
    wolf chases, the wind-up ring shows 0.5 s ahead, the bite lands; shots in `.sbf-qa/hl/`); that
    script reports FAIL when the scratch farmer starts at 0 health, which is the fixture and not the
    telegraph. The cottage south wall hid the near half of the room and the farmer, so it is now
-   knee-high (`southWall` in `InteriorView.cs`, checked in a rebuilt player); committed. Open polish: the ram, stag and matriarch now differ by
-   horns and spikes but still share a hog body, and Frostmane's pale coat is untested against snow; the combat shots have depth-of-field blur at
+   knee-high (`southWall` in `InteriorView.cs`, checked in a rebuilt player); committed. The ram, stag, matriarch and Frostmane are now
+   box-built with their own bodies (woolly ram, long-legged stag, dark spined matriarch, slate-blue Frostmane
+   with a white ruff), seen in `-combatReview` (`.sbf-qa/combat3/`), not yet on snow. Open polish: the combat shots have depth-of-field blur at
    the boss camera. Screenshots: `.sbf-qa/shots/` (untracked, 17 MB).
 3. **Cabin building art: done 2026-12-07.** A log cabin with a turf roof stands behind the cabin
    door (see "Cabin building" below). Still to see in a played build: walking in and out of it.

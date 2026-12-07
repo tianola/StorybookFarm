@@ -808,6 +808,16 @@ namespace StorybookFarm.Client
                 root.SetActive(alive && !hidden);
             }
 
+            // Four boxy legs: x/z are the stance offsets, width the leg thickness, top the leg height.
+            private static void BoxLegs(FarmShapes s, Transform at, float h, float stanceX, float stanceZ,
+                float top, float width, Material material)
+            {
+                foreach (var sx in new[] { -1f, 1f })
+                    foreach (var sz in new[] { -1f, 1f })
+                        s.Box("Leg", new Vector3(sx * stanceX * h, top * .5f * h, sz * stanceZ * 1.35f * h),
+                            new Vector3(width, top, width) * h, material, at);
+            }
+
             public EnemyView(ViewKit kit, Transform parent, EnemySnapshot enemy)
             {
                 var s = kit.Shapes; var p = kit.Palette; var models = kit.Models;
@@ -852,97 +862,87 @@ namespace StorybookFarm.Client
                         break;
                     case "ram":
                     {
-                        // A compact hog with two horns that sweep out and forward from the brow, so
-                        // the beast reads as "this one charges" from the front and from behind.
+                        // A woolly, wide-shouldered block with a dark face and two heavy horns that
+                        // curl down and forward: it reads as "this one charges" from every side.
                         var h = enemy.boss ? 2.6f : 1.5f;
-                        if (models.Spawn("Animals/animal-hog", at, Vector3.zero, 0f, h) == null)
-                        {
-                            s.Box("Body", new Vector3(0, .5f * h, 0), new Vector3(.6f, .6f, 1.1f) * h, p.Hair, at);
-                            s.Ball("Head", new Vector3(0, .55f * h, .6f * h), Vector3.one * .4f * h, p.Hair, at);
-                        }
+                        BoxLegs(s, at, h, .24f, .26f, .52f, .26f, p.Dark);
+                        s.Box("Wool body", new Vector3(0, .5f * h, 0), new Vector3(.62f, .5f, .9f) * h, p.Ivory, at);
+                        s.Box("Wool shoulders", new Vector3(0, .6f * h, .28f * h), new Vector3(.7f, .5f, .4f) * h, p.Ivory, at);
+                        s.Box("Face", new Vector3(0, .58f * h, .62f * h), new Vector3(.3f, .32f, .34f) * h, p.Dark, at);
+                        s.Box("Muzzle", new Vector3(0, .5f * h, .8f * h), new Vector3(.2f, .16f, .14f) * h, p.Hair, at);
                         foreach (var side in new[] { -1f, 1f })
                         {
-                            var horn = s.Cone("Horn", new Vector3(side * .3f * h, .74f * h, .42f * h),
-                                new Vector3(.17f, .55f, .17f) * h, p.Ivory, at);
-                            horn.localRotation = Quaternion.Euler(30f, 0f, -side * 50f);
-                            var tip = s.Cone("Horn tip", new Vector3(side * .5f * h, .86f * h, .52f * h),
-                                new Vector3(.12f, .36f, .12f) * h, p.Ivory, at);
-                            tip.localRotation = Quaternion.Euler(60f, 0f, -side * 10f);
-                        }
-                        bar = 1.5f * h;
-                        break;
-                    }
-                    case "stag":
-                    {
-                        // Tall and lean on the dog frame, with a branching rack of antlers: the one
-                        // beast in the valley whose outline is mostly vertical.
-                        var h = enemy.boss ? 3.4f : 2.2f;
-                        var stagBody = models.Spawn("Animals/animal-dog", at, Vector3.zero, 0f, h * .7f);
-                        Tint(stagBody, new Color(.62f, .42f, .28f, 1f));
-                        if (stagBody == null)
-                        {
-                            s.Box("Body", new Vector3(0, .5f * h, 0), new Vector3(.4f, .45f, .9f) * h, p.Hair, at);
-                            s.Ball("Head", new Vector3(0, .62f * h, .55f * h), Vector3.one * .26f * h, p.Hair, at);
-                        }
-                        foreach (var side in new[] { -1f, 1f })
-                        {
-                            var beam = s.Cone("Antler beam", new Vector3(side * .16f * h, .86f * h, .4f * h),
-                                new Vector3(.07f, .5f, .07f) * h, p.Ivory, at);
-                            beam.localRotation = Quaternion.Euler(-12f, 0f, -side * 18f);
-                            for (var tine = 0; tine < 2; tine++)
-                            {
-                                var prong = s.Cone("Antler tine", new Vector3(side * (.26f + tine * .07f) * h, (.86f + tine * .18f) * h, .4f * h),
-                                    new Vector3(.05f, .24f, .05f) * h, p.Ivory, at);
-                                prong.localRotation = Quaternion.Euler(0f, 0f, -side * 50f);
-                            }
-                        }
-                        bar = 1.35f * h;
-                        break;
-                    }
-                    case "matriarch":
-                    {
-                        // The biggest hog: a ridge of dark spines down the back and two tusks that
-                        // curve forward from the snout.
-                        var h = enemy.boss ? 3.3f : 2f;
-                        if (models.Spawn("Animals/animal-hog", at, Vector3.zero, 0f, h) == null)
-                        {
-                            s.Box("Body", new Vector3(0, .5f * h, 0), new Vector3(.75f, .7f, 1.3f) * h, p.Hair, at);
-                            s.Ball("Head", new Vector3(0, .5f * h, .7f * h), Vector3.one * .45f * h, p.Hair, at);
-                        }
-                        for (var spine = 0; spine < 5; spine++)
-                            s.Cone("Spine", new Vector3(0, .92f * h, (-.35f + spine * .17f) * h),
-                                new Vector3(.1f, .22f, .1f) * h, p.Dark, at);
-                        foreach (var side in new[] { -1f, 1f })
-                        {
-                            var tusk = s.Cone("Tusk", new Vector3(side * .2f * h, .3f * h, .72f * h),
-                                new Vector3(.08f, .3f, .08f) * h, p.Ivory, at);
-                            tusk.localRotation = Quaternion.Euler(100f, 0f, -side * 15f);
+                            s.Box("Horn base", new Vector3(side * .26f * h, .74f * h, .56f * h), new Vector3(.14f, .14f, .22f) * h, p.Ivory, at);
+                            s.Box("Horn curl", new Vector3(side * .36f * h, .66f * h, .54f * h), new Vector3(.14f, .3f, .14f) * h, p.Ivory, at);
+                            s.Box("Horn tip", new Vector3(side * .34f * h, .5f * h, .66f * h), new Vector3(.12f, .12f, .24f) * h, p.Gold, at);
                         }
                         bar = 1.25f * h;
                         break;
                     }
+                    case "stag":
+                    {
+                        // Tall and lean on long legs with a branching rack of antlers and a pale
+                        // rump: the one beast in the valley whose outline is mostly vertical.
+                        var h = enemy.boss ? 3.4f : 2.2f;
+                        BoxLegs(s, at, h, .13f, .2f, .5f, .09f, p.Bark);
+                        s.Box("Body", new Vector3(0, .6f * h, 0), new Vector3(.3f, .3f, .8f) * h, p.Timber, at);
+                        s.Box("Rump", new Vector3(0, .62f * h, -.4f * h), new Vector3(.24f, .24f, .06f) * h, p.Ivory, at);
+                        s.Box("Neck", new Vector3(0, .8f * h, .34f * h), new Vector3(.16f, .38f, .16f) * h, p.Timber, at);
+                        s.Box("Head", new Vector3(0, .98f * h, .44f * h), new Vector3(.18f, .16f, .3f) * h, p.Timber, at);
+                        s.Box("Nose", new Vector3(0, .96f * h, .62f * h), new Vector3(.1f, .1f, .08f) * h, p.Dark, at);
+                        foreach (var side in new[] { -1f, 1f })
+                        {
+                            s.Box("Antler beam", new Vector3(side * .1f * h, 1.14f * h, .38f * h), new Vector3(.05f, .3f, .05f) * h, p.Ivory, at);
+                            s.Box("Antler fork", new Vector3(side * .17f * h, 1.3f * h, .38f * h), new Vector3(.05f, .24f, .05f) * h, p.Ivory, at);
+                            s.Box("Antler tine", new Vector3(side * .15f * h, 1.18f * h, .5f * h), new Vector3(.05f, .05f, .2f) * h, p.Ivory, at);
+                            s.Box("Antler tip", new Vector3(side * .24f * h, 1.42f * h, .38f * h), new Vector3(.05f, .2f, .05f) * h, p.Ivory, at);
+                        }
+                        bar = 1.62f * h;
+                        break;
+                    }
+                    case "matriarch":
+                    {
+                        // The biggest hog: a dark slab of a body, a raised shoulder hump with a ridge
+                        // of spines, a pink snout and two ivory tusks jutting forward.
+                        var h = enemy.boss ? 3.3f : 2f;
+                        BoxLegs(s, at, h, .3f, .3f, .3f, .22f, p.Dark);
+                        s.Box("Body", new Vector3(0, .5f * h, -.04f * h), new Vector3(.78f, .5f, 1.05f) * h, p.Bark, at);
+                        s.Box("Hump", new Vector3(0, .8f * h, .2f * h), new Vector3(.62f, .26f, .5f) * h, p.Bark, at);
+                        s.Box("Head", new Vector3(0, .5f * h, .66f * h), new Vector3(.46f, .4f, .38f) * h, p.Bark, at);
+                        s.Box("Snout", new Vector3(0, .42f * h, .88f * h), new Vector3(.3f, .2f, .14f) * h, p.Skin, at);
+                        for (var spine = 0; spine < 5; spine++)
+                            s.Box("Spine", new Vector3(0, (.98f - Mathf.Abs(spine - 2) * .03f) * h, (.42f - spine * .17f) * h),
+                                new Vector3(.09f, .2f, .09f) * h, p.Dark, at);
+                        foreach (var side in new[] { -1f, 1f })
+                        {
+                            s.Box("Tusk", new Vector3(side * .2f * h, .38f * h, .9f * h), new Vector3(.08f, .08f, .32f) * h, p.Ivory, at);
+                            s.Box("Tusk tip", new Vector3(side * .2f * h, .46f * h, 1.06f * h), new Vector3(.07f, .14f, .08f) * h, p.Ivory, at);
+                        }
+                        bar = 1.2f * h;
+                        break;
+                    }
                     case "frostmane":
                     {
-                        // A big pale-maned dog: a ruff of white around the neck and blue ice shards
-                        // along the spine, so it reads as cold even before it moves.
+                        // A big wolf in dark slate blue with a ruff of white around the neck and
+                        // ice crystals down the spine. The dark body is what keeps it readable on
+                        // pale snow; white and ice blue sit on top of it.
                         var h = enemy.boss ? 3.2f : 2f;
-                        var frostBody = models.Spawn("Animals/animal-dog", at, Vector3.zero, 0f, h * .75f);
-                        Tint(frostBody, new Color(.72f, .82f, .95f, 1f));
-                        if (frostBody == null)
+                        BoxLegs(s, at, h, .2f, .2f, .42f, .13f, p.Denim);
+                        s.Box("Body", new Vector3(0, .52f * h, -.02f * h), new Vector3(.4f, .36f, .9f) * h, p.Denim, at);
+                        s.Box("Ruff", new Vector3(0, .58f * h, .36f * h), new Vector3(.52f, .46f, .26f) * h, p.White, at);
+                        s.Box("Head", new Vector3(0, .6f * h, .6f * h), new Vector3(.28f, .26f, .28f) * h, p.Denim, at);
+                        s.Box("Muzzle", new Vector3(0, .54f * h, .78f * h), new Vector3(.18f, .14f, .16f) * h, p.White, at);
+                        s.Box("Nose", new Vector3(0, .56f * h, .87f * h), new Vector3(.08f, .07f, .04f) * h, p.Dark, at);
+                        foreach (var side in new[] { -1f, 1f })
                         {
-                            s.Box("Body", new Vector3(0, .45f * h, 0), new Vector3(.45f, .45f, 1f) * h, p.White, at);
-                            s.Ball("Head", new Vector3(0, .6f * h, .6f * h), Vector3.one * .3f * h, p.White, at);
+                            s.Box("Ear", new Vector3(side * .1f * h, .8f * h, .56f * h), new Vector3(.08f, .14f, .08f) * h, p.Denim, at);
+                            s.Box("Eye", new Vector3(side * .08f * h, .64f * h, .75f * h), new Vector3(.05f, .05f, .03f) * h, p.Water, at);
                         }
-                        for (var tuft = 0; tuft < 6; tuft++)
-                        {
-                            var angle = tuft * Mathf.PI / 3f;
-                            s.Ball("Mane", new Vector3(Mathf.Cos(angle) * .2f * h, (.5f + Mathf.Sin(angle) * .14f) * h, .38f * h),
-                                Vector3.one * .2f * h, p.White, at);
-                        }
+                        s.Box("Tail", new Vector3(0, .6f * h, -.52f * h), new Vector3(.12f, .12f, .3f) * h, p.White, at);
                         for (var shard = 0; shard < 4; shard++)
-                            s.Cone("Ice shard", new Vector3(0, .8f * h, (-.3f + shard * .18f) * h),
-                                new Vector3(.08f, .3f, .08f) * h, p.Water, at);
-                        bar = 1.3f * h;
+                            s.Box("Ice shard", new Vector3(0, (.78f + (shard % 2) * .04f) * h, (.08f - shard * .16f) * h),
+                                new Vector3(.09f, .22f, .09f) * h, p.Water, at);
+                        bar = 1.12f * h;
                         break;
                     }
                     case "toad":
