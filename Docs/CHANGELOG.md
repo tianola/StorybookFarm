@@ -44,6 +44,12 @@ No code changed. The docs now match commits `023be7c` to `1bc43ab`.
 - `2989555` six-arc chain and the two ruin vault levels behind keys.
 - `97aea31`, `d598356` hearth cooking; `47207ac` cottage tier; `7c8117d` hillside cabin; `4416a86` in-world offers (`Docs/HOME.md`).
 - `5ca1991`, `34b8825`, `248ebf8` beasts, bosses, telegraphs, hit-stop, i-frames, join catalogue.
+- `1a1ed48`, `0d8b4e2`, `d2f5535` Unity `BeastViewTests`; own silhouettes for the ram, stag, matriarch and
+  frostmane, the two dog-framed ones tinted through a property block.
+- `b25aa5b` `Tools/beasts-live.ps1`: a scratch server on its own port, a real player over HTTP; the Meadow
+  ram's charge is announced with its aim and a 7 m lane, a player who steps out is unhurt, one who stays is hit.
+- `0c1b43d`, `3b21ae3`, `d4583d4`, `eb86bb1` a second phase at half health for all nine region bosses
+  (`CombatRules.PhaseTwo`), added to a rotation that stays whole; `CombatTests` keep each one distinct and readable.
 - `6eeedbd` expedition pay by route length (`ExpeditionRouteTests`).
 - `85e61bc`, `d9fa51d` economy tuning; `9032edc` pond collision.
 - `56f32b9` soak harness; `2618256`, `4f4737c`, `8d4def9` client perf probe and Pinewood findings.

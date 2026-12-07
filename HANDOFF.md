@@ -44,7 +44,7 @@ published, and observable through the wire snapshot.
 | Hearth cooking | 97aea31, d598356 | `HearthTests` | — |
 | Farm upgrades (land, barn, well, decorations) and the `U` screen | 90aa387, 08e2ae2, 7311390 | `FarmUpgradeTests`, `PropertyMenuTests` | decorations have no world model; screen not played by hand |
 | Cottage home tier, hillside cabin, in-world offers | 47207ac, 7c8117d, 4416a86 | `HomeTests`, `HomeFocusTests` (outside Unity) | cabin has no building art; `HomeFocusTests` not run in Unity |
-| Combat: three beasts and a boss per region, telegraphs, hit-stop, i-frames; join catalogue | 5ca1991, 34b8825, 248ebf8 | `CombatTests`, `WorldTickTests`, `WorldCatalogTests` | client combat in a Unity editor/player |
+| Combat: three beasts and a boss per region, telegraphs, hit-stop, i-frames; join catalogue; own looks for the ram, stag, matriarch and frostmane; a second phase at half health for all nine bosses | 5ca1991, 34b8825, 248ebf8, 1a1ed48, 0d8b4e2, d2f5535, b25aa5b, 0c1b43d, d4583d4, 3b21ae3, eb86bb1 | `CombatTests` (phases and shapes), `WorldTickTests`, `WorldCatalogTests`, `BeastViewTests` (Unity), `Tools/beasts-live.ps1` (live ram dodge and hit); full suite 487 passed on a copy of the working tree | the toad, the brute and the second phases in a live fight; boss arenas; tuning after a played week |
 | Expedition pay by route length | 6eeedbd | `ExpeditionRouteTests` | played routes |
 | Economy tuning (bed 24, vehicles 1400–3000, faster fallow) | 85e61bc, d9fa51d | `EconomyTuningTests`, `WeekEconomyTests` | a played week |
 | Played-week bot; non-boss beast coins doubled | e056f77 | `PlayedWeekTests` | a week played by a person; bosses and armour |
