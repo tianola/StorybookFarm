@@ -32,8 +32,12 @@ Open, in order:
    slab (the camera sits above the wall tops, so the room showed as one cream plane; the slab is
    gone, the beams stay). "Improve the cottage" at the hearth was then seen working (120 coins,
    label fits, tier 1 "Furnished cottage", next cost 320). **Still not seen:** a gamepad on the menu
-   (no pad on the review PC) and the beasts moving (the fixture is still frames). The south wall
-   still hides the near half of the room and the farmer behind it; a cutaway for that wall is open. Open polish: ram, stag, matriarch and frostmane share one hog
+   (no pad on the review PC). Beasts moving were seen through `-highlandsPlaytest` (the Highland
+   wolf chases, the wind-up ring shows 0.5 s ahead, the bite lands; shots in `.sbf-qa/hl/`); that
+   script reports FAIL when the scratch farmer starts at 0 health, which is the fixture and not the
+   telegraph. The cottage south wall hid the near half of the room and the farmer, so it is now
+   knee-high (`southWall` in `InteriorView.cs`, checked in a rebuilt player); that edit is
+   **uncommitted**, in `InteriorView.cs` beside another agent's cabin `wallFace` change. Open polish: ram, stag, matriarch and frostmane share one hog
    model, and Frostmane's white coat does not read; the combat shots have depth-of-field blur at
    the boss camera. Screenshots: `.sbf-qa/shots/` (untracked, 17 MB).
 3. **Cabin building art.** The cabin door works from the snapshot; nothing is drawn there.
